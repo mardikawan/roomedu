@@ -1691,8 +1691,8 @@ window.MY_WORLD_INSECT_CATALOG = [
     { id: "kunang_kunang",    nama: "Kunang-Kunang",           latin: "Pteroptyx malaccae",         ordo: "Coleoptera",  rarity: "Rare",      coin: 62,  xp: 20, zoneWidth: 18, speed: 3.2, ikon: "✨", zones: ["yard", "forest", "river"], nightOnly: true },
     { id: "kumbang_tanduk",   nama: "Kumbang Tanduk Tiga",     latin: "Chalcosoma atlas",           ordo: "Coleoptera",  rarity: "Rare",      coin: 72,  xp: 22, zoneWidth: 17, speed: 3.3, ikon: "🪲", zones: ["east_forest"] },
     { id: "belalang_anggrek", nama: "Belalang Anggrek",        latin: "Hymenopus coronatus",        ordo: "Mantodea",    rarity: "Rare",      coin: 78,  xp: 24, zoneWidth: 17, speed: 3.3, ikon: "🌸", zones: ["east_forest", "island"] },
-    { id: "kumbang_emas",     nama: "Kumbang Rusa Emas",       latin: "Cyclommatus metallifer",     ordo: "Coleoptera",  rarity: "Legendary", coin: 135, xp: 38, zoneWidth: 13, speed: 3.8, ikon: "🪲", zones: ["east_forest", "island"] },
-    { id: "ngengat_bulan",    nama: "Ngengat Bulan",           latin: "Actias selene",              ordo: "Lepidoptera", rarity: "Legendary", coin: 145, xp: 42, zoneWidth: 13, speed: 3.8, ikon: "🦋", zones: ["forest", "east_forest", "island"], nightOnly: true }
+    { id: "kumbang_emas",     nama: "Kumbang Rusa Emas",       latin: "Cyclommatus metallifer",     ordo: "Coleoptera",  rarity: "Legendary", coin: 135, xp: 38, zoneWidth: 13, speed: 3.8, ikon: "🪲", zones: ["east_forest"] },
+    { id: "ngengat_bulan",    nama: "Ngengat Bulan",           latin: "Actias selene",              ordo: "Lepidoptera", rarity: "Legendary", coin: 145, xp: 42, zoneWidth: 13, speed: 3.8, ikon: "🦋", zones: ["east_forest"], nightOnly: true }
 ];
 
 // --- D. 20 SPESIES FUNGI + TERATAI AIR (FORAGING & MUSEUM FUNGI TERPISAH) ---
@@ -1801,9 +1801,14 @@ window.MY_WORLD_FORAGE_CATALOG = [
 
         window.myWorldLiveInsects = spots.map(function(sp, idx) {
             let pool = window.MY_WORLD_INSECT_CATALOG.filter(function(b) {
+                if (sp.zone !== "east_forest" && b.rarity === "Legendary") return false;
                 return (!b.nightOnly || isNight) && b.zones.indexOf(sp.zone) !== -1;
             });
-            if (pool.length === 0) pool = window.MY_WORLD_INSECT_CATALOG;
+            if (pool.length === 0) {
+                pool = window.MY_WORLD_INSECT_CATALOG.filter(function(b) {
+                    return sp.zone === "east_forest" || b.rarity !== "Legendary";
+                });
+            }
             let pick = pool[Math.floor(Math.random() * pool.length)];
             return { uid: "bug_" + idx + "_" + Date.now(), bugId: pick.id, x: sp.x + (Math.random() * 3.5 - 1.75), y: sp.y + (Math.random() * 3.5 - 1.75) };
         });
@@ -1951,3 +1956,2133 @@ window.MY_WORLD_FORAGE_CATALOG = [
         }
     };
 })();
+
+// =========================================================================
+// 11. SPOT MANCING PULAU KECIL (5% LEGENDARY) vs SUNGAI BIASA (0.5%) + PAPAN INFO
+// =========================================================================
+window._activeFishingSpot = "normal"; // 'normal' (0.5% Legendary) | 'island' (5% Legendary)
+
+(function pasangSpotMancingPulauDanPapanInfoSungai() {
+    // 1. Daftarkan zona Dermaga Pulau Teratai
+    if (Array.isArray(window.MY_WORLD_ZONES) && !window.MY_WORLD_ZONES.some(function(z) { return z.id === "river_island"; })) {
+        window.MY_WORLD_ZONES.push({
+            id: "river_island",
+            nama: "Dermaga Pulau Teratai (5% Legendary)",
+            labelSingkat: "🏝️ Mancing Pulau",
+            doorX: 13.6,
+            doorY: 80.6,
+            exitX: 12.6,
+            exitY: 84.2
+        });
+    }
+
+    // 2. Render Papan Informasi di Samping Sungai & Dermaga Mancing di Pulau Teratai
+    let origPassUIV10 = window.pasangUIStardewMinimapDanAnalog;
+    window.pasangUIStardewMinimapDanAnalog = function() {
+        if (typeof origPassUIV10 === "function") origPassUIV10.apply(this, arguments);
+
+        let fac = document.getElementById("ow-facilities-layer");
+        if (fac) {
+            // Papan Informasi di samping kanan Dermaga Sungai Biasa
+            if (!document.getElementById("world-sign-river-info")) {
+                let signBtn = document.createElement("button");
+                signBtn.type = "button";
+                signBtn.id = "world-sign-river-info";
+                signBtn.className = "ow-npc-actor";
+                signBtn.style.cssText = "left:29.4%; top:68.6%; background:linear-gradient(180deg,#fef3c7,#f59e0b); border:2.5px solid #78350f; border-radius:10px; padding:4px 8px; box-shadow:0 4px 10px rgba(0,0,0,0.22); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:1px;";
+                signBtn.title = "Klik untuk membaca info peluang Ikan Legendary";
+                signBtn.onclick = function(e) {
+                    e.stopPropagation();
+                    window.bukaPapanInfoMancingSungai();
+                };
+                signBtn.innerHTML =
+                    '<span style="font-size:15px; line-height:1;">🪧</span>' +
+                    '<span style="font-size:9.5px; font-weight:900; color:#451a03; white-space:nowrap;">Info Mancing</span>' +
+                    '<span style="font-size:8.5px; font-weight:800; color:#9a3412; white-space:nowrap;">Sungai 0,5% ★ | Pulau 5% ★</span>';
+                fac.appendChild(signBtn);
+            }
+
+            // Dermaga Mancing Pulau Kecil (Pulau Teratai)
+            if (!document.getElementById("world-zone-river_island")) {
+                let btnIsl = document.createElement("button");
+                btnIsl.type = "button";
+                btnIsl.id = "world-zone-river_island";
+                btnIsl.className = "world-zone-btn ow-fac-btn";
+                btnIsl.style.cssText = "left:13.6%; top:79.4%; width:96px; height:64px;";
+                btnIsl.title = "Dermaga Pulau Teratai — Peluang Ikan Legendary 5%!";
+                btnIsl.onclick = function(e) {
+                    e.stopPropagation();
+                    let ctx = window.ambilDataOpenWorldTampil();
+                    if (ctx.unlockedGates.indexOf("gate_lotus_bridge") === -1) {
+                        window.tampilkanToastEnvMyWorld("🔒 Perbaiki Jembatan Pulau Teratai (100 Kayu + 50.000 Coin) dulu untuk memancing di sini (5% Legendary)!");
+                        return;
+                    }
+                    window.arahkanAvatarKeZona("river_island");
+                };
+                btnIsl.innerHTML =
+                    '<div class="world-zone-tag" style="background:linear-gradient(180deg,#fef08a,#f59e0b); color:#451a03;">🎣 Pulau (5% ★)</div>' +
+                    '<svg viewBox="0 0 84 40" width="76" height="36">' +
+                        '<rect x="6" y="8" width="72" height="24" rx="5" fill="#b45309" stroke="#5c2606" stroke-width="3.5"/>' +
+                        '<line x1="24" y1="8" x2="24" y2="32" stroke="#78350f" stroke-width="2.5"/>' +
+                        '<line x1="42" y1="8" x2="42" y2="32" stroke="#78350f" stroke-width="2.5"/>' +
+                        '<line x1="60" y1="8" x2="60" y2="32" stroke="#78350f" stroke-width="2.5"/>' +
+                    '</svg>';
+                fac.appendChild(btnIsl);
+            }
+        }
+
+        let mm = document.getElementById("myworld-ml-minimap");
+        if (mm && !mm.querySelector(".d-riv-isl")) {
+            let dotI = document.createElement("span");
+            dotI.className = "ow-ml-dot d-riv-isl";
+            dotI.style.cssText = "left:13.6%; top:80%;";
+            dotI.textContent = "🏝️";
+            mm.insertBefore(dotI, document.getElementById("ow-ml-viewport-rect"));
+        }
+    };
+
+    // 3. Dialog Papan Informasi Sungai
+    window.bukaPapanInfoMancingSungai = function() {
+        window.resetTotalInputGerakWorld(false);
+        window.tampilkanCustomDialog(
+            "alert",
+            "🪧 PAPAN INFORMASI SUNGAI & EKSPLORASI\n\n" +
+            "🎣 Dermaga Sungai Biasa:\n" +
+            "• Peluang Ikan Legendary = 0,5%\n\n" +
+            "🏝️ Dermaga Pulau Teratai (Seberang Jembatan):\n" +
+            "• Peluang Ikan Legendary = 5% (10× lebih besar!)\n" +
+            "• Biaya Jembatan: 100 🪵 Kayu + 50.000 🪙 Coin\n\n" +
+            "🌲 Hutan Langka Bawah Kanan:\n" +
+            "• Satu-satunya habitat Serangga Legendary!\n" +
+            "• Biaya Buka Jalan: 75 🪵 Kayu + 25.000 🪙 Coin",
+            null,
+            function() {
+                window.pulihkanGerakSetelahOverlayWorld();
+            }
+        );
+    };
+
+    // 4. Route masuk zona memancing (Sungai Biasa vs Pulau Kecil)
+    let origMasukV10 = window.masukKeZonaMyWorld;
+    window.masukKeZonaMyWorld = function(zoneId) {
+        if (zoneId === "river") {
+            window._activeFishingSpot = "normal";
+            origMasukV10.apply(this, arguments);
+            return;
+        }
+        if (zoneId === "river_island") {
+            let z = window.MY_WORLD_ZONES.find(function(x) { return x.id === "river_island"; });
+            let ws = window.myWorldState;
+            if (z) { ws.x = z.exitX; ws.y = z.exitY; }
+            window.resetTotalInputGerakWorld(false);
+            ws.exitCooldownUntil = Date.now() + 1800;
+            window.renderPosisiAvatarMyWorld(false);
+
+            if (window.modeKunjunganWorld) {
+                window.tampilkanCustomDialog("alert", "Memancing hanya tersedia di lahan My World milik Anda sendiri.", null, function() {
+                    window.pulihkanGerakSetelahOverlayWorld();
+                });
+                return;
+            }
+            let ctx = window.ambilDataOpenWorldTampil();
+            if (ctx.unlockedGates.indexOf("gate_lotus_bridge") === -1) {
+                window.tampilkanToastEnvMyWorld("🔒 Perbaiki Jembatan Pulau Teratai (100 Kayu + 50.000 Coin) terlebih dahulu!");
+                return;
+            }
+            window._activeFishingSpot = "island";
+            window.bukaMiniGameMancing();
+            return;
+        }
+        origMasukV10.apply(this, arguments);
+    };
+
+    // 5. Rumus Probabilitas Eksak Ikan Legendary: 0.5% (Sungai Biasa) vs 5% (Pulau Kecil)
+    window.acakSpesiesIkanSungai = function() {
+        let isNight = window.dapatkanFaseWaktuLokalWorld().id === "malam";
+        let spot = window._activeFishingSpot || "normal";
+        let legProb = (spot === "island") ? 0.05 : 0.005;
+
+        let pool = window.MY_WORLD_FISH_CATALOG.filter(function(f) { return !f.nightOnly || isNight; });
+        let legPool = pool.filter(function(f) { return f.rarity === "Legendary"; });
+        let nonLegPool = pool.filter(function(f) { return f.rarity !== "Legendary"; });
+
+        if (legPool.length > 0 && Math.random() < legProb) {
+            return legPool[Math.floor(Math.random() * legPool.length)];
+        }
+
+        let targetPool = nonLegPool.length > 0 ? nonLegPool : pool;
+        let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+        let pro = Boolean(lb && lb.myWorldData.upgrades.proCatch);
+        let weights = targetPool.map(function(f) {
+            let w = Number(f.chance) || 15;
+            if (pro && f.rarity === "Rare") w *= 1.5;
+            return w;
+        });
+        let total = weights.reduce(function(a, b) { return a + b; }, 0);
+        let roll = Math.random() * total, acc = 0;
+        for (let i = 0; i < targetPool.length; i++) {
+            acc += weights[i];
+            if (roll <= acc) return targetPool[i];
+        }
+        return targetPool[0];
+    };
+
+    // 6. Tampilkan Lokasi & Persentase Legendary di Header Mini-Game Mancing
+    let origRenderFishV10 = window.renderMiniGameMancingUI;
+    window.renderMiniGameMancingUI = function() {
+        origRenderFishV10();
+        let ov = document.getElementById("myworld-fishing-overlay");
+        if (!ov) return;
+        let isIsl = (window._activeFishingSpot === "island");
+        let titleEl = ov.querySelector(".ws-modal-head strong");
+        let subEl = ov.querySelector(".ws-modal-head small");
+        if (titleEl) {
+            titleEl.innerHTML = isIsl
+                ? "🏝️ Memancing di Pulau Teratai (Legendary 5%)"
+                : "🎣 Memancing di Sungai Biasa (Legendary 0,5%)";
+        }
+        if (subEl) {
+            let lb = window.pastikanDataV8MyWorld(sessionStorage.getItem("username"));
+            let bait = lb ? (Number(lb.myWorldData.baitCount) || 0) : 0;
+            subEl.innerHTML = "Stok Umpan: <b>🪱 " + bait + "</b> • Peluang Ikan Legendary di sini: <b>" + (isIsl ? "5%" : "0,5%") + "</b>";
+        }
+    };
+})();
+
+// =========================================================================
+// 12. EKSPANSI V12:
+//     - 20 Jenis Ikan (5 per Rarity) + SVG Khusus + 20 Etalase Museum Akuarium
+//     - Peta Open-World 3x Lebih Luas (4200 x 2600 px) + 32 Pohon Tumbuh Ulang Harian
+//     - Sepeda Petualang di Shop (15.000 Coin, Kecepatan 2x, Toggle Hotbar / Tombol B)
+//     - Karakter Perempuan (Gratis) di Shop -> Tab Avatar (Kompatibel Semua Outfit & Sepeda)
+// =========================================================================
+
+// --- A. CSS EKSPANSI PETA 3X & STYLING GENDER / SEPEDA ---
+(function pasangCssEkspansiV12() {
+    if (document.getElementById("css-myworld-v12-3x")) return;
+    let st = document.createElement("style");
+    st.id = "css-myworld-v12-3x";
+    st.textContent =
+        "#myworld-camera-world { width: 4200px !important; height: 2600px !important; }" +
+        "#myworld-camera-world > svg.myworld-open-svg { width: 4200px !important; height: 2600px !important; display: block; }" +
+        ".myworld-avatar.is-riding-bike .myworld-avatar-svg { transform: translateY(-2px); }" +
+        ".myworld-avatar.is-riding-bike.is-walking .myworld-avatar-flip { animation: mwBikeBounce 0.28s infinite alternate ease-in-out; }" +
+        "@keyframes mwBikeBounce { from { transform: translateY(0px); } to { transform: translateY(-2.5px); } }" +
+        ".ws-gender-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }" +
+        ".ws-gender-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 2px solid #cbd5e1; background: #ffffff; color: #334155; font-family: 'Poppins', sans-serif; font-size: 12px; font-weight: 800; cursor: pointer; transition: 0.15s; }" +
+        ".ws-gender-btn:hover { border-color: #0284c7; background: #f0f9ff; }" +
+        ".ws-gender-btn.is-equipped { border-color: #16a34a; background: #dcfce7; color: #14532d; box-shadow: 0 2px 8px rgba(22,163,74,0.2); }" +
+        ".ow-hotbar-slot.is-bike-on { background: linear-gradient(180deg,#bae6fd,#0284c7) !important; border-color: #fde047 !important; color: #ffffff !important; }";
+    document.head.appendChild(st);
+})();
+
+// --- B. KATALOG 20 JENIS IKAN (5 COMMON, 5 UNCOMMON, 5 RARE, 5 LEGENDARY) ---
+window.MY_WORLD_FISH_CATALOG = [
+    // 5 COMMON
+    { id: "ikan_mujair",     nama: "Ikan Mujair",            latin: "Oreochromis mossambicus",  rarity: "Common",    chance: 22, coin: 30,  xp: 6,   zoneWidth: 34, speed: 1.9, primary: "#94a3b8", belly: "#e2e8f0", fin: "#475569" },
+    { id: "ikan_nila",       nama: "Ikan Nila Merah",        latin: "Oreochromis niloticus",    rarity: "Common",    chance: 20, coin: 35,  xp: 7,   zoneWidth: 33, speed: 2.0, primary: "#fb7185", belly: "#ffe4e6", fin: "#e11d48" },
+    { id: "ikan_sepat",      nama: "Ikan Sepat Rawa",        latin: "Trichopodus trichopterus", rarity: "Common",    chance: 20, coin: 32,  xp: 6,   zoneWidth: 33, speed: 2.0, primary: "#60a5fa", belly: "#dbeafe", fin: "#1d4ed8", isStriped: true },
+    { id: "ikan_seluang",    nama: "Ikan Seluang",           latin: "Rasbora argyrotaenia",     rarity: "Common",    chance: 22, coin: 28,  xp: 5,   zoneWidth: 35, speed: 1.9, primary: "#cbd5e1", belly: "#f8fafc", fin: "#f59e0b" },
+    { id: "ikan_gabus",      nama: "Ikan Gabus",             latin: "Channa striata",           rarity: "Common",    chance: 16, coin: 45,  xp: 9,   zoneWidth: 30, speed: 2.2, primary: "#64748b", belly: "#f1f5f9", fin: "#334155", isStriped: true },
+
+    // 5 UNCOMMON
+    { id: "ikan_gurame",     nama: "Ikan Gurame",            latin: "Osphronemus goramy",       rarity: "Uncommon",  chance: 12, coin: 75,  xp: 15,  zoneWidth: 26, speed: 2.4, primary: "#65a30d", belly: "#d9f99d", fin: "#365314" },
+    { id: "ikan_patin",      nama: "Ikan Patin",             latin: "Pangasius pangasius",      rarity: "Uncommon",  chance: 11, coin: 85,  xp: 17,  zoneWidth: 25, speed: 2.5, primary: "#94a3b8", belly: "#f8fafc", fin: "#0f172a", isCatfish: true },
+    { id: "ikan_mas",        nama: "Ikan Mas",               latin: "Cyprinus carpio",          rarity: "Uncommon",  chance: 11, coin: 80,  xp: 16,  zoneWidth: 25, speed: 2.5, primary: "#f59e0b", belly: "#fef3c7", fin: "#b45309" },
+    { id: "ikan_bawal",      nama: "Bawal Air Tawar",        latin: "Colossoma macropomum",     rarity: "Uncommon",  chance: 10, coin: 95,  xp: 19,  zoneWidth: 24, speed: 2.6, primary: "#475569", belly: "#fb923c", fin: "#dc2626" },
+    { id: "ikan_baung",      nama: "Ikan Baung",             latin: "Hemibagrus nemurus",       rarity: "Uncommon",  chance: 9,  coin: 105, xp: 21,  zoneWidth: 23, speed: 2.7, primary: "#a16207", belly: "#fef08a", fin: "#713f12", isCatfish: true },
+
+    // 5 RARE
+    { id: "ikan_koi",        nama: "Ikan Koi Kohaku",        latin: "Cyprinus rubrofuscus",     rarity: "Rare",      chance: 6,  coin: 160, xp: 30,  zoneWidth: 19, speed: 3.0, primary: "#ffffff", belly: "#f8fafc", fin: "#ef4444", isKoi: true },
+    { id: "ikan_lele_malam", nama: "Lele Raksasa Malam",     latin: "Clarias batrachus",        rarity: "Rare",      chance: 6,  coin: 175, xp: 34,  zoneWidth: 19, speed: 3.1, primary: "#334155", belly: "#94a3b8", fin: "#0f172a", isCatfish: true, nightOnly: true },
+    { id: "ikan_sumpit",     nama: "Ikan Sumpit",            latin: "Toxotes jaculatrix",       rarity: "Rare",      chance: 5,  coin: 195, xp: 38,  zoneWidth: 18, speed: 3.2, primary: "#fde047", belly: "#fef9c3", fin: "#0f172a", isStriped: true },
+    { id: "ikan_toman",      nama: "Ikan Toman",             latin: "Channa micropeltes",       rarity: "Rare",      chance: 5,  coin: 210, xp: 42,  zoneWidth: 17, speed: 3.3, primary: "#0284c7", belly: "#f8fafc", fin: "#1e3a8a", isStriped: true },
+    { id: "ikan_cupang",     nama: "Cupang Alam",            latin: "Betta splendens",          rarity: "Rare",      chance: 5,  coin: 185, xp: 36,  zoneWidth: 18, speed: 3.1, primary: "#6366f1", belly: "#c7d2fe", fin: "#ec4899", isBetta: true },
+
+    // 5 LEGENDARY
+    { id: "ikan_arwana",     nama: "Arwana Super Red",       latin: "Scleropages formosus",     rarity: "Legendary", chance: 5,  coin: 400, xp: 80,  zoneWidth: 13, speed: 3.7, primary: "#dc2626", belly: "#fde047", fin: "#f59e0b", isArwana: true },
+    { id: "ikan_belida",     nama: "Belida Emas",            latin: "Chitala lopis",            rarity: "Legendary", chance: 5,  coin: 440, xp: 88,  zoneWidth: 13, speed: 3.8, primary: "#eab308", belly: "#fef08a", fin: "#b45309", nightOnly: true },
+    { id: "ikan_jelawat",    nama: "Ikan Jelawat Sultan",    latin: "Leptobarbus hoevenii",     rarity: "Legendary", chance: 5,  coin: 480, xp: 96,  zoneWidth: 12, speed: 3.9, primary: "#cbd5e1", belly: "#ffffff", fin: "#ef4444", isArwana: true },
+    { id: "ikan_pari",       nama: "Pari Air Tawar Raksasa", latin: "Urogymnus polylepis",      rarity: "Legendary", chance: 4,  coin: 550, xp: 110, zoneWidth: 12, speed: 4.0, primary: "#78716c", belly: "#e7e5e4", fin: "#44403c", isRay: true },
+    { id: "ikan_coelacanth", nama: "Coelacanth Raja Laut",   latin: "Latimeria menadoensis",    rarity: "Legendary", chance: 3,  coin: 750, xp: 150, zoneWidth: 11, speed: 4.1, primary: "#1e3a8a", belly: "#93c5fd", fin: "#38bdf8", isCoelacanth: true }
+];
+
+// Upgrade Generator SVG Ikan agar Tiap Kelompok (Pari, Cupang, Lele/Patin, Coelacanth, Belang) Tampil Unik
+window.bangunSVGIkanWorld = function(fishObj, sizePx) {
+    let sz = sizePx || 64;
+    let f = fishObj || window.MY_WORLD_FISH_CATALOG[0];
+
+    if (f.isRay) {
+        return '<svg viewBox="0 0 120 84" width="' + sz + '" height="' + Math.round(sz * 0.7) + '">' +
+            '<path d="M84,42 Q102,42 116,48" fill="none" stroke="#44403c" stroke-width="4" stroke-linecap="round"/>' +
+            '<path d="M18,42 C24,14 64,12 88,42 C64,72 24,70 18,42 Z" fill="' + f.primary + '" stroke="#0f172a" stroke-width="3"/>' +
+            '<ellipse cx="52" cy="42" rx="22" ry="12" fill="' + f.belly + '" opacity="0.35"/>' +
+            '<circle cx="38" cy="34" r="3.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/><circle cx="37" cy="34" r="1.6" fill="#0f172a"/>' +
+            '<circle cx="38" cy="50" r="3.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/><circle cx="37" cy="50" r="1.6" fill="#0f172a"/>' +
+        '</svg>';
+    }
+
+    let tailSvg = f.isBetta
+        ? '<path d="M84,42 C100,10 118,22 114,42 C118,62 100,74 84,42 Z" fill="' + f.fin + '" stroke="#0f172a" stroke-width="2.5"/>'
+        : '<polygon points="88,42 114,22 108,42 114,62" fill="' + f.fin + '" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>';
+
+    let dorsalSvg = f.isBetta
+        ? '<path d="M36,26 C56,2 84,6 92,32 Z" fill="' + f.fin + '" stroke="#0f172a" stroke-width="2.5"/>'
+        : '<path d="M44,24 Q64,6 82,28 Z" fill="' + f.fin + '" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>';
+
+    let extraDetail = '';
+    if (f.isKoi) {
+        extraDetail = '<ellipse cx="48" cy="36" rx="14" ry="8" fill="#ef4444"/><ellipse cx="76" cy="44" rx="10" ry="7" fill="#dc2626"/>';
+    } else if (f.isArwana) {
+        extraDetail = '<path d="M26,48 L12,56 M28,50 L14,60" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><path d="M36,34 L88,36 M38,44 L86,44 M40,54 L84,52" stroke="#fde047" stroke-width="2" opacity="0.65"/>';
+    } else if (f.isCatfish) {
+        extraDetail = '<path d="M22,44 Q10,48 6,58 M24,42 Q12,38 8,30" fill="none" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>';
+    } else if (f.isStriped) {
+        extraDetail = '<path d="M48,25 L44,58 M62,24 L58,59 M76,28 L72,56" stroke="#0f172a" stroke-width="3.2" opacity="0.45" stroke-linecap="round"/>';
+    } else if (f.isCoelacanth) {
+        extraDetail = '<circle cx="48" cy="36" r="3" fill="#e0f2fe"/><circle cx="62" cy="40" r="3.5" fill="#e0f2fe"/><circle cx="74" cy="35" r="2.8" fill="#e0f2fe"/><circle cx="56" cy="48" r="2.5" fill="#e0f2fe"/><ellipse cx="64" cy="60" rx="11" ry="6" fill="' + f.fin + '" stroke="#0f172a" stroke-width="2"/>';
+    }
+
+    return '<svg viewBox="0 0 120 84" width="' + sz + '" height="' + Math.round(sz * 0.7) + '">' +
+        tailSvg + dorsalSvg +
+        '<path d="M52,60 Q64,76 76,58 Z" fill="' + f.fin + '" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>' +
+        '<ellipse cx="56" cy="42" rx="38" ry="20" fill="' + f.primary + '" stroke="#0f172a" stroke-width="3"/>' +
+        '<path d="M24,48 Q56,62 86,48 Q56,56 24,48 Z" fill="' + f.belly + '"/>' +
+        extraDetail +
+        '<circle cx="31" cy="37" r="4.5" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>' +
+        '<circle cx="30" cy="37" r="2.2" fill="#0f172a"/>' +
+        '<path d="M46,34 Q52,42 46,50" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>' +
+    '</svg>';
+};
+
+// Perluas Etalase Museum Akuarium Menjadi 20 Spesies Ikan Lengkap dengan Kuis Biologi
+(function bangun20EtalaseAkuariumV12() {
+    let nonAkuarium = (window.MY_WORLD_MUSEUM_EXHIBITS || []).filter(function(ex) { return ex.hall !== "akuarium"; });
+    let soalAkuariumMap = {
+        ikan_mujair:     { q: "Berdasarkan struktur tulang penyusun rangkanya, Ikan Mujair termasuk kelas...", opts: ["Osteichthyes (Ikan bertulang sejati)", "Chondrichthyes (Ikan bertulang rawan)", "Amphibia", "Reptilia"] },
+        ikan_nila:       { q: "Ikan Nila (Oreochromis niloticus) mengerami telur dan larvanya di dalam rongga mulut induk betina. Perilaku ini disebut...", opts: ["Mouthbrooding (pengeraman mulut)", "Vivipar sejati", "Metamorfosis sempurna", "Fragmentasi"] },
+        ikan_sepat:      { q: "Ikan Sepat Rawa mampu bertahan hidup di rawa miskin oksigen terlarut karena memiliki alat pernapasan tambahan bernama...", opts: ["Organ Labirin", "Pundi-pundi udara", "Trakea bercabang", "Stomata"] },
+        ikan_seluang:    { q: "Kehadiran populasi Ikan Seluang yang melimpah di sungai sering dimanfaatkan ekolog sebagai...", opts: ["Bioindikator kualitas perairan yang bersih dan kaya oksigen", "Penanda pencemaran logam berat ekstrem", "Dekomposer kayu lapuk", "Produsen primer fotosintetik"] },
+        ikan_gabus:      { q: "Ikan Gabus (Channa striata) terkenal dalam dunia medis karena ekstrak dagingnya sangat kaya akan protein plasma bernama...", opts: ["Albumin (mempercepat penyembuhan luka)", "Selulosa", "Kitin", "Klorofil"] },
+        ikan_gurame:     { q: "Alat pernapasan tambahan ikan gurame untuk mengambil O2 langsung dari udara adalah...", opts: ["Labirin", "Pundi-pundi udara", "Trakea serangga", "Stomata"] },
+        ikan_patin:      { q: "Ikan Patin bertubuh licin tanpa sisik dan bersungut peraba sehingga tergolong ordo...", opts: ["Siluriformes (kelompok ikan berkumis)", "Lepidoptera", "Primata", "Coleoptera"] },
+        ikan_mas:        { q: "Ikan Mas (Cyprinus carpio) merupakan anggota famili ikan air tawar terbesar di dunia, yaitu...", opts: ["Cyprinidae", "Felidae", "Fabaceae", "Poaceae"] },
+        ikan_bawal:      { q: "Bawal Air Tawar di hutan rawa memiliki deretan gigi geraham kuat yang beradaptasi untuk...", opts: ["Memecah biji buah dan kacang keras yang jatuh ke sungai", "Menyaring plankton mikroskopis saja", "Menghisap darah ikan lain", "Menggali terowongan pasir"] },
+        ikan_baung:      { q: "Ikan Baung (Hemibagrus nemurus) memiliki sirip punggung dan dada berduri tajam berbisa ringan (patil) yang berfungsi sebagai...", opts: ["Alat pertahanan diri dari predator", "Alat fotosintesis", "Kantung penyimpanan telur", "Sayap untuk terbang"] },
+        ikan_koi:        { q: "Ikan Koi Kohaku merupakan varietas hias hasil seleksi buatan yang masih satu famili dengan ikan mas, yaitu...", opts: ["Cyprinidae", "Hominidae", "Orchidaceae", "Salmonidae"] },
+        ikan_lele_malam: { q: "Sungut (kumis) pada ikan lele nokturnal di perairan keruh berfungsi utama sebagai...", opts: ["Kemoreseptor dan mekanoreseptor pencari mangsa", "Alat fotosintesis", "Sayap berenang", "Kelenjar racun"] },
+        ikan_sumpit:     { q: "Adaptasi perilaku unik Ikan Sumpit (Toxotes jaculatrix) saat berburu mangsa di atas permukaan air adalah...", opts: ["Menembakkan semprotan air presisi untuk menjatuhkan serangga dari ranting", "Melompat terbang sejauh 100 meter", "Mengeluarkan sengatan listrik 600 volt", "Membangun sarang dari lumpur kering"] },
+        ikan_toman:      { q: "Ikan Toman (Channa micropeltes) menempati tingkat trofik tertinggi di ekosistem rawa sungai sehingga berperan sebagai...", opts: ["Predator puncak (karnivora)", "Produsen autotrof", "Herbivora pemakan alga", "Dekomposer bakteri"] },
+        ikan_cupang:     { q: "Sebelum memijah, Ikan Cupang jantan membuat kumpulan gelembung udara di permukaan air (bubble nest) yang berfungsi untuk...", opts: ["Menampung dan melindungi telur hingga menetas dekat pasokan oksigen", "Menjebak ikan besar", "Menyimpan cadangan garam", "Menurunkan suhu air secara drastis"] },
+        ikan_arwana:     { q: "Habitat alami Arwana Super Red (Scleropages formosus) yang dilindungi di Indonesia berasal dari sungai di pulau...", opts: ["Kalimantan (Sungai Kapuas)", "Bali", "Madura", "Lombok"] },
+        ikan_belida:     { q: "Ikan Belida memiliki sirip anal panjang menyatu hingga ekor dan bergerak lincah berburu di malam hari sehingga bersifat...", opts: ["Nokturnal", "Autotrof", "Parasit obligat", "Sesil (menetap)"] },
+        ikan_jelawat:    { q: "Ikan Jelawat (Leptobarbus hoevenii) merupakan ikan konsumsi bernilai tinggi endemik sungai besar di wilayah...", opts: ["Sumatra dan Kalimantan", "Kutub Utara", "Gurun Sahara", "Pegunungan Alpen"] },
+        ikan_pari:       { q: "Berbeda dari ikan bertulang sejati, Pari Air Tawar Raksasa memiliki rangka seluruhnya dari tulang rawan sehingga masuk kelas...", opts: ["Chondrichthyes", "Osteichthyes", "Aves", "Mammalia"] },
+        ikan_coelacanth: { q: "Coelacanth Sulawesi (Latimeria menadoensis) dijuluki 'fosil hidup' dan termasuk kelompok ikan bersirip daging...", opts: ["Sarcopterygii", "Agnatha", "Amphibia", "Annelida"] }
+    };
+
+    let akuarium20 = window.MY_WORLD_FISH_CATALOG.map(function(f) {
+        let sq = soalAkuariumMap[f.id] || { q: "Ikan " + f.nama + " bernapas utama di dalam air menggunakan organ...", opts: ["Insang", "Trakea", "Stomata", "Kulit kering"] };
+        return {
+            id: f.id, hall: "akuarium", nama: f.nama, latin: f.latin,
+            ikon: f.isRay ? "🦈" : (f.isArwana ? "🐉" : "🐟"),
+            q: sq.q, opts: sq.opts, ans: 0
+        };
+    });
+
+    window.MY_WORLD_MUSEUM_EXHIBITS = akuarium20.concat(nonAkuarium);
+})();
+
+// --- C. EKSPANSI PETA 3X LEBIH LUAS (4200 x 2600 px) + 32 POHON + REGROWTH HARIAN ---
+window.MY_WORLD_OPEN_DIM = { w: 4200, h: 2600 };
+
+// Sesuaikan kotak tabrakan & pintu gedung fixed-pixel agar pas presisi pada kanvas 4200x2600
+(function sesuaikanKoordinatGedung3x() {
+    let obsUpdates = {
+        gedung_museum: { x1: 40.9, x2: 45.5, y1: 43.8, y2: 50.2 },
+        gedung_arcade: { x1: 62.6, x2: 67.4, y1: 29.8, y2: 36.6 },
+        sumur_batu:    { x1: 26.9, x2: 29.1, y1: 31.8, y2: 35.1 },
+        tandon_air:    { x1: 34.6, x2: 37.0, y1: 38.3, y2: 42.0 },
+        kotak_lebah:   { x1: 5.7,  x2: 8.7,  y1: 48.8, y2: 52.2 }
+    };
+    (window.MY_WORLD_OBSTACLES || []).forEach(function(ob) {
+        if (obsUpdates[ob.id]) Object.assign(ob, obsUpdates[ob.id]);
+    });
+
+    let zoneUpdates = {
+        museum:  { doorX: 43.2, doorY: 50.8, exitX: 43.2, exitY: 53.6 },
+        arcade:  { doorX: 65.0, doorY: 37.2, exitX: 65.0, exitY: 40.4 },
+        well:    { doorX: 28.0, doorY: 35.6, exitX: 28.0, exitY: 38.2 },
+        tank:    { doorX: 35.8, doorY: 42.6, exitX: 35.8, exitY: 45.2 },
+        beehive: { doorX: 7.2,  doorY: 52.8, exitX: 8.4,  exitY: 55.4 }
+    };
+    (window.MY_WORLD_ZONES || []).forEach(function(z) {
+        if (zoneUpdates[z.id]) Object.assign(z, zoneUpdates[z.id]);
+    });
+})();
+
+// Perbanyak Pohon Jadi 32 Pohon di Peta 3x Luas (Tumbuh Kembali Otomatis Tiap Ganti Hari)
+window.MY_WORLD_TREES = [
+    { id: "tr_1",  x: 6.5,  y: 22.0, tipe: "pine", wood: 2 },
+    { id: "tr_2",  x: 6.0,  y: 44.0, tipe: "oak",  wood: 2 },
+    { id: "tr_3",  x: 26.0, y: 46.0, tipe: "oak",  wood: 2 },
+    { id: "tr_4",  x: 42.0, y: 18.0, tipe: "pine", wood: 2 },
+    { id: "tr_5",  x: 63.0, y: 16.0, tipe: "oak",  wood: 2 },
+    { id: "tr_6",  x: 92.0, y: 22.0, tipe: "pine", wood: 2 },
+    { id: "tr_7",  x: 38.0, y: 61.0, tipe: "oak",  wood: 2 },
+    { id: "tr_8",  x: 47.0, y: 68.0, tipe: "pine", wood: 2 },
+    { id: "tr_9",  x: 56.0, y: 63.0, tipe: "oak",  wood: 2 },
+    { id: "tr_10", x: 42.0, y: 82.0, tipe: "pine", wood: 2 },
+    { id: "tr_11", x: 54.0, y: 86.0, tipe: "oak",  wood: 2 },
+    { id: "tr_12", x: 61.0, y: 76.0, tipe: "pine", wood: 2 },
+    { id: "tr_13", x: 75.0, y: 74.0, tipe: "pine", wood: 3 },
+    { id: "tr_14", x: 85.0, y: 73.0, tipe: "oak",  wood: 3 },
+    { id: "tr_15", x: 91.0, y: 86.0, tipe: "pine", wood: 3 },
+    { id: "tr_16", x: 9.0,  y: 86.0, tipe: "oak",  wood: 3 },
+    // 16 Pohon Tambahan untuk Ekspansi Hutan 3x Luas
+    { id: "tr_17", x: 5.5,  y: 34.0, tipe: "pine", wood: 2 },
+    { id: "tr_18", x: 6.5,  y: 60.0, tipe: "oak",  wood: 2 },
+    { id: "tr_19", x: 32.0, y: 60.0, tipe: "pine", wood: 2 },
+    { id: "tr_20", x: 34.0, y: 75.0, tipe: "oak",  wood: 2 },
+    { id: "tr_21", x: 35.0, y: 89.0, tipe: "pine", wood: 2 },
+    { id: "tr_22", x: 46.5, y: 92.0, tipe: "oak",  wood: 2 },
+    { id: "tr_23", x: 58.0, y: 92.0, tipe: "pine", wood: 2 },
+    { id: "tr_24", x: 61.5, y: 54.0, tipe: "oak",  wood: 2 },
+    { id: "tr_25", x: 70.5, y: 56.0, tipe: "pine", wood: 2 },
+    { id: "tr_26", x: 93.0, y: 36.0, tipe: "oak",  wood: 2 },
+    { id: "tr_27", x: 94.0, y: 56.0, tipe: "pine", wood: 2 },
+    { id: "tr_28", x: 72.0, y: 89.0, tipe: "oak",  wood: 3 },
+    { id: "tr_29", x: 80.0, y: 84.0, tipe: "pine", wood: 3 },
+    { id: "tr_30", x: 83.0, y: 93.0, tipe: "oak",  wood: 3 },
+    { id: "tr_31", x: 94.5, y: 74.0, tipe: "pine", wood: 3 },
+    { id: "tr_32", x: 7.5,  y: 92.5, tipe: "oak",  wood: 3 }
+];
+
+// --- D. ITEM SEPEDA DI SHOP (15.000 COIN) & KARAKTER PEREMPUAN (GRATIS) ---
+if (!window.MY_WORLD_SHOP_ITEMS) window.MY_WORLD_SHOP_ITEMS = {};
+window.MY_WORLD_SHOP_ITEMS.bike = {
+    id: "sepeda_gunung",
+    nama: "Sepeda Petualang",
+    harga: 15000,
+    ikon: "🚲",
+    deskripsi: "Kendaraan permanen untuk menjelajahi My World 3× lebih luas dengan kecepatan 2× lipat!"
+};
+
+if (window.MY_WORLD_AVATAR_CATALOG) {
+    window.MY_WORLD_AVATAR_CATALOG.genders = [
+        { id: "L", nama: "Laki-Laki", harga: 0, ikon: "👦" },
+        { id: "P", nama: "Perempuan", harga: 0, ikon: "👧" }
+    ];
+}
+
+// Pastikan Data V12 (Sepeda, Gender, & Regrowth Pohon Harian)
+(function bungkusPastikanDataV12() {
+    let origV9 = window.pastikanDataV9Expansion;
+    window.pastikanDataV9Expansion = function(uName) {
+        let lb = (typeof origV9 === "function") ? origV9(uName) : null;
+        if (!lb || !lb.myWorldData) return lb;
+        let wd = lb.myWorldData;
+
+        if (typeof wd.hasBike !== "boolean") wd.hasBike = false;
+        if (typeof wd.ridingBike !== "boolean") wd.ridingBike = false;
+        if (!wd.hasBike) wd.ridingBike = false;
+
+        if (!wd.avatarOutfit || typeof wd.avatarOutfit !== "object") {
+            wd.avatarOutfit = { gender: "L", hat: "hat_straw", outfit: "out_farmer", accessory: "acc_none" };
+        }
+        if (wd.avatarOutfit.gender !== "P" && wd.avatarOutfit.gender !== "L") {
+            wd.avatarOutfit.gender = "L";
+        }
+
+        // Tumbuhkan kembali pohon setiap pergantian hari baru agar siswa selalu bisa mencari kayu
+        let todayKey = (typeof window.dapatkanTanggalHariIniWorld === "function") ? window.dapatkanTanggalHariIniWorld() : "";
+        if (todayKey && wd.clearedTreesDate && wd.clearedTreesDate !== todayKey) {
+            wd.clearedTrees = [];
+            wd.clearedTreesDate = todayKey;
+            window._treeHpMap = {};
+        } else if (todayKey && !wd.clearedTreesDate) {
+            wd.clearedTreesDate = todayKey;
+        }
+
+        return lb;
+    };
+})();
+
+// --- E. GENERATOR AVATAR LAKI-LAKI & PEREMPUAN + MODE MENGAYUH SEPEDA ---
+window.bangunSVGAvatarKustomWorld = function(outfitObj, sizeW, isRidingBike) {
+    let eq = outfitObj || { gender: "L", hat: "hat_straw", outfit: "out_farmer", accessory: "acc_none" };
+    let isFemale = (eq.gender === "P");
+    let outCfg = (window.MY_WORLD_AVATAR_CATALOG && window.MY_WORLD_AVATAR_CATALOG.outfits)
+        ? (window.MY_WORLD_AVATAR_CATALOG.outfits.find(function(o) { return o.id === eq.outfit; }) || window.MY_WORLD_AVATAR_CATALOG.outfits[0])
+        : { shirt: "#38bdf8", body: "#1d4ed8", btn: "#fde047" };
+
+    let w = sizeW || 46;
+    let h = Math.round(w * (96 / 80));
+
+    let femaleBackHair = isFemale
+        ? '<path d="M18,26 C12,42 13,60 20,66 L60,66 C67,60 68,42 62,26 Z" fill="#6b3410" stroke="#3b1a06" stroke-width="2.2"/>' +
+          '<circle cx="15" cy="40" r="8" fill="#6b3410" stroke="#3b1a06" stroke-width="2"/>' +
+          '<circle cx="65" cy="40" r="8" fill="#6b3410" stroke="#3b1a06" stroke-width="2"/>' +
+          '<circle cx="20" cy="36" r="3.4" fill="#f43f5e"/><circle cx="60" cy="36" r="3.4" fill="#f43f5e"/>'
+        : '';
+
+    let femaleBangs = isFemale
+        ? '<path d="M22,27 C24,13 56,13 58,27 Q49,19 41,25 Q32,19 22,27 Z" fill="#6b3410" stroke="#3b1a06" stroke-width="1.8"/>'
+        : '';
+
+    let eyelashes = isFemale
+        ? '<line x1="29" y1="28" x2="26.5" y2="26.5" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>' +
+          '<line x1="51" y1="28" x2="53.5" y2="26.5" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>'
+        : '';
+
+    let hatSvg = '';
+    if (eq.hat === "hat_straw") {
+        hatSvg = '<ellipse cx="40" cy="17" rx="26" ry="7" fill="#facc15" stroke="#a16207" stroke-width="2.5"/><path d="M23,16 C25,4 55,4 57,16 Z" fill="#fde047" stroke="#a16207" stroke-width="2.5"/><path d="M24,14 Q40,18 56,14" fill="none" stroke="#dc2626" stroke-width="3.5"/>';
+    } else if (eq.hat === "hat_cap") {
+        hatSvg = '<path d="M22,18 C22,5 58,5 58,18 Z" fill="#0284c7" stroke="#0c4a6e" stroke-width="2.5"/><path d="M22,18 L64,19 Q58,24 22,20 Z" fill="#0369a1" stroke="#0c4a6e" stroke-width="2"/>';
+    } else if (eq.hat === "hat_chef") {
+        hatSvg = '<circle cx="30" cy="10" r="8" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/><circle cx="40" cy="7" r="9" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/><circle cx="50" cy="10" r="8" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/><rect x="24" y="13" width="32" height="8" rx="3" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>';
+    } else if (eq.hat === "hat_grad") {
+        hatSvg = '<polygon points="40,3 66,12 40,21 14,12" fill="#1e293b" stroke="#0f172a" stroke-width="2"/><rect x="26" y="16" width="28" height="6" rx="2" fill="#334155"/><line x1="60" y1="12" x2="62" y2="24" stroke="#facc15" stroke-width="2.5"/>';
+    } else if (eq.hat === "hat_crown") {
+        hatSvg = '<polygon points="24,18 22,5 32,12 40,3 48,12 58,5 56,18" fill="#facc15" stroke="#a16207" stroke-width="2.5" stroke-linejoin="round"/><circle cx="40" cy="13" r="2.5" fill="#dc2626"/>';
+    } else if (!isFemale) {
+        hatSvg = '<path d="M22,26 C22,10 58,10 58,26 Q40,18 22,26 Z" fill="#451a03"/>';
+    } else {
+        hatSvg = '<path d="M22,25 C22,10 58,10 58,25 Q48,17 40,22 Q32,17 22,25 Z" fill="#6b3410" stroke="#3b1a06" stroke-width="1.6"/>';
+    }
+
+    let accSvg = '';
+    if (eq.accessory === "acc_glasses") {
+        accSvg = '<circle cx="33" cy="30" r="5.5" fill="rgba(186,230,253,0.4)" stroke="#0f172a" stroke-width="2"/><circle cx="47" cy="30" r="5.5" fill="rgba(186,230,253,0.4)" stroke="#0f172a" stroke-width="2"/><line x1="38.5" y1="30" x2="41.5" y2="30" stroke="#0f172a" stroke-width="2"/>';
+    } else if (eq.accessory === "acc_goggles") {
+        accSvg = '<rect x="24" y="25" width="32" height="10" rx="5" fill="#38bdf8" stroke="#0369a1" stroke-width="2.2" opacity="0.88"/><line x1="40" y1="25" x2="40" y2="35" stroke="#0369a1" stroke-width="2"/>';
+    } else if (eq.accessory === "acc_shades") {
+        accSvg = '<rect x="25" y="26" width="13" height="8" rx="3" fill="#0f172a"/><rect x="42" y="26" width="13" height="8" rx="3" fill="#0f172a"/><line x1="38" y1="29" x2="42" y2="29" stroke="#0f172a" stroke-width="2"/>';
+    }
+
+    let skirtOrBody = isFemale
+        ? '<path d="M25,55 L55,55 L59,73 Q40,76 21,73 Z" fill="' + outCfg.body + '" stroke="#1e293b" stroke-width="2"/>'
+        : '<path d="M26,56 L54,56 L53,72 L27,72 Z" fill="' + outCfg.body + '" stroke="#1e293b" stroke-width="2"/>';
+
+    let characterCore =
+        femaleBackHair +
+        '<rect class="av-leg-l" x="28" y="68" width="9" height="17" rx="4" fill="#78350f" stroke="#451a03" stroke-width="2"/>' +
+        '<rect class="av-leg-r" x="43" y="68" width="9" height="17" rx="4" fill="#78350f" stroke="#451a03" stroke-width="2"/>' +
+        '<rect x="23" y="45" width="34" height="27" rx="10" fill="' + outCfg.shirt + '" stroke="#334155" stroke-width="2.5"/>' +
+        skirtOrBody +
+        '<circle cx="31" cy="59" r="2.2" fill="' + outCfg.btn + '"/><circle cx="49" cy="59" r="2.2" fill="' + outCfg.btn + '"/>' +
+        '<ellipse cx="19" cy="57" rx="5" ry="9" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>' +
+        '<ellipse cx="61" cy="57" rx="5" ry="9" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>' +
+        '<circle cx="40" cy="30" r="18" fill="#fed7aa" stroke="#9a3412" stroke-width="2.5"/>' +
+        femaleBangs +
+        '<circle cx="33" cy="30" r="2.7" fill="#0f172a"/><circle cx="47" cy="30" r="2.7" fill="#0f172a"/>' +
+        eyelashes +
+        '<ellipse cx="28" cy="34" rx="3.4" ry="1.9" fill="#fb7185" opacity="' + (isFemale ? '0.85' : '0.7') + '"/>' +
+        '<ellipse cx="52" cy="34" rx="3.4" ry="1.9" fill="#fb7185" opacity="' + (isFemale ? '0.85' : '0.7') + '"/>' +
+        '<path d="M36,36 Q40,40 44,36" fill="none" stroke="#7c2d12" stroke-width="2.2" stroke-linecap="round"/>' +
+        accSvg + hatSvg;
+
+    if (isRidingBike) {
+        let bw = Math.round(w * 1.18);
+        let bh = Math.round(bw * (104 / 92));
+        return '<svg viewBox="0 0 92 104" width="' + bw + '" height="' + bh + '" class="myworld-avatar-svg">' +
+            '<ellipse cx="46" cy="96" rx="32" ry="6.5" fill="rgba(15,23,42,0.28)"/>' +
+            '<!-- Roda Belakang & Depan -->' +
+            '<circle cx="22" cy="82" r="13" fill="#e2e8f0" stroke="#0f172a" stroke-width="4.5"/><circle cx="22" cy="82" r="4" fill="#0284c7"/>' +
+            '<circle cx="70" cy="82" r="13" fill="#e2e8f0" stroke="#0f172a" stroke-width="4.5"/><circle cx="70" cy="82" r="4" fill="#0284c7"/>' +
+            '<!-- Karakter Duduk di Sadel -->' +
+            '<g transform="translate(8, -2) scale(0.92)">' + characterCore + '</g>' +
+            '<!-- Rangka Sepeda, Stang, & Keranjang Depan -->' +
+            '<path d="M22,82 L44,82 L61,60 L34,60 Z" fill="none" stroke="#0284c7" stroke-width="4" stroke-linejoin="round"/>' +
+            '<path d="M70,82 L58,50 L68,48" fill="none" stroke="#0f172a" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '<rect x="65" y="48" width="14" height="11" rx="3" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>' +
+            '<circle cx="44" cy="82" r="5" fill="#fde047" stroke="#0f172a" stroke-width="2"/>' +
+        '</svg>';
+    }
+
+    return '<svg viewBox="0 0 80 96" width="' + w + '" height="' + h + '" class="myworld-avatar-svg">' +
+        '<ellipse cx="40" cy="88" rx="18" ry="6" fill="rgba(15,23,42,0.28)"/>' +
+        characterCore +
+    '</svg>';
+};
+
+window.segarkanVisualAvatarDiPetaWorld = function() {
+    let flip = document.getElementById("myworld-avatar-flip");
+    let av = document.getElementById("myworld-avatar");
+    if (!flip) return;
+    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+    let wd = (lb && lb.myWorldData) ? lb.myWorldData : {};
+    let isBike = Boolean(wd.hasBike && wd.ridingBike);
+    flip.innerHTML = window.bangunSVGAvatarKustomWorld(wd.avatarOutfit || null, 46, isBike);
+    if (av) av.classList.toggle("is-riding-bike", isBike);
+};
+
+window.pilihGenderAvatarWorld = function(genderCode) {
+    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+    if (!lb) return;
+    lb.myWorldData.avatarOutfit.gender = (genderCode === "P") ? "P" : "L";
+    window.simpanDataWorldKeServer(lb);
+    window.mainkanSuaraWorld("click");
+    window.segarkanVisualAvatarDiPetaWorld();
+    window.renderWorldShopUI();
+};
+
+window.beliSepedaWorldShop = function() {
+    let item = window.MY_WORLD_SHOP_ITEMS.bike;
+    let uName = sessionStorage.getItem("username");
+    let lb = window.pastikanDataV9Expansion(uName);
+    if (!item || !lb || lb.myWorldData.hasBike) return;
+
+    let saldo = (typeof window.ambilCoinSiswa === "function") ? window.ambilCoinSiswa(uName) : 0;
+    if (saldo < item.harga) {
+        return window.tampilkanCustomDialog("alert", "Saldo Coin belum mencukupi untuk membeli " + item.nama + " (" + item.harga.toLocaleString("id-ID") + " Coin).\nSaldo kamu: " + saldo.toLocaleString("id-ID") + " Coin.", null, null);
+    }
+
+    window.tampilkanCustomDialog("confirm", "Beli 🚲 " + item.nama + " seharga " + item.harga.toLocaleString("id-ID") + " Coin?\nKecepatan jelajah My World naik 2× lipat!", null, function(yes) {
+        if (!yes) return;
+        if (typeof window.gunakanCoinSiswa === "function" && window.gunakanCoinSiswa(item.harga, "beli_sepeda_world", true)) {
+            lb.myWorldData.hasBike = true;
+            lb.myWorldData.ridingBike = true;
+            window.simpanDataWorldKeServer(lb);
+            window.mainkanSuaraWorld("levelup");
+            window.perbaruiBadgeMyWorld();
+            window.segarkanVisualAvatarDiPetaWorld();
+            window.renderHotbarAlatWorld();
+            window.renderWorldShopUI();
+            window.tampilkanToastEnvMyWorld("🚲 Berhasil membeli Sepeda Petualang! Kecepatan jelajah kini 2× lipat (tekan 🚲 di hotbar atau tombol B untuk naik/turun).");
+        }
+    });
+};
+
+window.toggleNaikSepedaWorld = function() {
+    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+    if (!lb) return;
+    let wd = lb.myWorldData;
+    if (!wd.hasBike) {
+        return window.tampilkanToastEnvMyWorld("🔒 Belum punya Sepeda! Beli di <b>Toko Lahan (🏪 Shop ➔ tab 🛠️ Alat)</b> seharga 15.000 Coin.");
+    }
+    wd.ridingBike = !wd.ridingBike;
+    window.simpanDataWorldKeServer(lb);
+    window.mainkanSuaraWorld("click");
+    window.segarkanVisualAvatarDiPetaWorld();
+    window.renderHotbarAlatWorld();
+    window.tampilkanToastEnvMyWorld(wd.ridingBike ? "🚲 Naik Sepeda! Kecepatan gerak 2× lipat." : "🚶 Turun dari Sepeda.");
+};
+
+// Shortcut keyboard "B" untuk naik/turun sepeda saat di My World
+document.addEventListener("keydown", function(e) {
+    if (!window.myWorldState || !window.myWorldState.isOpen) return;
+    if (window.apakahOverlayDalamWorldTerbuka()) return;
+    let tag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if ((e.key || "").toLowerCase() === "b") {
+        let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+        if (lb && lb.myWorldData && lb.myWorldData.hasBike) {
+            e.preventDefault();
+            window.toggleNaikSepedaWorld();
+        }
+    }
+});
+
+// --- F. OVERRIDE HOTBAR (TAMBAH TOMBOL SEPEDA) & WORLD SHOP (SEPEDA + GENDER GRATIS) ---
+window.renderHotbarAlatWorld = function() {
+    let hb = document.getElementById("myworld-hotbar");
+    if (!hb) return;
+    if (window.modeKunjunganWorld) { hb.style.display = "none"; return; }
+    hb.style.display = "flex";
+
+    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+    let wd = (lb && lb.myWorldData) ? lb.myWorldData : {};
+    let cur = window.myWorldActiveTool || "hand";
+    let isBikeOn = Boolean(wd.hasBike && wd.ridingBike);
+
+    let slots = [
+        { id: "hand", ico: "🖐️", lbl: "Jalan",   owned: true,                     badge: "" },
+        { id: "axe",  ico: "🪓", lbl: "Kapak",   owned: Boolean(wd.hasAxe),       badge: wd.hasAxe ? String(wd.axeDurability) : "" },
+        { id: "net",  ico: "🕸️", lbl: "Jaring",  owned: Boolean(wd.hasBugNet),    badge: "" },
+        { id: "rod",  ico: "🎣", lbl: "Pancing", owned: Boolean(wd.hasFishingRod),badge: wd.hasFishingRod ? ("🪱" + (wd.baitCount || 0)) : "" }
+    ];
+
+    hb.innerHTML = slots.map(function(t) {
+        return '<button type="button" class="ow-hotbar-slot' + (cur === t.id && !window.myWorldDecorMode ? ' active' : '') + (t.owned ? '' : ' locked') + '" onclick="window.toggleModeDekorasiWorld(true); window.pilihAlatHotbarWorld(\'' + t.id + '\')" title="' + t.lbl + '">' +
+            (t.badge ? '<span class="ow-slot-qty">' + t.badge + '</span>' : '') +
+            '<span>' + t.ico + '</span><small>' + (t.owned ? t.lbl : '🔒') + '</small>' +
+        '</button>';
+    }).join('') +
+    '<button type="button" class="ow-hotbar-slot' + (isBikeOn ? ' is-bike-on' : (wd.hasBike ? '' : ' locked')) + '" onclick="window.toggleNaikSepedaWorld()" title="Naik / Turun Sepeda (Shortcut: B)"><span>🚲</span><small>' + (wd.hasBike ? (isBikeOn ? 'Turun' : 'Sepeda') : '🔒') + '</small></button>' +
+    '<button type="button" class="ow-hotbar-slot' + (window.myWorldDecorMode ? ' active' : '') + '" onclick="window.toggleModeDekorasiWorld()" title="Atur Peletakan Dekorasi di Peta"><span>🪴</span><small>Dekor</small></button>' +
+    '<div class="ow-wood-counter" title="Stok Kayu & Ember Air">🪵<b>' + (Number(wd.woodCount) || 0) + '</b> 🪣<b>' + (Number(wd.wellBucket) || 0) + 'L</b></div>';
+};
+
+(function pasangHookShopMuseumDanGerakV12() {
+    // 1. Hook World Shop: Sisipkan Kartu Sepeda di tab Alat & Pilihan Gender Gratis di tab Avatar
+    let origRenderShopV10 = window.renderWorldShopUI;
+    window.renderWorldShopUI = function() {
+        origRenderShopV10();
+        let ov = document.getElementById("myworld-shop-overlay");
+        if (!ov) return;
+        let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+        if (!lb) return;
+        let wd = lb.myWorldData;
+        let tab = window.activeWorldShopTab || "gear";
+
+        if (tab === "gear") {
+            let grid = ov.querySelector(".ws-fish-sell-grid");
+            let bike = window.MY_WORLD_SHOP_ITEMS.bike;
+            if (grid && bike && !grid.querySelector('[data-bike-card="1"]')) {
+                let card = document.createElement("div");
+                card.className = "ws-item-card";
+                card.setAttribute("data-bike-card", "1");
+                card.style.borderColor = "#0284c7";
+                card.innerHTML =
+                    '<div class="cozy-card-top-row"><span class="cozy-tag green">Kecepatan 2×</span><span>' + (wd.hasBike ? '✓ Dimiliki' : 'Permanen') + '</span></div>' +
+                    '<div style="font-size:36px; margin:4px 0;">' + bike.ikon + '</div>' +
+                    '<div class="cozy-item-name">' + bike.nama + '</div>' +
+                    '<div class="cozy-item-sub">' + bike.deskripsi + '</div>' +
+                    (wd.hasBike
+                        ? '<button type="button" class="mypet-green-cta sm" onclick="window.tutupWorldShop(); window.toggleNaikSepedaWorld();">' + (wd.ridingBike ? '🚶 Turun Sepeda' : '🚲 Naik Sepeda') + '</button>'
+                        : '<button type="button" class="mypet-amber-cta sm" onclick="window.beliSepedaWorldShop()">🪙 Beli (' + bike.harga.toLocaleString("id-ID") + ')</button>');
+                grid.appendChild(card);
+            }
+        } else if (tab === "avatar") {
+            let prevBox = ov.querySelector(".ws-avatar-preview-box");
+            if (prevBox) {
+                prevBox.innerHTML =
+                    window.bangunSVGAvatarKustomWorld(wd.avatarOutfit, 96, Boolean(wd.hasBike && wd.ridingBike)) +
+                    '<div style="font-size:11.5px; font-weight:900; color:#451a03; margin-top:4px;">Pratinjau Avatar (' + (wd.avatarOutfit.gender === "P" ? "Perempuan" : "Laki-Laki") + ')</div>';
+            }
+            let rightCol = ov.querySelector(".ws-avatar-layout > div:nth-child(2)");
+            if (rightCol && !rightCol.querySelector(".ws-gender-row")) {
+                let gWrap = document.createElement("div");
+                let curG = (wd.avatarOutfit && wd.avatarOutfit.gender === "P") ? "P" : "L";
+                gWrap.innerHTML =
+                    '<div class="ws-av-sec-title">👤 0. Pilih Karakter / Gender (Gratis)</div>' +
+                    '<div class="ws-gender-row">' +
+                        '<button type="button" class="ws-gender-btn' + (curG === "L" ? ' is-equipped' : '') + '" onclick="window.pilihGenderAvatarWorld(\'L\')">👦 Laki-Laki' + (curG === "L" ? ' ✓' : '') + '</button>' +
+                        '<button type="button" class="ws-gender-btn' + (curG === "P" ? ' is-equipped' : '') + '" onclick="window.pilihGenderAvatarWorld(\'P\')">👧 Perempuan (Gratis)' + (curG === "P" ? ' ✓' : '') + '</button>' +
+                    '</div>';
+                rightCol.insertBefore(gWrap, rightCol.firstChild);
+            }
+        }
+    };
+
+    // 2. Hook Label Tab Museum Biologi menjadi Akuarium (20)
+    let origRenderMuseumV10 = window.renderModalMuseumBiologi;
+    window.renderModalMuseumBiologi = function() {
+        origRenderMuseumV10();
+        if (window._museumQuizTarget) return;
+        let ov = document.getElementById("myworld-museum-overlay");
+        let btnAq = ov ? ov.querySelector(".ws-tabs-row .ws-tab-btn") : null;
+        if (btnAq && btnAq.textContent.indexOf("Akuarium") !== -1) {
+            btnAq.textContent = "🐟 Akuarium (20)";
+        }
+    };
+
+    // 3. Hook SVG Peta 3x agar stretch penuh 4200x2600 tanpa celah
+    let origPassUIV11 = window.pasangUIStardewMinimapDanAnalog;
+    window.pasangUIStardewMinimapDanAnalog = function() {
+        if (typeof origPassUIV11 === "function") origPassUIV11.apply(this, arguments);
+        let camWorld = document.getElementById("myworld-camera-world");
+        if (camWorld) {
+            camWorld.style.width = window.MY_WORLD_OPEN_DIM.w + "px";
+            camWorld.style.height = window.MY_WORLD_OPEN_DIM.h + "px";
+            let svg = camWorld.querySelector("svg.myworld-open-svg");
+            if (svg) {
+                svg.setAttribute("preserveAspectRatio", "none");
+                svg.setAttribute("width", String(window.MY_WORLD_OPEN_DIM.w));
+                svg.setAttribute("height", String(window.MY_WORLD_OPEN_DIM.h));
+            }
+        }
+    };
+
+    // 4. Sesuaikan Seluruh Perhitungan Jarak & Tabrakan Dinamis untuk 4200 x 2600 px
+    window.apakahPosisiMenabrakBangunan = function(x, y) {
+        let list = window.MY_WORLD_OBSTACLES || [];
+        for (let i = 0; i < list.length; i++) {
+            let ob = list[i];
+            if (x > ob.x1 && x < ob.x2 && y > ob.y1 && y < ob.y2) return true;
+        }
+        let ctx = window.ambilDataOpenWorldTampil();
+
+        if (x > 16.5 && x < 24.5 && y >= 77.5 && y <= 100) {
+            let bridgeOpen = ctx.unlockedGates.indexOf("gate_lotus_bridge") !== -1;
+            let onBridge = (y >= 82.8 && y <= 89.2);
+            if (!bridgeOpen || !onBridge) return true;
+        }
+
+        let gateEast = window.MY_WORLD_GATES[0];
+        if (gateEast && ctx.unlockedGates.indexOf(gateEast.id) === -1) {
+            let gb = gateEast.box;
+            if (x > gb.x1 && x < gb.x2 && y > gb.y1 && y < gb.y2) return true;
+        }
+
+        for (let t = 0; t < window.MY_WORLD_TREES.length; t++) {
+            let tr = window.MY_WORLD_TREES[t];
+            if (ctx.clearedTrees.indexOf(tr.id) !== -1) continue;
+            if (Math.abs(x - tr.x) < 0.85 && Math.abs(y - tr.y) < 1.15) return true;
+        }
+        return false;
+    };
+
+    window.gerakkanAvatarDenganTabrakan = function(ws, dx, dy) {
+        let oldX = ws.x, oldY = ws.y;
+        let dim = window.MY_WORLD_OPEN_DIM;
+        let tryX = Math.max(2.0, Math.min(98.0, oldX + dx));
+        if (!window.apakahPosisiMenabrakBangunan(tryX, oldY)) ws.x = tryX;
+        let tryY = Math.max(5.0, Math.min(96.5, oldY + dy));
+        if (!window.apakahPosisiMenabrakBangunan(ws.x, tryY)) ws.y = tryY;
+        return Math.hypot((ws.x - oldX) * (dim.w / 100), (ws.y - oldY) * (dim.h / 100));
+    };
+
+    window.klikPohonOpenWorld = function(treeId) {
+        if (window.modeKunjunganWorld) return;
+        let tr = window.MY_WORLD_TREES.find(function(t) { return t.id === treeId; });
+        if (!tr) return;
+        let ws = window.myWorldState, dim = window.MY_WORLD_OPEN_DIM;
+        let dist = Math.hypot((ws.x - tr.x) * (dim.w / 100), (ws.y - tr.y) * (dim.h / 100));
+        if (dist > 155) {
+            ws.targetX = tr.x + (ws.x < tr.x ? -2.0 : 2.0);
+            ws.targetY = tr.y + 2.0;
+            ws.autoEnterZone = "";
+            window._openWorldPendingAction = { type: "tree", id: treeId };
+            return;
+        }
+        window.eksekusiTebangPohon(treeId);
+    };
+
+    window.klikGerbangBukaJalan = function(gateId) {
+        if (window.modeKunjunganWorld) return;
+        let g = window.MY_WORLD_GATES.find(function(x) { return x.id === gateId; });
+        if (!g) return;
+        let ws = window.myWorldState, dim = window.MY_WORLD_OPEN_DIM;
+        let dist = Math.hypot((ws.x - g.x) * (dim.w / 100), (ws.y - g.y) * (dim.h / 100));
+        if (dist > 220) {
+            ws.targetX = g.x + (ws.x < g.x ? -3.0 : 3.0);
+            ws.targetY = g.y;
+            ws.autoEnterZone = "";
+            window._openWorldPendingAction = { type: "gate", id: gateId };
+            return;
+        }
+
+        let uName = sessionStorage.getItem("username");
+        let lb = window.pastikanDataV9Expansion(uName);
+        if (!lb) return;
+        let wd = lb.myWorldData;
+        if (wd.unlockedGates.indexOf(gateId) !== -1) return;
+
+        let saldo = (typeof window.ambilCoinSiswa === "function") ? window.ambilCoinSiswa(uName) : 0;
+        let woodNow = Number(wd.woodCount) || 0;
+        if (woodNow < g.woodCost || saldo < g.coinCost) {
+            return window.tampilkanCustomDialog("alert", g.nama + "\n\n" + g.deskripsi + "\n\nSyarat Buka Jalan:\n• " + g.woodCost + " 🪵 Kayu (Punya: " + woodNow + ")\n• " + g.coinCost.toLocaleString("id-ID") + " 🪙 Coin (Punya: " + saldo.toLocaleString("id-ID") + ")", null, function() {
+                window.pulihkanGerakSetelahOverlayWorld();
+            });
+        }
+
+        window.tampilkanCustomDialog("confirm", "Buka " + g.nama + "?\n\nBiaya: " + g.woodCost + " 🪵 Kayu + " + g.coinCost.toLocaleString("id-ID") + " 🪙 Coin.", null, function(yes) {
+            if (!yes) { window.pulihkanGerakSetelahOverlayWorld(); return; }
+            if (typeof window.gunakanCoinSiswa === "function" && window.gunakanCoinSiswa(g.coinCost, "buka_jalan_" + gateId, true)) {
+                wd.woodCount = Math.max(0, woodNow - g.woodCost);
+                wd.unlockedGates.push(gateId);
+                window.simpanDataWorldKeServer(lb);
+                window.spawnSeranggaLiarWorld();
+                window.spawnForagingDiPetaWorld();
+                window.perbaruiBadgeMyWorld();
+                window.renderEntitasOpenWorld();
+                window.renderForageLayerWorld();
+                window.renderHotbarAlatWorld();
+                window.tampilkanToastEnvMyWorld("🔓 <b>" + g.nama + "</b> terbuka! Wilayah eksplorasi baru kini dapat dijelajahi!");
+            }
+            window.pulihkanGerakSetelahOverlayWorld();
+        });
+    };
+
+    window.klikSeranggaOpenWorld = function(bugUid) {
+        if (window.modeKunjunganWorld) return;
+        let it = window.myWorldLiveInsects.find(function(b) { return b.uid === bugUid; });
+        if (!it) return;
+        let ws = window.myWorldState, dim = window.MY_WORLD_OPEN_DIM;
+        let dist = Math.hypot((ws.x - it.x) * (dim.w / 100), (ws.y - it.y) * (dim.h / 100));
+        if (dist > 175) {
+            ws.targetX = it.x; ws.targetY = it.y; ws.autoEnterZone = "";
+            window._openWorldPendingAction = { type: "bug", id: bugUid };
+            return;
+        }
+        window.bukaMiniGameSerangga(bugUid);
+    };
+
+    window.klikForagingWorld = function(uid) {
+        if (window.modeKunjunganWorld) return;
+        let item = window.myWorldLiveForage.find(function(x) { return x.uid === uid; });
+        if (!item) return;
+        let ws = window.myWorldState, dim = window.MY_WORLD_OPEN_DIM;
+        let dist = Math.hypot((ws.x - item.x) * (dim.w / 100), (ws.y - item.y) * (dim.h / 100));
+        if (dist > 175) {
+            ws.targetX = item.x; ws.targetY = item.y; ws.autoEnterZone = "";
+            window._openWorldPendingAction = { type: "forage", id: uid };
+            return;
+        }
+        window.bukaModalForagingWorld(uid);
+    };
+
+    // 5. Loop Gerak V12: Kecepatan Normal 158 px/s, Naik Sepeda 320 px/s (2x), & Dimensi 4200x2600
+    window.mulaiLoopGerakMyWorld = function() {
+        let ws = window.myWorldState;
+        if (ws.rafId) cancelAnimationFrame(ws.rafId);
+        ws.lastFrameMs = performance.now();
+        let stuckTimer = 0;
+
+        function tick(nowMs) {
+            if (!ws.isOpen) return;
+            let dt = Math.min(0.05, Math.max(0.004, (nowMs - ws.lastFrameMs) / 1000));
+            ws.lastFrameMs = nowMs;
+
+            if (window.apakahOverlayDalamWorldTerbuka()) {
+                ws.keys = { up: false, down: false, left: false, right: false };
+                if (window._owJoyState) { window._owJoyState.vx = 0; window._owJoyState.vy = 0; }
+                ws.targetX = null; ws.targetY = null; ws.autoEnterZone = "";
+                window.renderPosisiAvatarMyWorld(false);
+                ws.rafId = requestAnimationFrame(tick);
+                return;
+            }
+
+            let dim = window.MY_WORLD_OPEN_DIM;
+            let lbCur = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+            let onBike = Boolean(lbCur && lbCur.myWorldData && lbCur.myWorldData.hasBike && lbCur.myWorldData.ridingBike);
+            let speedPx = onBike ? 320 : 158;
+
+            let vx = (window._owJoyState && window._owJoyState.vx) || 0;
+            let vy = (window._owJoyState && window._owJoyState.vy) || 0;
+            if (ws.keys.left) vx -= 1;
+            if (ws.keys.right) vx += 1;
+            if (ws.keys.up) vy -= 1;
+            if (ws.keys.down) vy += 1;
+
+            let moving = false;
+
+            if (Math.abs(vx) > 0.01 || Math.abs(vy) > 0.01) {
+                stuckTimer = 0;
+                window._openWorldPendingAction = null;
+                let mag = Math.hypot(vx, vy);
+                let scale = mag > 1 ? (1 / mag) : 1;
+                let dxPct = ((vx * scale) * speedPx * dt / dim.w) * 100;
+                let dyPct = ((vy * scale) * speedPx * dt / dim.h) * 100;
+                let movedPx = window.gerakkanAvatarDenganTabrakan(ws, dxPct, dyPct);
+                if (Math.abs(vx) > 0.05) ws.facingRight = vx > 0;
+                moving = movedPx > 0.25;
+            } else if (ws.targetX !== null && ws.targetY !== null) {
+                let dxPx = ((ws.targetX - ws.x) / 100) * dim.w;
+                let dyPx = ((ws.targetY - ws.y) / 100) * dim.h;
+                let distPx = Math.hypot(dxPx, dyPx);
+                let stepPx = speedPx * dt;
+
+                if (distPx <= stepPx + 10) {
+                    window.gerakkanAvatarDenganTabrakan(ws, ws.targetX - ws.x, ws.targetY - ws.y);
+                    ws.targetX = null; ws.targetY = null; stuckTimer = 0;
+                    if (ws.autoEnterZone) {
+                        let tz = ws.autoEnterZone;
+                        ws.autoEnterZone = "";
+                        window.masukKeZonaMyWorld(tz);
+                        if (ws.isOpen) ws.rafId = requestAnimationFrame(tick);
+                        return;
+                    }
+                    if (window._openWorldPendingAction) {
+                        let act = window._openWorldPendingAction;
+                        window._openWorldPendingAction = null;
+                        if (act.type === "tree") window.eksekusiTebangPohon(act.id);
+                        else if (act.type === "gate") window.klikGerbangBukaJalan(act.id);
+                        else if (act.type === "bug") window.bukaMiniGameSerangga(act.id);
+                        else if (act.type === "forage") window.bukaModalForagingWorld(act.id);
+                    }
+                } else {
+                    let sDxPct = ((dxPx / distPx) * stepPx / dim.w) * 100;
+                    let sDyPct = ((dyPx / distPx) * stepPx / dim.h) * 100;
+                    let movedPx = window.gerakkanAvatarDenganTabrakan(ws, sDxPct, sDyPct);
+                    if (Math.abs(dxPx) > 4) ws.facingRight = dxPx > 0;
+                    if (movedPx < 0.6) {
+                        stuckTimer += dt;
+                        if (stuckTimer > 0.28) { ws.targetX = null; ws.targetY = null; ws.autoEnterZone = ""; window._openWorldPendingAction = null; stuckTimer = 0; }
+                    } else { stuckTimer = 0; moving = true; }
+                }
+            }
+
+            window.renderPosisiAvatarMyWorld(moving);
+            window.perbaruiMinimapDanJamStardew();
+
+            let nowWall = Date.now();
+            let gDxPx = Math.max(0, 10.2 - ws.x, ws.x - 23.6) * (dim.w / 100);
+            let gDyPx = Math.max(0, 41.5 - ws.y, ws.y - 53.8) * (dim.h / 100);
+            let gardenEdgeDistPx = Math.hypot(gDxPx, gDyPx);
+
+            if (gardenEdgeDistPx < 24 && nowWall >= ws.exitCooldownUntil && moving) {
+                window.masukKeZonaMyWorld("garden");
+                if (ws.isOpen) ws.rafId = requestAnimationFrame(tick);
+                return;
+            }
+
+            let closestZone = null, closestPx = 9999;
+            window.MY_WORLD_ZONES.forEach(function(z) {
+                let dPx = (z.id === "garden")
+                    ? gardenEdgeDistPx
+                    : Math.hypot((ws.x - z.doorX) * (dim.w / 100), (ws.y - z.doorY) * (dim.h / 100));
+                if (dPx < closestPx) { closestPx = dPx; closestZone = z; }
+            });
+
+            if (closestZone && closestZone.id !== "garden" && closestPx < 56 && nowWall >= ws.exitCooldownUntil && moving) {
+                window.masukKeZonaMyWorld(closestZone.id);
+                if (ws.isOpen) ws.rafId = requestAnimationFrame(tick);
+                return;
+            }
+
+            let newNear = (closestZone && closestPx < 135) ? closestZone.id : "";
+            if (newNear !== ws.nearZoneId) {
+                ws.nearZoneId = newNear;
+                document.querySelectorAll(".world-zone-btn").forEach(function(b) { b.classList.remove("is-near"); });
+                let hintEl = document.getElementById("myworld-enter-hint");
+                let btnEnter = document.getElementById("btn-myworld-enter-now");
+
+                if (newNear && closestZone) {
+                    let zBtn = document.getElementById("world-zone-" + newNear);
+                    if (zBtn) zBtn.classList.add("is-near");
+                    if (hintEl) hintEl.innerHTML = "📍 Di dekat <b>" + closestZone.nama + "</b>";
+                    if (btnEnter) { btnEnter.style.display = "inline-flex"; btnEnter.innerText = "🚪 Buka " + closestZone.labelSingkat; }
+                } else {
+                    if (hintEl) hintEl.innerHTML = onBike
+                        ? "🚲 Sedang bersepeda (2× lebih cepat)! Tekan <b>B</b> atau 🚲 untuk turun."
+                        : "🕹️ Gunakan Analog / WASD untuk menjelajah, timba air di <b>Sumur</b>, &amp; tangkap ikan/serangga!";
+                    if (btnEnter) btnEnter.style.display = "none";
+                }
+            }
+
+            ws.rafId = requestAnimationFrame(tick);
+        }
+
+        ws.rafId = requestAnimationFrame(tick);
+    };
+})();
+
+// =========================================================================
+// 13. EKSPANSI V13 (REVISI): WALKABLE FARM & GARDEN + KIOS FISIK + PORTAL BULAT
+//     + ANTI-LOMPAT SCROLL UNIVERSAL + STAMINA MAX 200
+// =========================================================================
+
+window.MY_WORLD_MAX_STAMINA = 200;
+
+window._subWorldState = {
+    farm:   { x: 49, y: 51.5, facingRight: true, targetX: null, targetY: null, pendingFn: null, detailOpen: false, exitReadyAt: 0, keys: { up: false, down: false, left: false, right: false } },
+    garden: { x: 78.5, y: 51.5, facingRight: true, targetX: null, targetY: null, pendingFn: null, detailOpen: false, exitReadyAt: 0, keys: { up: false, down: false, left: false, right: false } }
+};
+window._subWorldJoy = { active: false, mode: "", pointerId: null, vx: 0, vy: 0, maxR: 34 };
+window._subWorldRafId = null;
+window._subWorldLastMs = 0;
+
+// --- A. CSS WALKABLE FARM/GARDEN, PORTAL BULAT, & MY CASTLE (BIO-CLASH) ---
+(function pasangCssEkspansiV14() {
+    let oldSt = document.getElementById("css-walkable-farm-garden-v13");
+    if (oldSt) oldSt.remove();
+    if (document.getElementById("css-myworld-v14-master")) return;
+
+    let st = document.createElement("style");
+    st.id = "css-myworld-v14-master";
+    st.textContent =
+        ".sw-shell { display:flex; flex-direction:column; gap:8px; height:100%; min-height:460px; box-sizing:border-box; }" +
+        ".sw-stage { position:relative; flex:1; min-height:420px; width:100%; overflow:hidden; border-radius:14px; border:3px solid #78350f; background:radial-gradient(circle at 50% 45%, #9be15d 0%, #74bd4b 62%, #599c35 100%); box-shadow:inset 0 0 28px rgba(20,83,45,0.22); user-select:none; -webkit-user-select:none; touch-action:none; cursor:pointer; }" +
+        ".sw-bg-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:1; }" +
+
+        /* KANDANG BERPAGAR BERSIH (TANPA EMOJI PROPS) */
+        ".wf-pen-box { position:absolute; border-radius:14px; z-index:4; box-sizing:border-box; overflow:visible; }" +
+        ".wf-pen-goats { background:repeating-linear-gradient(135deg, #86cf58 0px, #86cf58 18px, #7dc550 18px, #7dc550 36px); border:6px dashed #ffffff; box-shadow:0 0 0 3px #cbd5e1, inset 0 0 18px rgba(22,101,52,0.18), 0 6px 14px rgba(0,0,0,0.18); }" +
+        ".wf-pen-poultry { background:radial-gradient(circle at 50% 55%, #f3d082 0%, #e0b25a 78%, #cc9a42 100%); border:5px dashed #78350f; box-shadow:0 0 0 3px #b45309, inset 0 0 18px rgba(120,53,15,0.24), 0 6px 14px rgba(0,0,0,0.18); }" +
+        ".wf-pen-cows { background:repeating-linear-gradient(45deg, #6cb843 0px, #6cb843 20px, #62ad3b 20px, #62ad3b 40px); border:6px solid #8c5324; box-shadow:0 0 0 2px #451a03, inset 0 0 20px rgba(20,83,45,0.25), 0 6px 14px rgba(0,0,0,0.2); }" +
+        ".wf-pen-yard { position:relative; width:100%; height:100%; }" +
+        ".wf-pen-sign { position:absolute; top:-14px; left:10px; z-index:26; display:inline-flex; align-items:center; gap:6px; background:linear-gradient(180deg,#fef3c7,#f59e0b); color:#451a03; border:2px solid #78350f; border-radius:999px; padding:2px 9px; font-size:10.5px; font-weight:900; box-shadow:0 3px 8px rgba(0,0,0,0.2); white-space:nowrap; }" +
+        ".wf-pen-sign button { border:none; background:#15803d; color:#ffffff; border-radius:999px; padding:1px 7px; font-size:9.5px; font-weight:800; cursor:pointer; }" +
+        ".wf-pen-sign button:hover { background:#166534; }" +
+        ".wf-empty-note { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:10px; font-size:11px; font-weight:800; color:rgba(69,26,3,0.68); pointer-events:none; }" +
+
+        /* BANGUNAN FISIK KIOS TOKO DI FARM & GARDEN */
+        ".sw-shop-building { position:absolute; z-index:12; background:transparent; border:none; padding:0; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; transition:transform 0.15s; }" +
+        ".sw-shop-building:hover { transform:scale(1.04); }" +
+        ".sw-shop-tag { background:linear-gradient(180deg,#fef3c7,#f59e0b); color:#451a03; border:2px solid #78350f; border-radius:999px; padding:2px 10px; font-family:'Poppins',sans-serif; font-size:10.5px; font-weight:900; box-shadow:0 3px 8px rgba(0,0,0,0.25); white-space:nowrap; margin-bottom:-6px; z-index:2; }" +
+
+        /* LINGKARAN PORTAL KELUAR (GAYA PORTAL MASUK MY WORLD) */
+        ".sw-exit-portal { position:absolute; transform:translate(-50%,-50%); width:66px; height:66px; border-radius:50%; border:3px solid #7dd3fc; background:radial-gradient(circle, rgba(254,240,138,0.85) 0%, rgba(56,189,248,0.52) 55%, rgba(2,132,199,0.22) 100%); box-shadow:0 0 18px rgba(56,189,248,0.8), inset 0 0 12px rgba(255,255,255,0.85); cursor:pointer; z-index:11; display:flex; align-items:center; justify-content:center; animation:swPortalPulse 1.8s infinite ease-in-out; padding:0; }" +
+        ".sw-exit-portal::after { content:''; position:absolute; inset:6px; border-radius:50%; border:2px dashed #ffffff; animation:swPortalSpin 9s linear infinite; pointer-events:none; }" +
+        ".sw-exit-portal-lbl { position:absolute; bottom:-20px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.85); color:#bae6fd; border:1px solid #38bdf8; border-radius:999px; padding:1px 8px; font-size:9.5px; font-weight:800; white-space:nowrap; pointer-events:none; }" +
+        "@keyframes swPortalPulse { 0%, 100% { transform:translate(-50%,-50%) scale(1); } 50% { transform:translate(-50%,-50%) scale(1.09); } }" +
+        "@keyframes swPortalSpin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }" +
+
+        /* LINGKARAN PORTAL MY CASTLE DI PALING KANAN MY WORLD */
+        ".ow-castle-portal-btn { position:absolute; transform:translate(-50%,-50%); width:108px; height:108px; border-radius:50%; border:4px solid #fde047; background:radial-gradient(circle, rgba(254,240,138,0.92) 0%, rgba(168,85,247,0.72) 52%, rgba(88,28,135,0.45) 100%); box-shadow:0 0 28px rgba(168,85,247,0.9), inset 0 0 16px rgba(255,255,255,0.85); cursor:pointer; z-index:14; display:flex; flex-direction:column; align-items:center; justify-content:center; animation:swPortalPulse 2s infinite ease-in-out; padding:0; }" +
+        ".ow-castle-portal-btn::after { content:''; position:absolute; inset:8px; border-radius:50%; border:2.5px dashed #fef08a; animation:swPortalSpin 10s linear infinite; pointer-events:none; }" +
+
+        /* 4 BEDENGAN KEBUN WALKABLE */
+        ".wg-bed-row { position:absolute; z-index:6; background:linear-gradient(180deg,#9c6631,#7c4a1d); border:4px solid #5c3210; border-radius:12px; padding:4px 6px; box-shadow:0 5px 12px rgba(0,0,0,0.22); display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:5px; box-sizing:border-box; align-items:stretch; }" +
+        ".wg-bed-label { position:absolute; top:-11px; left:8px; background:#fef3c7; color:#78350f; border:1.5px solid #92400e; border-radius:999px; padding:0 7px; font-size:9px; font-weight:900; pointer-events:none; z-index:14; }" +
+        ".wg-plot-tile { position:relative; border:2px solid #5c3210; border-radius:8px; background:radial-gradient(circle at 50% 60%, #8b5a2b 0%, #6b3e1b 100%); cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; overflow:visible; transition:transform 0.12s, box-shadow 0.12s; }" +
+        ".wg-plot-tile:hover { transform:translateY(-1px); border-color:#fde047; }" +
+        ".wg-plot-tile.is-selected { border-color:#38bdf8 !important; box-shadow:0 0 0 2.5px #38bdf8; z-index:8; }" +
+        ".wg-plot-tile.status-locked { background:rgba(71,85,105,0.68); border-style:dashed; border-color:#cbd5e1; flex-direction:column; gap:1px; color:#f8fafc; }" +
+        ".wg-plot-tile.status-ready { border-color:#22c55e; box-shadow:0 0 10px rgba(74,222,128,0.55); }" +
+        ".wg-plot-tile.status-wilted { background:#57483c; border-color:#a8a29e; }" +
+        ".wg-plot-svg { width:100%; height:100%; display:flex; align-items:center; justify-content:center; pointer-events:none; }" +
+        ".wg-plot-svg svg { max-width:92%; max-height:94%; }" +
+        ".wg-plot-badge { position:absolute; top:-7px; right:-4px; z-index:10; font-size:9px; font-weight:900; padding:1px 5px; border-radius:999px; background:#0f172a; color:#fef08a; border:1px solid #facc15; white-space:nowrap; pointer-events:none; }" +
+        ".wg-plot-badge.is-ready { background:#16a34a; color:#ffffff; border-color:#bbf7d0; }" +
+        ".wg-plot-badge.is-wilted { background:#dc2626; color:#ffffff; border-color:#fecaca; }" +
+
+        /* AVATAR, JOYSTICK, & DRAWER SUB-WORLD */
+        ".sw-avatar { position:absolute; transform:translate(-50%, -82%); z-index:35; pointer-events:none; display:flex; flex-direction:column; align-items:center; will-change:left, top; }" +
+        ".sw-avatar-name { background:rgba(15,23,42,0.82); color:#fef08a; border:1px solid #facc15; padding:1px 7px; border-radius:999px; font-size:9.5px; font-weight:800; margin-bottom:-4px; white-space:nowrap; }" +
+        ".sw-avatar-flip { transition:transform 0.1s; }" +
+        ".sw-avatar-flip.facing-left { transform:scaleX(-1); }" +
+        ".sw-avatar.is-walking .sw-avatar-flip { animation:swWalkBob 0.32s infinite alternate ease-in-out; }" +
+        "@keyframes swWalkBob { from { transform:translateY(0); } to { transform:translateY(-3px); } }" +
+        ".sw-avatar.is-walking .sw-avatar-flip.facing-left { animation:swWalkBobLeft 0.32s infinite alternate ease-in-out; }" +
+        "@keyframes swWalkBobLeft { from { transform:scaleX(-1) translateY(0); } to { transform:scaleX(-1) translateY(-3px); } }" +
+        ".sw-click-rip { position:absolute; width:26px; height:26px; border-radius:50%; border:3px solid #fef08a; transform:translate(-50%,-50%); pointer-events:none; z-index:20; animation:swRipAnim 0.55s ease-out forwards; }" +
+        "@keyframes swRipAnim { 0% { opacity:1; transform:translate(-50%,-50%) scale(0.4); } 100% { opacity:0; transform:translate(-50%,-50%) scale(1.6); } }" +
+        ".sw-joy-zone { position:absolute; left:14px; bottom:14px; width:96px; height:96px; z-index:48; display:flex; align-items:center; justify-content:center; touch-action:none; }" +
+        ".sw-joy-base { position:relative; width:82px; height:82px; border-radius:50%; background:rgba(15,23,42,0.34); border:2.5px solid rgba(254,240,138,0.75); box-shadow:0 4px 12px rgba(0,0,0,0.28); }" +
+        ".sw-joy-knob { position:absolute; left:50%; top:50%; width:36px; height:36px; border-radius:50%; transform:translate(-50%,-50%); background:radial-gradient(circle at 35% 30%, #fef08a, #d97706); border:2.5px solid #ffffff; box-shadow:0 3px 8px rgba(0,0,0,0.35); pointer-events:none; }" +
+        ".sw-detail-drawer { position:absolute; top:10px; right:10px; width:256px; max-width:calc(100% - 20px); max-height:calc(100% - 20px); overflow-y:auto; z-index:55; display:none; flex-direction:column; filter:drop-shadow(0 12px 24px rgba(0,0,0,0.32)); }" +
+        ".sw-detail-drawer.is-open { display:flex; }" +
+        ".sw-detail-close { position:absolute; top:6px; right:6px; z-index:60; width:26px; height:26px; border-radius:50%; border:2px solid #ffffff; background:#dc2626; color:#ffffff; font-size:12px; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center; }" +
+        ".sw-hint-pill { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); z-index:40; background:rgba(15,23,42,0.8); color:#fef9c3; border:1.5px solid rgba(250,204,21,0.7); border-radius:999px; padding:4px 14px; font-size:11px; font-weight:700; white-space:nowrap; max-width:58%; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }" +
+
+        /* STYLING MODAL MY CASTLE (BIO-CLASH) */
+        ".castle-modal-box { width:980px; max-width:96vw; height:88dvh; max-height:88dvh; display:flex; flex-direction:column; border-radius:16px; overflow:hidden; border:3px solid #4c1d95; background:#f8fafc; }" +
+        ".castle-hud { background:linear-gradient(135deg,#1e1b4b,#581c87,#7c2d12); color:#ffffff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border-bottom:3px solid #f59e0b; }" +
+        ".castle-hud-tabs { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }" +
+        ".castle-tab-btn { border:1.5px solid rgba(254,240,138,0.45); background:rgba(15,23,42,0.45); color:#fef9c3; padding:6px 12px; border-radius:10px; font-family:'Poppins',sans-serif; font-size:12px; font-weight:800; cursor:pointer; transition:0.15s; }" +
+        ".castle-tab-btn.active { background:linear-gradient(180deg,#fde047,#f59e0b); color:#451a03; border-color:#ffffff; }" +
+        ".castle-body { flex:1; overflow-y:auto; padding:12px; background:linear-gradient(180deg,#f1f5f9,#e2e8f0); display:flex; flex-direction:column; gap:10px; }" +
+        ".castle-split { display:grid; grid-template-columns:1.55fr 1fr; gap:12px; align-items:start; }" +
+        ".castle-grid-board { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:5px; padding:10px; border-radius:14px; border:3px solid #4d7c0f; background:radial-gradient(circle,#86efac,#4d7c0f); box-shadow:inset 0 0 24px rgba(20,83,45,0.28); }" +
+        ".castle-cell { aspect-ratio:1/1; border-radius:9px; border:1.5px dashed rgba(255,255,255,0.38); background:rgba(255,255,255,0.12); display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; position:relative; padding:2px; transition:0.12s; }" +
+        ".castle-cell:hover { background:rgba(254,240,138,0.28); border-color:#fef08a; }" +
+        ".castle-cell.has-bldg { border-style:solid; border-color:rgba(15,23,42,0.35); background:rgba(255,255,255,0.85); box-shadow:0 3px 8px rgba(0,0,0,0.18); }" +
+        ".castle-cell.is-sel { border:2.5px solid #0284c7 !important; box-shadow:0 0 0 3px rgba(56,189,248,0.5); transform:scale(1.03); z-index:4; }" +
+        ".castle-cell-lv { position:absolute; top:2px; right:3px; background:#0f172a; color:#fde047; font-size:8.5px; font-weight:900; padding:0 4px; border-radius:6px; }" +
+        ".castle-cell-lbl { font-size:8.5px; font-weight:800; color:#1e293b; text-align:center; line-height:1.1; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }" +
+        ".castle-card { background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:11px; display:flex; flex-direction:column; gap:8px; box-shadow:0 3px 10px rgba(15,23,42,0.06); }" +
+        ".castle-army-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(195px, 1fr)); gap:10px; }" +
+        ".castle-unit-card { background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:10px; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; }" +
+        ".castle-unit-card.is-locked { opacity:0.62; background:#f8fafc; }" +
+        ".castle-battle-wrap { display:flex; flex-direction:column; gap:8px; align-items:center; }" +
+        ".castle-battle-canvas { width:100%; max-width:680px; aspect-ratio:640/380; border-radius:12px; border:3px solid #451a03; background:#4d7c0f; cursor:crosshair; touch-action:none; box-shadow:0 8px 20px rgba(0,0,0,0.28); }" +
+        ".castle-deploy-bar { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; width:100%; max-width:680px; background:#1e293b; padding:8px; border-radius:12px; border:2px solid #f59e0b; }" +
+        ".castle-dep-btn { display:flex; flex-direction:column; align-items:center; gap:2px; min-width:74px; padding:5px 8px; border-radius:9px; border:2px solid #475569; background:#0f172a; color:#f8fafc; font-family:'Poppins',sans-serif; font-size:10px; font-weight:800; cursor:pointer; }" +
+        ".castle-dep-btn.active { border-color:#fde047; background:#312e81; box-shadow:0 0 10px rgba(253,224,71,0.45); }" +
+        ".castle-dep-btn:disabled { opacity:0.35; cursor:not-allowed; }" +
+
+        "@media (max-width: 760px) {" +
+            ".sw-stage { min-height:280px; }" +
+            ".sw-joy-zone { width:78px; height:78px; left:8px; bottom:8px; }" +
+            ".sw-joy-base { width:68px; height:68px; }" +
+            ".sw-joy-knob { width:30px; height:30px; }" +
+            ".sw-detail-drawer { width:232px; }" +
+            ".sw-hint-pill { display:none; }" +
+            ".castle-split { grid-template-columns:1fr; }" +
+        "}";
+    document.head.appendChild(st);
+})();
+
+// --- B. UPGRADE MAKSIMAL STAMINA MENJADI 200 (MY WORLD + ARCADE + CASTLE) ---
+(function aktifkanStaminaMax200V14() {
+    let origV12Data = window.pastikanDataV9Expansion;
+    window.pastikanDataV9Expansion = function(uName) {
+        let keyU = uName || sessionStorage.getItem("username");
+        let rawLb = (typeof window.pastikanStrukturDualXPDanPet === "function") ? window.pastikanStrukturDualXPDanPet(keyU) : null;
+        let savedStam = (rawLb && rawLb.myWorldData && typeof rawLb.myWorldData.stamina === "number") ? rawLb.myWorldData.stamina : null;
+        let savedAt = (rawLb && rawLb.myWorldData && typeof rawLb.myWorldData.lastStaminaAt === "number") ? rawLb.myWorldData.lastStaminaAt : null;
+        if (rawLb && rawLb.myWorldData) {
+            rawLb.myWorldData.lastStaminaAt = Date.now();
+        }
+
+        let lb = (typeof origV12Data === "function") ? origV12Data(keyU) : rawLb;
+        if (!lb || !lb.myWorldData) return lb;
+        let wd = lb.myWorldData;
+        let maxSt = window.MY_WORLD_MAX_STAMINA || 200;
+
+        if (!wd._staminaCap200Init) {
+            wd._staminaCap200Init = true;
+            if (savedStam === null || savedStam >= 95) wd.stamina = maxSt;
+            else wd.stamina = Math.min(maxSt, savedStam + 100);
+            wd.lastStaminaAt = Date.now();
+        } else {
+            let cur = (savedStam !== null) ? savedStam : maxSt;
+            let lastAt = (savedAt !== null) ? savedAt : Date.now();
+            let regen = Math.floor((Date.now() - lastAt) / 18000);
+            if (regen > 0) {
+                wd.stamina = Math.min(maxSt, cur + regen);
+                wd.lastStaminaAt = Date.now();
+            } else {
+                wd.stamina = Math.min(maxSt, cur);
+                wd.lastStaminaAt = lastAt;
+            }
+        }
+
+        if (typeof window.pastikanStrukturCastleData === "function") {
+            window.pastikanStrukturCastleData(wd);
+        }
+        return lb;
+    };
+
+    window.pakaiStaminaWorld = function(cost, namaAksi) {
+        let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+        if (!lb) return true;
+        let wd = lb.myWorldData;
+        let maxSt = window.MY_WORLD_MAX_STAMINA || 200;
+        if (wd.stamina < cost) {
+            window.mainkanSuaraWorld("error");
+            window.tampilkanCustomDialog(
+                "confirm",
+                "⚡ Stamina tidak cukup untuk " + (namaAksi || "aktivitas ini") + " (Butuh " + cost + " ⚡, Sisa " + Math.round(wd.stamina) + "/" + maxSt + " ⚡).\n\nBuka Panel Energi & Bekal Makanan untuk memulihkan stamina?",
+                null,
+                function(yes) {
+                    if (yes) window.bukaOverlayStaminaBMI();
+                    else window.pulihkanGerakSetelahOverlayWorld();
+                }
+            );
+            return false;
+        }
+        wd.stamina = Math.max(0, wd.stamina - cost);
+        wd.lastStaminaAt = Date.now();
+        window.simpanDataWorldKeServer(lb);
+        window.perbaruiBarStaminaHUD();
+        return true;
+    };
+
+    window.perbaruiBarStaminaHUD = function() {
+        let el = document.getElementById("myworld-stamina-bar");
+        if (!el) return;
+        if (window.modeKunjunganWorld) { el.style.display = "none"; return; }
+        el.style.display = "flex";
+        let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+        let maxSt = window.MY_WORLD_MAX_STAMINA || 200;
+        let stVal = lb ? Math.round(lb.myWorldData.stamina) : maxSt;
+        let pct = Math.max(0, Math.min(100, Math.round((stVal / maxSt) * 100)));
+        let col = pct <= 20 ? "#ef4444" : (pct <= 50 ? "#f59e0b" : "#22c55e");
+        el.innerHTML =
+            '<div class="ow-st-top"><span>⚡ Stamina &amp; BMI/TDEE</span><b>' + stVal + '/' + maxSt + '</b></div>' +
+            '<div class="ow-st-track"><div class="ow-st-fill" style="width:' + pct + '%; background:' + col + ';"></div></div>';
+    };
+
+    window.makanBekalStaminaWorld = function(recipeId) {
+        let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+        if (!lb) return;
+        let wd = lb.myWorldData;
+        let maxSt = window.MY_WORLD_MAX_STAMINA || 200;
+        let qty = Number((wd.staminaFoods || {})[recipeId]) || 0;
+        if (qty <= 0) return;
+        let cal = window.MY_KITCHEN_CALORIES[recipeId] || { kcal: 350, stamina: 40 };
+
+        wd.staminaFoods[recipeId] = qty - 1;
+        if (wd.staminaFoods[recipeId] <= 0) delete wd.staminaFoods[recipeId];
+        wd.stamina = Math.min(maxSt, (Number(wd.stamina) || 0) + cal.stamina);
+        wd.lastStaminaAt = Date.now();
+
+        window.simpanDataWorldKeServer(lb);
+        window.mainkanSuaraWorld("eat");
+        window.perbaruiBarStaminaHUD();
+        window.renderOverlayStaminaBMI();
+        window.tampilkanToastEnvMyWorld("⚡ Mengonsumsi " + cal.kcal + " kkal! Stamina pulih +" + cal.stamina + " ⚡ (Maks. " + maxSt + " ⚡).");
+    };
+
+    let origRenderStamV10 = window.renderOverlayStaminaBMI;
+    window.renderOverlayStaminaBMI = function() {
+        origRenderStamV10();
+        let ov = document.getElementById("myworld-stamina-overlay");
+        let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+        if (!ov || !lb) return;
+        let maxSt = window.MY_WORLD_MAX_STAMINA || 200;
+        let curSt = Math.round(lb.myWorldData.stamina);
+        let pct = Math.max(0, Math.min(100, Math.round((curSt / maxSt) * 100)));
+        let topB = ov.querySelector(".garden-prog-top b");
+        let fillEl = ov.querySelector(".garden-prog-fill");
+        if (topB) topB.textContent = curSt + " / " + maxSt + " ⚡";
+        if (fillEl) fillEl.style.width = pct + "%";
+    };
+
+    // Sinkronkan juga tampilan 200/200 di HUD My Arcade
+    if (typeof window.perbaruiSaldoHUDArcade === "function") {
+        let origHudArc = window.perbaruiSaldoHUDArcade;
+        window.perbaruiSaldoHUDArcade = function() {
+            origHudArc.apply(this, arguments);
+            let elS = document.getElementById("myarcade-hud-stamina");
+            if (elS) {
+                let lbW = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+                let maxSt = window.MY_WORLD_MAX_STAMINA || 200;
+                let stVal = (lbW && lbW.myWorldData && typeof lbW.myWorldData.stamina === "number") ? Math.round(lbW.myWorldData.stamina) : maxSt;
+                elS.innerText = stVal + "/" + maxSt;
+            }
+        };
+    }
+})();
+
+// --- C. HELPER BANGUNAN FISIK KIOS TOKO (FARM & GARDEN) ---
+window.bangunSVGKiosTokoFarm = function() {
+    return '<svg viewBox="0 0 150 116" width="136" height="104">' +
+        '<ellipse cx="75" cy="106" rx="66" ry="10" fill="rgba(25,55,15,0.25)"/>' +
+        '<rect x="18" y="42" width="114" height="60" rx="6" fill="#fef3c7" stroke="#78350f" stroke-width="4"/>' +
+        '<rect x="28" y="54" width="94" height="28" rx="4" fill="#7c2d12" stroke="#451a03" stroke-width="2.5"/>' +
+        '<circle cx="48" cy="70" r="9" fill="#facc15"/><circle cx="75" cy="68" r="9" fill="#4ade80"/><circle cx="102" cy="70" r="8" fill="#fb7185"/>' +
+        '<rect x="22" y="79" width="106" height="10" rx="3" fill="#d97706" stroke="#78350f" stroke-width="2.5"/>' +
+        '<path d="M8,46 L22,14 L128,14 L142,46 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="4" stroke-linejoin="round"/>' +
+        '<path d="M30,46 L38,14 L58,14 L54,46 Z" fill="#fef3c7"/><path d="M92,46 L96,14 L116,14 L120,46 Z" fill="#fef3c7"/>' +
+        '<rect x="52" y="102" width="46" height="9" rx="4" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>' +
+    '</svg>';
+};
+
+window.bangunSVGKiosTokoGarden = function() {
+    return '<svg viewBox="0 0 140 118" width="122" height="102">' +
+        '<ellipse cx="70" cy="108" rx="60" ry="10" fill="rgba(25,55,15,0.25)"/>' +
+        '<rect x="18" y="42" width="104" height="62" rx="6" fill="#ecfccb" stroke="#365314" stroke-width="4"/>' +
+        '<rect x="28" y="54" width="84" height="28" rx="4" fill="#78350f" stroke="#451a03" stroke-width="2.5"/>' +
+        '<circle cx="46" cy="70" r="7" fill="#22c55e"/><circle cx="70" cy="68" r="8" fill="#f43f5e"/><circle cx="94" cy="70" r="7" fill="#38bdf8"/>' +
+        '<rect x="22" y="79" width="96" height="10" rx="3" fill="#b45309" stroke="#78350f" stroke-width="2.5"/>' +
+        '<path d="M8,46 L22,14 L118,14 L132,46 Z" fill="#16a34a" stroke="#14532d" stroke-width="4" stroke-linejoin="round"/>' +
+        '<path d="M28,46 L36,14 L54,14 L50,46 Z" fill="#ffffff"/><path d="M86,46 L90,14 L108,14 L112,46 Z" fill="#ffffff"/>' +
+        '<rect x="46" y="103" width="48" height="9" rx="4" fill="#22c55e" stroke="#14532d" stroke-width="2"/>' +
+    '</svg>';
+};
+
+// --- D. ENGINE GERAK SUB-WORLD (KECEPATAN DIPERLAMBAT + PORTAL KELUAR BULAT) ---
+window.ambilNamaDanOutfitAvatarSubWorld = function() {
+    let uName = sessionStorage.getItem("username") || "Siswa";
+    let lb = (typeof window.pastikanDataV9Expansion === "function")
+        ? window.pastikanDataV9Expansion(uName)
+        : (typeof window.pastikanStrukturDualXPDanPet === "function" ? window.pastikanStrukturDualXPDanPet(uName) : null);
+    let nama = (lb && (lb.namaPanggilan || lb.namaLengkap))
+        ? String(lb.namaPanggilan || lb.namaLengkap).split(" ")[0]
+        : uName;
+    let outfit = (lb && lb.myWorldData && lb.myWorldData.avatarOutfit) ? lb.myWorldData.avatarOutfit : null;
+    return { nama: nama, outfit: outfit };
+};
+
+window.ambilObstaclesSubWorld = function(mode) {
+    if (mode === "farm") {
+        let isVisit = Boolean(window.modeKunjunganFarm);
+        let obs = [
+            { x1: 4.2,  x2: 43.8, y1: 10.5, y2: 46.8 },
+            { x1: 54.2, x2: 95.8, y1: 10.5, y2: 46.8 },
+            { x1: 54.2, x2: 95.8, y1: 56.2, y2: 92.5 }
+        ];
+        if (!isVisit) obs.push({ x1: 4.2, x2: 24.5, y1: 56.5, y2: 79.0 });
+        return obs;
+    }
+    let isVisitG = Boolean(window.modeKunjunganGarden);
+    let obsG = [
+        { x1: 8.8, x2: 75.2, y1: 11.8, y2: 26.8 },
+        { x1: 8.8, x2: 75.2, y1: 33.3, y2: 48.3 },
+        { x1: 8.8, x2: 75.2, y1: 54.8, y2: 69.8 },
+        { x1: 8.8, x2: 75.2, y1: 76.3, y2: 91.3 }
+    ];
+    if (!isVisitG) obsG.push({ x1: 80.2, x2: 96.8, y1: 12.0, y2: 35.5 });
+    return obsG;
+};
+
+window.apakahTabrakSubWorld = function(mode, x, y) {
+    let obs = window.ambilObstaclesSubWorld(mode);
+    for (let i = 0; i < obs.length; i++) {
+        let o = obs[i];
+        if (x > o.x1 && x < o.x2 && y > o.y1 && y < o.y2) return true;
+    }
+    return false;
+};
+
+window.gerakkanAvatarSubWorld = function(mode, dx, dy) {
+    let st = window._subWorldState[mode];
+    if (!st) return 0;
+    let ox = st.x, oy = st.y;
+    let nx = Math.max(3.0, Math.min(97.0, ox + dx));
+    if (!window.apakahTabrakSubWorld(mode, nx, oy)) st.x = nx;
+    let ny = Math.max(7.5, Math.min(95.5, oy + dy));
+    if (!window.apakahTabrakSubWorld(mode, st.x, ny)) st.y = ny;
+    return Math.hypot(st.x - ox, st.y - oy);
+};
+
+window.renderPosisiAvatarSubWorld = function(mode, isWalking) {
+    let st = window._subWorldState[mode];
+    let av = document.getElementById("sw-avatar-" + mode);
+    let fl = document.getElementById("sw-avatar-flip-" + mode);
+    if (av && st) {
+        av.style.left = st.x.toFixed(2) + "%";
+        av.style.top = st.y.toFixed(2) + "%";
+        av.classList.toggle("is-walking", Boolean(isWalking));
+    }
+    if (fl && st) fl.classList.toggle("facing-left", !st.facingRight);
+};
+
+window.apakahOverlayAktifSubWorld = function() {
+    let ids = ["myfarm-quiz-overlay", "mygarden-quiz-overlay", "modal-visit-quiz-20", "modal-custom-dialog"];
+    return ids.some(function(id) {
+        let el = document.getElementById(id);
+        return Boolean(el && el.style.display && el.style.display !== "none");
+    });
+};
+
+window.modeSubWorldAktifSekarang = function() {
+    if (window.isMyFarmModalOpen && window.activeFarmView === "kandang") return "farm";
+    if (window.isMyGardenModalOpen && window.activeGardenView === "kebun") return "garden";
+    return "";
+};
+
+window.hentikanLoopSubWorld = function() {
+    if (window._subWorldRafId) {
+        cancelAnimationFrame(window._subWorldRafId);
+        window._subWorldRafId = null;
+    }
+    window._subWorldJoy.active = false;
+    window._subWorldJoy.vx = 0;
+    window._subWorldJoy.vy = 0;
+    ["farm", "garden"].forEach(function(m) {
+        let st = window._subWorldState[m];
+        if (st) { st.keys = { up: false, down: false, left: false, right: false }; st.targetX = null; st.targetY = null; st.pendingFn = null; }
+    });
+};
+
+window.mulaiLoopSubWorld = function() {
+    if (window._subWorldRafId) cancelAnimationFrame(window._subWorldRafId);
+    window._subWorldLastMs = performance.now();
+    let stuckSec = 0;
+
+    function tick(nowMs) {
+        let mode = window.modeSubWorldAktifSekarang();
+        if (!mode) { window._subWorldRafId = null; return; }
+
+        let dt = Math.min(0.05, Math.max(0.004, (nowMs - window._subWorldLastMs) / 1000));
+        window._subWorldLastMs = nowMs;
+        let st = window._subWorldState[mode];
+
+        if (window.apakahOverlayAktifSubWorld()) {
+            st.keys = { up: false, down: false, left: false, right: false };
+            st.targetX = null; st.targetY = null; st.pendingFn = null;
+            window._subWorldJoy.vx = 0; window._subWorldJoy.vy = 0;
+            window.renderPosisiAvatarSubWorld(mode, false);
+            window._subWorldRafId = requestAnimationFrame(tick);
+            return;
+        }
+
+        // Kecepatan jalan halus & santai (lebih dari 2x lebih pelan dari sebelumnya)
+        let speedX = 11.2;
+        let speedY = 14.5;
+        let vx = (window._subWorldJoy.mode === mode) ? (window._subWorldJoy.vx || 0) : 0;
+        let vy = (window._subWorldJoy.mode === mode) ? (window._subWorldJoy.vy || 0) : 0;
+        if (st.keys.left) vx -= 1;
+        if (st.keys.right) vx += 1;
+        if (st.keys.up) vy -= 1;
+        if (st.keys.down) vy += 1;
+
+        let moving = false;
+        if (Math.abs(vx) > 0.01 || Math.abs(vy) > 0.01) {
+            stuckSec = 0;
+            st.targetX = null; st.targetY = null; st.pendingFn = null;
+            let mag = Math.hypot(vx, vy);
+            let sc = mag > 1 ? (1 / mag) : 1;
+            let moved = window.gerakkanAvatarSubWorld(mode, vx * sc * speedX * dt, vy * sc * speedY * dt);
+            if (Math.abs(vx) > 0.05) st.facingRight = vx > 0;
+            moving = moved > 0.015;
+        } else if (st.targetX !== null && st.targetY !== null) {
+            let dx = st.targetX - st.x;
+            let dy = st.targetY - st.y;
+            let dist = Math.hypot(dx, dy);
+            let step = 12.2 * dt;
+
+            if (dist <= step + 0.7) {
+                window.gerakkanAvatarSubWorld(mode, dx, dy);
+                st.targetX = null; st.targetY = null; stuckSec = 0;
+                if (typeof st.pendingFn === "function") {
+                    let fn = st.pendingFn;
+                    st.pendingFn = null;
+                    fn();
+                }
+            } else {
+                let moved = window.gerakkanAvatarSubWorld(mode, (dx / dist) * step, (dy / dist) * step);
+                if (Math.abs(dx) > 0.35) st.facingRight = dx > 0;
+                if (moved < 0.02) {
+                    stuckSec += dt;
+                    if (stuckSec > 0.25) {
+                        st.targetX = null; st.targetY = null; stuckSec = 0;
+                        if (typeof st.pendingFn === "function") {
+                            let fn = st.pendingFn;
+                            st.pendingFn = null;
+                            fn();
+                        }
+                    }
+                } else {
+                    stuckSec = 0;
+                    moving = true;
+                }
+            }
+        }
+
+        window.renderPosisiAvatarSubWorld(mode, moving);
+
+        // Deteksi otomatis menginjak Lingkaran Portal Keluar ke My World
+        if (moving && Date.now() >= (st.exitReadyAt || 0)) {
+            let ex = mode === "farm" ? 49.0 : 88.0;
+            let ey = mode === "farm" ? 87.5 : 83.0;
+            if (Math.hypot(st.x - ex, st.y - ey) < 4.5) {
+                st.x = mode === "farm" ? 49.0 : 78.5;
+                st.y = 51.5;
+                if (mode === "farm") window.tutupModalMyFarm();
+                else window.tutupModalMyGarden();
+                return;
+            }
+        }
+
+        window._subWorldRafId = requestAnimationFrame(tick);
+    }
+
+    window._subWorldRafId = requestAnimationFrame(tick);
+};
+
+window.ikatAnalogSubWorld = function(mode) {
+    let joyEl = document.getElementById("sw-joy-" + mode);
+    let knob = document.getElementById("sw-joy-knob-" + mode);
+    if (!joyEl || !knob || joyEl.getAttribute("data-bound") === "1") return;
+    joyEl.setAttribute("data-bound", "1");
+    let base = joyEl.querySelector(".sw-joy-base");
+
+    function update(cx, cy) {
+        let rect = base.getBoundingClientRect();
+        let rawDx = cx - (rect.left + rect.width / 2);
+        let rawDy = cy - (rect.top + rect.height / 2);
+        let isRot = document.body.classList.contains("world-force-rotated");
+        let lx = isRot ? rawDy : rawDx;
+        let ly = isRot ? -rawDx : rawDy;
+        let maxR = window._subWorldJoy.maxR;
+        let d = Math.hypot(lx, ly);
+        if (d > maxR) { lx = (lx / d) * maxR; ly = (ly / d) * maxR; }
+        knob.style.transform = "translate(calc(-50% + " + lx.toFixed(1) + "px), calc(-50% + " + ly.toFixed(1) + "px))";
+        let nx = lx / maxR, ny = ly / maxR;
+        window._subWorldJoy.vx = Math.abs(nx) < 0.12 ? 0 : nx;
+        window._subWorldJoy.vy = Math.abs(ny) < 0.12 ? 0 : ny;
+    }
+
+    function reset() {
+        window._subWorldJoy.active = false;
+        window._subWorldJoy.pointerId = null;
+        window._subWorldJoy.vx = 0;
+        window._subWorldJoy.vy = 0;
+        knob.style.transform = "translate(-50%,-50%)";
+    }
+
+    joyEl.addEventListener("pointerdown", function(e) {
+        e.preventDefault(); e.stopPropagation();
+        window._subWorldJoy.active = true;
+        window._subWorldJoy.mode = mode;
+        window._subWorldJoy.pointerId = e.pointerId;
+        try { joyEl.setPointerCapture(e.pointerId); } catch (err) {}
+        update(e.clientX, e.clientY);
+    });
+    joyEl.addEventListener("pointermove", function(e) {
+        if (!window._subWorldJoy.active || e.pointerId !== window._subWorldJoy.pointerId) return;
+        e.preventDefault(); e.stopPropagation();
+        update(e.clientX, e.clientY);
+    });
+    joyEl.addEventListener("pointerup", function(e) { if (e.pointerId === window._subWorldJoy.pointerId) reset(); });
+    joyEl.addEventListener("pointercancel", reset);
+    joyEl.addEventListener("lostpointercapture", reset);
+};
+
+window.klikPetaSubWorld = function(mode, e) {
+    if (!e || !e.target) return;
+    if (e.target.closest(".sw-joy-zone, .sw-detail-drawer, .sw-shop-building, .sw-exit-portal, .paddock-animal-actor, .wg-plot-tile, .wf-pen-sign, button")) return;
+
+    let stage = document.getElementById("sw-stage-" + mode);
+    if (!stage) return;
+    let rect = stage.getBoundingClientRect();
+    let isRot = document.body.classList.contains("world-force-rotated");
+    let px = isRot ? ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100 : ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
+    let py = isRot ? ((rect.right - e.clientX) / Math.max(1, rect.width)) * 100 : ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
+
+    let st = window._subWorldState[mode];
+    st.targetX = Math.max(3, Math.min(97, px));
+    st.targetY = Math.max(8, Math.min(95, py));
+    st.pendingFn = null;
+    window.tutupDetailDrawerSubWorld(mode);
+
+    let rip = document.createElement("div");
+    rip.className = "sw-click-rip";
+    rip.style.left = st.targetX.toFixed(1) + "%";
+    rip.style.top = st.targetY.toFixed(1) + "%";
+    stage.appendChild(rip);
+    setTimeout(function() { if (rip.parentNode) rip.remove(); }, 580);
+};
+
+window.tutupDetailDrawerSubWorld = function(mode) {
+    let st = window._subWorldState[mode];
+    if (st) st.detailOpen = false;
+    let dr = document.getElementById("sw-detail-" + mode);
+    if (dr) dr.classList.remove("is-open");
+};
+
+if (!window._subWorldKeyBound) {
+    window._subWorldKeyBound = true;
+    document.addEventListener("keydown", function(e) {
+        let mode = window.modeSubWorldAktifSekarang();
+        if (!mode || window.apakahOverlayAktifSubWorld()) return;
+        let tag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toUpperCase() : "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        let k = (e.key || "").toLowerCase();
+        let st = window._subWorldState[mode];
+        if (k === "w" || k === "arrowup") { e.preventDefault(); st.keys.up = true; st.targetX = null; st.pendingFn = null; }
+        else if (k === "s" || k === "arrowdown") { e.preventDefault(); st.keys.down = true; st.targetX = null; st.pendingFn = null; }
+        else if (k === "a" || k === "arrowleft") { e.preventDefault(); st.keys.left = true; st.targetX = null; st.pendingFn = null; }
+        else if (k === "d" || k === "arrowright") { e.preventDefault(); st.keys.right = true; st.targetX = null; st.pendingFn = null; }
+    });
+    document.addEventListener("keyup", function(e) {
+        let k = (e.key || "").toLowerCase();
+        ["farm", "garden"].forEach(function(m) {
+            let st = window._subWorldState[m];
+            if (!st) return;
+            if (k === "w" || k === "arrowup") st.keys.up = false;
+            else if (k === "s" || k === "arrowdown") st.keys.down = false;
+            else if (k === "a" || k === "arrowleft") st.keys.left = false;
+            else if (k === "d" || k === "arrowright") st.keys.right = false;
+        });
+    });
+}
+
+// --- E. RENDER WALKABLE MY FARM & MY GARDEN (BERSIH, KIOS FISIK, PORTAL BULAT) ---
+window.bangunAktorHewanDalamPen = function(daftarHewan, penKind, ctx) {
+    let isVisit = Boolean(ctx && ctx.isVisit);
+    if (daftarHewan.length === 0) {
+        let emptyIco = penKind === "goats" ? "🐐 Kandang Kambing Kosong" : (penKind === "cows" ? "🐄 Padang Sapi Kosong" : "🐔🦆 Kandang Unggas Kosong");
+        return '<div class="wf-empty-note">' + emptyIco + '</div>';
+    }
+
+    let html = "";
+    daftarHewan.forEach(function(obj) {
+        let info = window.hitungStatusHewanFarm(obj);
+        if (!info) return;
+        window._farmLastAnimalStates[obj.uid] = info.statusKey;
+
+        let roam = window.ambilKoordinatRoamHewan(obj.uid);
+        let isSelected = (window.selectedFarmAnimalUid === obj.uid);
+        let sz = penKind === "poultry" ? 56 : 68;
+        let svgAnimal = window.bangunSVGTernakFarm(obj.animalId, info.isSick, info.stageKey, sz);
+        let safeUid = String(obj.uid).replace(/'/g, "\\'");
+
+        let prodBubble = "";
+        if (info.prodReady) {
+            if (isVisit) {
+                let ck = ctx.hostUser + "__farm__" + obj.uid;
+                let sdh = typeof window.apakahItemSudahDiminta === "function" && window.apakahItemSudahDiminta(ck);
+                prodBubble = sdh
+                    ? '<span class="paddock-stage-pill growing">✓</span>'
+                    : '<button type="button" class="paddock-prod-bubble" onclick="event.stopPropagation(); window.mintaHasilTernakTeman(\'' + safeUid + '\')">🎁' + info.cfg.prodIkon + '</button>';
+            } else {
+                prodBubble = '<button type="button" class="paddock-prod-bubble" onclick="event.stopPropagation(); window.jualHasilTernak(\'' + safeUid + '\')">' + info.cfg.prodIkon + '×' + info.cfg.prodQty + '</button>';
+            }
+        }
+
+        let wasteBubble = (!isVisit && info.hasWaste)
+            ? '<button type="button" class="paddock-waste-bubble" onclick="event.stopPropagation(); window.bersihkanSatuKandangFarm(\'' + safeUid + '\')">💩</button>'
+            : "";
+
+        let stageTag = !info.isAdult
+            ? '<span class="paddock-stage-pill growing">' + (info.stageKey === "baby" ? "🐣" : "🌱") + ' ' + info.growPct + '%</span>'
+            : (info.isSick ? '<span class="paddock-stage-pill sick">🤒</span>' : "");
+
+        html +=
+            '<div id="farm-actor-' + obj.uid + '" class="paddock-animal-actor' + (isSelected ? ' is-selected' : '') + (roam.isWalking ? ' is-walking' : '') + '" ' +
+                'style="left:' + roam.x.toFixed(1) + '%; top:' + roam.y.toFixed(1) + '%; z-index:' + (10 + Math.round(roam.y)) + ';" ' +
+                'onclick="event.stopPropagation(); window.dekatiDanPilihHewanFarm(\'' + safeUid + '\', \'' + penKind + '\')">' +
+                '<div class="paddock-select-ring"></div>' +
+                prodBubble + wasteBubble + stageTag +
+                '<div class="farm-actor-flip' + (roam.facingRight ? ' facing-right' : '') + '">' + svgAnimal + '</div>' +
+            '</div>';
+    });
+    return html;
+};
+
+window.dekatiDanPilihHewanFarm = function(uid, penKind) {
+    let st = window._subWorldState.farm;
+    let tx = 49, ty = 51.5;
+    if (penKind === "goats")        { tx = 30; ty = 49.5; }
+    else if (penKind === "poultry") { tx = 70; ty = 49.5; }
+    else if (penKind === "cows")    { tx = 50.5; ty = 72; }
+
+    let bukaKartu = function() {
+        st.detailOpen = true;
+        window.pilihHewanDiKandang(uid);
+        let dr = document.getElementById("sw-detail-farm");
+        if (dr) dr.classList.add("is-open");
+    };
+
+    if (Math.hypot(st.x - tx, st.y - ty) <= 13) bukaKartu();
+    else { st.targetX = tx; st.targetY = ty; st.pendingFn = bukaKartu; }
+};
+
+window.arahkanAvatarKeTokoFarm = function() {
+    let st = window._subWorldState.farm;
+    st.targetX = 27.5; st.targetY = 69;
+    st.pendingFn = function() { window.gantiViewMyFarm("shop"); };
+};
+
+window.arahkanAvatarKeluarFarm = function() {
+    let st = window._subWorldState.farm;
+    st.targetX = 49.0; st.targetY = 87.5;
+    st.pendingFn = function() {
+        st.x = 49.0; st.y = 51.5;
+        window.tutupModalMyFarm();
+    };
+};
+
+window.dekatiDanKlikPetakGarden = function(plotIdx) {
+    let row = Math.floor(plotIdx / 5);
+    let col = plotIdx % 5;
+    let tx = 9.0 + (col + 0.5) * (66.0 / 5);
+    let aisleYs = [9.2, 30.0, 51.5, 73.0];
+    let ty = aisleYs[row] || 51.5;
+
+    let st = window._subWorldState.garden;
+    let jalankan = function() {
+        window.selectedGardenPlotIdx = plotIdx;
+        if (!window.modeKunjunganGarden && (window.activeGardenTool === "water" || window.activeGardenTool === "fertilize")) {
+            let lb = window.pastikanStrukturMyGarden(sessionStorage.getItem("username"));
+            let pObj = lb && lb.myGardenData && lb.myGardenData.plots[String(plotIdx)];
+            let info = window.hitungStatusPetakKebun(pObj);
+            if (info && (info.status === "sprout" || info.status === "growing")) {
+                if (window.activeGardenTool === "water") window.siramPetakKebun(plotIdx);
+                else window.beriPupukKePetak(plotIdx);
+                return;
+            }
+        }
+        st.detailOpen = true;
+        let ctx = window.ambilDataKebunAktif();
+        if (ctx && ctx.gData) {
+            let isUn = window.apakahLahanTerbuka(ctx.gData, plotIdx);
+            let pObj = isUn ? ((ctx.gData.plots || {})[String(plotIdx)] || null) : null;
+            let info = isUn ? window.hitungStatusPetakKebun(pObj) : { status: "locked" };
+            let host = document.getElementById("garden-detail-panel-host");
+            if (host) host.innerHTML = window.bangunKartuDetailPetakGarden(plotIdx, pObj, info, ctx.gData, ctx);
+            document.querySelectorAll(".wg-plot-tile.is-selected").forEach(function(el) { el.classList.remove("is-selected"); });
+            let tileEl = document.getElementById("wg-plot-tile-" + plotIdx);
+            if (tileEl) tileEl.classList.add("is-selected");
+            let dr = document.getElementById("sw-detail-garden");
+            if (dr) dr.classList.add("is-open");
+        }
+    };
+
+    if (Math.hypot(st.x - tx, st.y - ty) <= 13) jalankan();
+    else { st.targetX = tx; st.targetY = ty; st.pendingFn = jalankan; }
+};
+
+window.arahkanAvatarKeTokoGarden = function() {
+    let st = window._subWorldState.garden;
+    st.targetX = 78.5; st.targetY = 26;
+    st.pendingFn = function() { window.gantiViewMyGarden("toko"); };
+};
+
+window.arahkanAvatarKeluarGarden = function() {
+    let st = window._subWorldState.garden;
+    st.targetX = 88.0; st.targetY = 83.0;
+    st.pendingFn = function() {
+        st.x = 78.5; st.y = 51.5;
+        window.tutupModalMyGarden();
+    };
+};
+
+window.pasangOverrideWalkableFarmGarden = function() {
+    window.renderMyFarmUI = function() {
+        let body = document.getElementById("myfarm-main-body");
+        if (!body) return;
+        let ctx = window.ambilDataFarmAktif();
+        if (!ctx || !ctx.fData) return;
+        let isVisit = ctx.isVisit;
+        let fData = ctx.fData;
+
+        window.perbaruiSaldoHUDFarm();
+        let btnK = document.getElementById("btn-farm-kandang");
+        let btnS = document.getElementById("btn-farm-shop");
+        if (btnK) btnK.classList.toggle("active", isVisit || window.activeFarmView === "kandang");
+        if (btnS) {
+            btnS.style.display = isVisit ? "none" : "inline-flex";
+            btnS.classList.toggle("active", !isVisit && window.activeFarmView === "shop");
+        }
+
+        if (!isVisit && window.activeFarmView === "shop") {
+            let lb = window.pastikanStrukturMyFarm(sessionStorage.getItem("username"));
+            if (lb) window.renderShopMyFarm(body, lb);
+            return;
+        }
+
+        let sup = fData.supplies || {};
+        let poultryList = window.ambilDaftarHewanPerKandang(fData, "poultry");
+        let pastureAll = window.ambilDaftarHewanPerKandang(fData, "pasture");
+        let goatList = pastureAll.filter(function(a) { return a.animalId === "kambing_etawa"; });
+        let cowList = pastureAll.filter(function(a) { return a.animalId !== "kambing_etawa"; });
+        let allList = poultryList.concat(pastureAll);
+
+        if (allList.length > 0 && (!window.selectedFarmAnimalUid || !fData.animals[window.selectedFarmAnimalUid])) {
+            window.selectedFarmAnimalUid = allList[0].uid;
+        } else if (allList.length === 0) {
+            window.selectedFarmAnimalUid = "";
+        }
+
+        let siapPanen = 0, sakitCount = 0, kotorCount = 0;
+        window._farmLastAnimalStates = {};
+        allList.forEach(function(obj) {
+            let info = window.hitungStatusHewanFarm(obj);
+            if (!info) return;
+            if (info.prodReady) siapPanen++;
+            if (info.isSick) sakitCount++;
+            if (info.hasWaste) kotorCount++;
+        });
+
+        let pCap = fData.poultryCap || window.MY_FARM_CATALOG.defaultPoultryCap;
+        let pasCap = fData.pastureCap || window.MY_FARM_CATALOG.defaultPastureCap;
+        let upPoultryCost = window.hitungHargaUpgradeKandang(fData, "poultry");
+        let upPastureCost = window.hitungHargaUpgradeKandang(fData, "pasture");
+        let maxCap = window.MY_FARM_CATALOG.maxCapPerPen;
+
+        let topBarHtml = isVisit
+            ? '<div class="garden-tool-notice" style="background:#9a3412; border:2px solid #431407; margin:0;">' +
+                  '<span>🎁 <b>Peternakan ' + ctx.hostNama + ':</b> Jalan keliling kandang &amp; ketuk 🎁 untuk meminta hasil!</span>' +
+                  '<button type="button" onclick="window.tutupModalMyFarm()">🚪 Kembali</button>' +
+              '</div>'
+            : '<div class="farm-supply-strip" style="margin:0;">' +
+                  '<div class="farm-supply-chips">' +
+                      '<span class="farm-sup-pill">🌾 Dedak: <b>x' + (Number(sup.pakan_dedak) || 0) + '</b></span>' +
+                      '<span class="farm-sup-pill">🌿 Rumput: <b>x' + (Number(sup.pakan_rumput) || 0) + '</b></span>' +
+                      '<span class="farm-sup-pill">💊 Obat: <b>x' + (Number(sup.obat_ternak) || 0) + '</b></span>' +
+                      '<span class="farm-sup-pill" style="background:#e0f2fe; border-color:#0284c7; color:#0c4a6e;">💧 Air: <b>' + ((typeof window.ambilStokAirFarmWorld === "function") ? window.ambilStokAirFarmWorld() : 5) + ' L</b></span>' +
+                  '</div>' +
+                  '<div class="farm-quick-btns">' +
+                      (siapPanen > 0 ? '<button type="button" class="farm-mini-cta green" onclick="window.jualSemuaHasilTernak()">🥚🥛 Panen Semua (' + siapPanen + ')</button>' : '') +
+                      (kotorCount > 0 ? '<button type="button" class="farm-mini-cta amber" onclick="window.bersihkanSemuaKandangFarm()">🧹 Bersihkan (' + kotorCount + ' ➔ +' + kotorCount + ' NPK)</button>' : '') +
+                      (sakitCount > 0 ? '<span class="farm-sick-alert">🤒 ' + sakitCount + ' Sakit!</span>' : '') +
+                  '</div>' +
+              '</div>';
+
+        let avInfo = window.ambilNamaDanOutfitAvatarSubWorld();
+        let st = window._subWorldState.farm;
+        st.exitReadyAt = Date.now() + 900;
+        let avSvg = (typeof window.bangunSVGAvatarKustomWorld === "function")
+            ? window.bangunSVGAvatarKustomWorld(avInfo.outfit, 42, false)
+            : window.bangunSVGAvatarStardew();
+
+        let btnUpPasture = (!isVisit && pasCap < maxCap) ? '<button type="button" onclick="event.stopPropagation(); window.upgradeKapasitasKandang(\'pasture\')">+1 (🪙' + upPastureCost + ')</button>' : '';
+        let btnUpPoultry = (!isVisit && pCap < maxCap) ? '<button type="button" onclick="event.stopPropagation(); window.upgradeKapasitasKandang(\'poultry\')">+1 (🪙' + upPoultryCost + ')</button>' : '';
+
+        let pathSvg =
+            '<svg viewBox="0 0 1000 560" preserveAspectRatio="none" class="sw-bg-svg">' +
+                '<path d="M0,288 L1000,288 M490,0 L490,560 M280,288 L280,410" stroke="#c89254" stroke-width="54" fill="none" stroke-linecap="round"/>' +
+                '<path d="M0,288 L1000,288 M490,0 L490,560 M280,288 L280,410" stroke="#eac28a" stroke-width="40" fill="none" stroke-linecap="round"/>' +
+                '<circle cx="490" cy="288" r="34" fill="#f3d6a7" stroke="#c89254" stroke-width="4"/>' +
+            '</svg>';
+
+        let detailCardInner = window.bangunKartuDetailHewanFarm(fData, ctx);
+
+        body.innerHTML =
+            '<div class="sw-shell">' +
+                '<div id="myfarm-toast-box" class="mygarden-toast-box" style="display:none;"></div>' +
+                topBarHtml +
+                '<div id="sw-stage-farm" class="sw-stage" onclick="window.klikPetaSubWorld(\'farm\', event)">' +
+                    pathSvg +
+
+                    '<div class="wf-pen-box wf-pen-goats" style="left:5%; top:11%; width:38.5%; height:35.5%;">' +
+                        '<div class="wf-pen-sign">🐐 Kandang Kambing (' + goatList.length + ' • Rumput ' + pastureAll.length + '/' + pasCap + ') ' + btnUpPasture + '</div>' +
+                        '<div class="wf-pen-yard">' + window.bangunAktorHewanDalamPen(goatList, "goats", ctx) + '</div>' +
+                    '</div>' +
+
+                    '<div class="wf-pen-box wf-pen-poultry" style="left:54.5%; top:11%; width:40.5%; height:35.5%;">' +
+                        '<div class="wf-pen-sign">🐔 Kandang Unggas (' + poultryList.length + '/' + pCap + ') ' + btnUpPoultry + '</div>' +
+                        '<div class="wf-pen-yard">' + window.bangunAktorHewanDalamPen(poultryList, "poultry", ctx) + '</div>' +
+                    '</div>' +
+
+                    '<div class="wf-pen-box wf-pen-cows" style="left:54.5%; top:56.5%; width:40.5%; height:35.5%;">' +
+                        '<div class="wf-pen-sign">🐄 Padang Sapi (' + cowList.length + ' • Rumput ' + pastureAll.length + '/' + pasCap + ') ' + btnUpPasture + '</div>' +
+                        '<div class="wf-pen-yard">' + window.bangunAktorHewanDalamPen(cowList, "cows", ctx) + '</div>' +
+                    '</div>' +
+
+                    (!isVisit
+                        ? '<button type="button" class="sw-shop-building" style="left:5%; top:55%; width:19%; height:25%;" onclick="event.stopPropagation(); window.arahkanAvatarKeTokoFarm()" title="Toko Ternak">' +
+                              '<span class="sw-shop-tag">🏪 Toko Ternak</span>' +
+                              window.bangunSVGKiosTokoFarm() +
+                          '</button>'
+                        : '') +
+
+                    '<button type="button" class="sw-exit-portal" style="left:49%; top:87.5%;" onclick="event.stopPropagation(); window.arahkanAvatarKeluarFarm()" title="Masuk lingkaran untuk kembali ke My World">' +
+                        '<span style="font-size:20px; z-index:2;">🏡</span>' +
+                        '<span class="sw-exit-portal-lbl">Ke My World</span>' +
+                    '</button>' +
+
+                    '<div id="sw-avatar-farm" class="sw-avatar" style="left:' + st.x.toFixed(2) + '%; top:' + st.y.toFixed(2) + '%;">' +
+                        '<div class="sw-avatar-name">' + avInfo.nama + '</div>' +
+                        '<div id="sw-avatar-flip-farm" class="sw-avatar-flip' + (st.facingRight ? '' : ' facing-left') + '">' + avSvg + '</div>' +
+                    '</div>' +
+
+                    '<div id="sw-joy-farm" class="sw-joy-zone"><div class="sw-joy-base"><div id="sw-joy-knob-farm" class="sw-joy-knob"></div></div></div>' +
+
+                    '<div id="sw-detail-farm" class="sw-detail-drawer' + (st.detailOpen ? ' is-open' : '') + '" onclick="event.stopPropagation();">' +
+                        '<button type="button" class="sw-detail-close" onclick="window.tutupDetailDrawerSubWorld(\'farm\')" title="Tutup Panel">✕</button>' +
+                        '<div id="farm-detail-panel-host">' + detailCardInner + '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        window.ikatAnalogSubWorld("farm");
+        window.mulaiLoopSubWorld();
+    };
+
+    window.renderMyGardenUI = function() {
+        let body = document.getElementById("mygarden-main-body");
+        if (!body) return;
+        let ctx = window.ambilDataKebunAktif();
+        if (!ctx || !ctx.gData) return;
+        let isVisit = ctx.isVisit;
+        let gData = ctx.gData;
+
+        window.perbaruiSaldoHUDGarden();
+
+        let btnToko = document.getElementById("btn-garden-toko");
+        let btnWater = document.getElementById("btn-garden-water");
+        let btnFert = document.getElementById("btn-garden-fert");
+        if (btnToko) { btnToko.style.display = isVisit ? "none" : "inline-flex"; btnToko.classList.toggle("active", !isVisit && window.activeGardenView === "toko"); }
+        if (btnWater) { btnWater.style.display = isVisit ? "none" : "inline-flex"; btnWater.classList.toggle("active", !isVisit && window.activeGardenView === "kebun" && window.activeGardenTool === "water"); }
+        if (btnFert) { btnFert.style.display = isVisit ? "none" : "inline-flex"; btnFert.classList.toggle("active", !isVisit && window.activeGardenView === "kebun" && window.activeGardenTool === "fertilize"); }
+
+        if (!isVisit && window.activeGardenView === "toko") {
+            let lb = window.pastikanStrukturMyGarden(sessionStorage.getItem("username"));
+            if (lb) window.renderTokoBibitGarden(body, lb);
+            return;
+        }
+
+        let plots = gData.plots || {};
+        let totalPlots = window.MY_GARDEN_CATALOG.totalPlots;
+        let unlockedTotal = Array.isArray(gData.unlockedPlots) ? gData.unlockedPlots.length : 5;
+        let nextUnlockCost = window.hitungHargaBukaLahanBerikutnya(gData);
+        let npkStok = Number((gData.fertilizerInventory || {}).pupuk_npk) || 0;
+        let airKebun = (typeof window.ambilStokAirKebunWorld === "function") ? window.ambilStokAirKebunWorld() : 5;
+
+        let readyCount = 0, wiltedCount = 0, minRemainingMs = Infinity;
+        window._gardenLastPlotStatuses = {};
+
+        let bedTops = [12.0, 33.5, 55.0, 76.5];
+        let bedsHtml = "";
+
+        for (let row = 0; row < 4; row++) {
+            let rowTilesHtml = "";
+            for (let col = 0; col < 5; col++) {
+                let i = row * 5 + col;
+                let isUnlocked = window.apakahLahanTerbuka(gData, i);
+                let isSel = (window.selectedGardenPlotIdx === i);
+
+                if (!isUnlocked) {
+                    window._gardenLastPlotStatuses[i] = "locked";
+                    rowTilesHtml +=
+                        '<button type="button" id="wg-plot-tile-' + i + '" class="wg-plot-tile status-locked' + (isSel ? ' is-selected' : '') + '" onclick="event.stopPropagation(); window.dekatiDanKlikPetakGarden(' + i + ')" title="Lahan #' + (i + 1) + ' Terkunci">' +
+                            '<span style="font-size:15px;">🔒</span>' +
+                            (!isVisit ? '<span style="font-size:8.5px; font-weight:900; color:#fde047;">🪙' + nextUnlockCost + '</span>' : '') +
+                        '</button>';
+                    continue;
+                }
+
+                let pObj = plots[String(i)] || null;
+                let info = window.hitungStatusPetakKebun(pObj);
+                window._gardenLastPlotStatuses[i] = info.status;
+
+                if (info.status === "ready") readyCount++;
+                if (info.status === "wilted") wiltedCount++;
+                if ((info.status === "sprout" || info.status === "growing") && info.remainingMs < minRemainingMs) {
+                    minRemainingMs = info.remainingMs;
+                }
+
+                let badgeHtml = "";
+                if (info.status === "ready") {
+                    let ck = ctx.hostUser + "__garden__" + i;
+                    let sdh = isVisit && typeof window.apakahItemSudahDiminta === "function" && window.apakahItemSudahDiminta(ck);
+                    badgeHtml = sdh ? '<span class="wg-plot-badge">✓</span>' : '<span class="wg-plot-badge is-ready">' + (isVisit ? '🎁' : '✨') + '</span>';
+                } else if (info.status === "wilted") {
+                    badgeHtml = '<span class="wg-plot-badge is-wilted">🥀</span>';
+                } else if (info.status === "sprout" || info.status === "growing") {
+                    badgeHtml = '<span class="wg-plot-badge" data-plot-timer="' + i + '">' + (pObj && pObj.watered ? '💧' : '') + window.formatDurasiRingkasKebun(info.remainingMs) + '</span>';
+                }
+
+                let pGene = pObj ? (pObj.geneCode || "") : "";
+                let plantSvg = window.bangunSVGTanamanKebun(pObj ? pObj.plantId : "", info.status, 52, pGene);
+
+                rowTilesHtml +=
+                    '<button type="button" id="wg-plot-tile-' + i + '" class="wg-plot-tile status-' + info.status + (isSel ? ' is-selected' : '') + '" onclick="event.stopPropagation(); window.dekatiDanKlikPetakGarden(' + i + ')" title="Petak #' + (i + 1) + '">' +
+                        badgeHtml +
+                        '<div class="wg-plot-svg">' + plantSvg + '</div>' +
+                    '</button>';
+            }
+
+            bedsHtml +=
+                '<div class="wg-bed-row" style="left:9%; top:' + bedTops[row] + '%; width:66%; height:14.5%;">' +
+                    '<span class="wg-bed-label">Bedengan ' + (row + 1) + ' (#' + (row * 5 + 1) + '–' + (row * 5 + 5) + ')</span>' +
+                    rowTilesHtml +
+                '</div>';
+        }
+
+        let nextPanenStr = readyCount > 0 ? "Sekarang!" : (minRemainingMs < Infinity ? window.formatDurasiRingkasKebun(minRemainingMs) : "Kosong");
+        let totalClearCost = wiltedCount * window.MY_GARDEN_CATALOG.wiltClearCost;
+
+        let topBarHtml = isVisit
+            ? '<div class="garden-tool-notice" style="background:#0f766e; border:2px solid #134e4a; margin:0;">' +
+                  '<span>🎁 <b>Kebun ' + ctx.hostNama + ':</b> Jalan menyusuri bedengan &amp; ketuk 🎁 untuk meminta panen!</span>' +
+                  '<button type="button" onclick="window.tutupModalMyGarden()">🚪 Kembali</button>' +
+              '</div>'
+            : '<div class="farm-supply-strip" style="margin:0;">' +
+                  '<div class="farm-supply-chips">' +
+                      '<span class="farm-sup-pill">🔓 Lahan: <b>' + unlockedTotal + '/' + totalPlots + '</b></span>' +
+                      '<span class="farm-sup-pill" style="background:#e0f2fe; border-color:#0284c7; color:#0c4a6e;">💧 Air: <b>' + airKebun + ' L</b></span>' +
+                      '<span class="farm-sup-pill">🧪 NPK: <b>x' + npkStok + '</b></span>' +
+                      '<span class="farm-sup-pill">⏱️ Panen: <b id="garden-next-panen-val">' + nextPanenStr + '</b></span>' +
+                  '</div>' +
+                  '<div class="farm-quick-btns">' +
+                      (window.activeGardenTool === "water" ? '<button type="button" class="farm-mini-cta green" style="background:#0284c7;" onclick="window.toggleAlatKebun(\'select\')">🚿 Mode Siram (Selesai)</button>' : '') +
+                      (window.activeGardenTool === "fertilize" ? '<button type="button" class="farm-mini-cta amber" onclick="window.toggleAlatKebun(\'select\')">🧪 Mode NPK (Selesai)</button>' : '') +
+                      (readyCount > 0 ? '<button type="button" class="farm-mini-cta green" onclick="window.panenSemuaTanamanSiap()">🧺 Panen Semua (' + readyCount + ')</button>' : '') +
+                      (wiltedCount > 0 ? '<button type="button" class="farm-mini-cta amber" onclick="window.buangSemuaTanamanLayu()">🗑️ Buang Layu (' + wiltedCount + ' • 🪙' + totalClearCost + ')</button>' : '') +
+                  '</div>' +
+              '</div>';
+
+        let selIdx = Math.max(0, Math.min(totalPlots - 1, window.selectedGardenPlotIdx || 0));
+        let selUn = window.apakahLahanTerbuka(gData, selIdx);
+        let selPlot = selUn ? (plots[String(selIdx)] || null) : null;
+        let selInfo = selUn ? window.hitungStatusPetakKebun(selPlot) : { status: "locked" };
+        let detailHtml = window.bangunKartuDetailPetakGarden(selIdx, selPlot, selInfo, gData, ctx);
+
+        let avInfo = window.ambilNamaDanOutfitAvatarSubWorld();
+        let st = window._subWorldState.garden;
+        st.exitReadyAt = Date.now() + 900;
+        let avSvg = (typeof window.bangunSVGAvatarKustomWorld === "function")
+            ? window.bangunSVGAvatarKustomWorld(avInfo.outfit, 42, false)
+            : window.bangunSVGAvatarStardew();
+
+        let pathSvg =
+            '<svg viewBox="0 0 1000 560" preserveAspectRatio="none" class="sw-bg-svg">' +
+                '<path d="M45,40 L45,525 M785,40 L785,525 M45,52 L785,52 M45,168 L785,168 M45,288 L785,288 M45,408 L785,408 M45,524 L785,524 M785,465 L880,465" stroke="#c89254" stroke-width="32" fill="none" stroke-linecap="round"/>' +
+                '<path d="M45,40 L45,525 M785,40 L785,525 M45,52 L785,52 M45,168 L785,168 M45,288 L785,288 M45,408 L785,408 M45,524 L785,524 M785,465 L880,465" stroke="#eac28a" stroke-width="22" fill="none" stroke-linecap="round"/>' +
+            '</svg>';
+
+        body.innerHTML =
+            '<div class="sw-shell">' +
+                '<div id="mygarden-toast-box" class="mygarden-toast-box" style="display:none;"></div>' +
+                topBarHtml +
+                '<div id="sw-stage-garden" class="sw-stage" onclick="window.klikPetaSubWorld(\'garden\', event)">' +
+                    pathSvg +
+                    bedsHtml +
+
+                    (!isVisit
+                        ? '<button type="button" class="sw-shop-building" style="left:80.5%; top:11%; width:16%; height:25%;" onclick="event.stopPropagation(); window.arahkanAvatarKeTokoGarden()" title="Toko Bibit">' +
+                              '<span class="sw-shop-tag">🏪 Toko Bibit</span>' +
+                              window.bangunSVGKiosTokoGarden() +
+                          '</button>'
+                        : '') +
+
+                    '<button type="button" class="sw-exit-portal" style="left:88%; top:83%;" onclick="event.stopPropagation(); window.arahkanAvatarKeluarGarden()" title="Masuk lingkaran untuk kembali ke My World">' +
+                        '<span style="font-size:20px; z-index:2;">🏡</span>' +
+                        '<span class="sw-exit-portal-lbl">Ke My World</span>' +
+                    '</button>' +
+
+                    '<div id="sw-avatar-garden" class="sw-avatar" style="left:' + st.x.toFixed(2) + '%; top:' + st.y.toFixed(2) + '%;">' +
+                        '<div class="sw-avatar-name">' + avInfo.nama + '</div>' +
+                        '<div id="sw-avatar-flip-garden" class="sw-avatar-flip' + (st.facingRight ? '' : ' facing-left') + '">' + avSvg + '</div>' +
+                    '</div>' +
+
+                    '<div id="sw-joy-garden" class="sw-joy-zone"><div class="sw-joy-base"><div id="sw-joy-knob-garden" class="sw-joy-knob"></div></div></div>' +
+
+                    '<div id="sw-detail-garden" class="sw-detail-drawer' + (st.detailOpen ? ' is-open' : '') + '" onclick="event.stopPropagation();">' +
+                        '<button type="button" class="sw-detail-close" onclick="window.tutupDetailDrawerSubWorld(\'garden\')" title="Tutup Panel">✕</button>' +
+                        '<div id="garden-detail-panel-host">' + detailHtml + '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        window.ikatAnalogSubWorld("garden");
+        window.mulaiLoopSubWorld();
+    };
+
+    if (typeof window.tutupModalMyFarm === "function" && !window.tutupModalMyFarm._v13WalkStop) {
+        let origCloseF = window.tutupModalMyFarm;
+        window.tutupModalMyFarm = function() {
+            window.hentikanLoopSubWorld();
+            window._subWorldState.farm.detailOpen = false;
+            origCloseF.apply(this, arguments);
+        };
+        window.tutupModalMyFarm._v13WalkStop = true;
+    }
+
+    if (typeof window.tutupModalMyGarden === "function" && !window.tutupModalMyGarden._v13WalkStop) {
+        let origCloseG = window.tutupModalMyGarden;
+        window.tutupModalMyGarden = function() {
+            window.hentikanLoopSubWorld();
+            window._subWorldState.garden.detailOpen = false;
+            origCloseG.apply(this, arguments);
+        };
+        window.tutupModalMyGarden._v13WalkStop = true;
+    }
+};
+
+window.pasangOverrideWalkableFarmGarden();
+
+// =========================================================================
+// 14. PERBAIKAN UNIVERSAL ANTI-LOMPAT SCROLL KE ATAS (SEMUA SHOP & MODAL WORLD)
+// =========================================================================
+window.bungkusAntiJumpScroll = function(fnName, selectors, getTabKey) {
+    let orig = window[fnName];
+    if (typeof orig !== "function" || orig._scrollLockWrapped) return;
+
+    let lastKey = null;
+    let wrapped = function() {
+        let curKey = (typeof getTabKey === "function") ? String(getTabKey.apply(this, arguments) || "") : "same";
+        let sameTab = (lastKey !== null && curKey === lastKey);
+        let saved = [];
+
+        if (sameTab) {
+            selectors.forEach(function(sel) {
+                let el = document.querySelector(sel);
+                if (el) saved.push({ sel: sel, top: el.scrollTop, left: el.scrollLeft });
+            });
+        }
+
+        let res = orig.apply(this, arguments);
+        lastKey = curKey;
+
+        if (sameTab && saved.length > 0) {
+            let restore = function() {
+                saved.forEach(function(s) {
+                    let el = document.querySelector(s.sel);
+                    if (el) { el.scrollTop = s.top; el.scrollLeft = s.left; }
+                });
+            };
+            restore();
+            requestAnimationFrame(restore);
+        }
+        return res;
+    };
+    wrapped._scrollLockWrapped = true;
+    window[fnName] = wrapped;
+};
+
+window.pasangSemuaProteksiScrollMyWorld = function() {
+    window.bungkusAntiJumpScroll("renderWorldShopUI", ["#myworld-shop-overlay .world-shop-body"], function() { return window.activeWorldShopTab || "gear"; });
+    window.bungkusAntiJumpScroll("renderMyKitchenUI", ["#myworld-kitchen-overlay .world-shop-body"], function() { return window._kitchenState ? window._kitchenState.tab : "recipes"; });
+    window.bungkusAntiJumpScroll("renderOverlayStaminaBMI", ["#myworld-stamina-overlay .world-shop-body"], function() { return "stamina"; });
+    window.bungkusAntiJumpScroll("renderBioDexOverlay", ["#myworld-biodex-overlay .world-shop-body"], function() { return window.activeBioDexTab || "flora"; });
+    window.bungkusAntiJumpScroll("renderModalMuseumBiologi", ["#myworld-museum-overlay .world-shop-body"], function() { return (window._museumQuizTarget ? "quiz" : (window.activeMuseumHall || "akuarium")); });
+    window.bungkusAntiJumpScroll("renderMyFarmUI", ["#myfarm-main-body"], function() { return window.activeFarmView || "kandang"; });
+    window.bungkusAntiJumpScroll("renderShopMyFarm", ["#myfarm-main-body"], function() { return "shop"; });
+    window.bungkusAntiJumpScroll("renderMyGardenUI", ["#mygarden-main-body"], function() { return window.activeGardenView || "kebun"; });
+    window.bungkusAntiJumpScroll("renderTokoBibitGarden", ["#mygarden-main-body"], function() { return "toko"; });
+    window.bungkusAntiJumpScroll("renderTabShopMyPet", ["#modal-my-pet .mypet-cozy-body", "#mypet-view-shop .cozy-split-left"], function(cat) { return cat || window.activeMyPetShopCategory || "pets"; });
+    window.bungkusAntiJumpScroll("renderTabCollectionMyPet", ["#modal-my-pet .mypet-cozy-body", "#mypet-view-collection .cozy-split-left"], function() { return window.activePetRarityFilter || "all"; });
+    window.bungkusAntiJumpScroll("renderTabWardrobeMyPet", ["#modal-my-pet .mypet-cozy-body"], function(sl) { return sl || window.activeWardrobeSlot || "all"; });
+    window.bungkusAntiJumpScroll("renderLobiArcade", ["#myarcade-main-body"], function() { return "lobby"; });
+};
+
+
+window.pasangSemuaProteksiScrollMyWorld();
+document.addEventListener("DOMContentLoaded", function() {
+    window.pasangOverrideWalkableFarmGarden();
+    window.pasangSemuaProteksiScrollMyWorld();
+});

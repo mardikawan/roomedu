@@ -1993,7 +1993,25 @@ window.normalisasiDataSoalUntukCetak = function(dataSoal) {
     });
 };
 
-window.bukaModalPilihFormatPDF = function(judulPaket, onPilihCallback) {
+window.ringkasanLayoutLJKOtomatis = function(jmlPG, jmlIS) {
+    let pg = Math.max(0, parseInt(jmlPG, 10) || 0);
+    let is = Math.max(0, parseInt(jmlIS, 10) || 0);
+    let startIs = pg + 1;
+    let endIs = pg + is;
+
+    if (pg === 0 && is === 0) return 'Belum ada baris PG maupun Isian yang dicetak.';
+    if (pg === 0) return '1 Halaman: Lembar Isian penuh No. 1–' + is + '.';
+    if (pg <= 40) {
+        if (is > 0) return '1 Halaman: Kiri PG No. 1–' + pg + ' • Kanan Isian No. ' + startIs + '–' + endIs + '.';
+        return '1 Halaman: Kiri PG No. 1–' + pg + '.';
+    }
+    let teksPg = 'Hal 1: Kiri PG No. 1–40 & Kanan PG No. 41–' + Math.min(80, pg);
+    if (pg > 80) teksPg += ' (+ lanjutan PG s.d. ' + pg + ')';
+    if (is > 0) return teksPg + ' • Hal berikutnya: Isian penuh No. ' + startIs + '–' + endIs + '.';
+    return teksPg + '.';
+};
+
+window.bukaModalPilihOpsiExportSoal = function(format, judulPaket, jumlahPG, jumlahIS, onPilihCallback) {
     let oldModal = document.getElementById('modal-pilih-format-pdf');
     if (oldModal) oldModal.remove();
 
@@ -2013,37 +2031,81 @@ window.bukaModalPilihFormatPDF = function(judulPaket, onPilihCallback) {
         if (e.target === modal) tutup();
     };
 
+    let isPDF = (format === 'pdf');
     let safeJudul = String(judulPaket || 'EVALUASI PEMBELAJARAN')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let defPG = Math.max(0, parseInt(jumlahPG, 10) || 0);
+    let defIS = Math.max(0, parseInt(jumlahIS, 10) || 0);
+
+    let formatSectionHtml = isPDF
+        ? '<div style="display:flex; flex-direction:column; gap:6px;">' +
+              '<div style="font-size:11.5px; font-weight:800; color:#334155;">1. Pilih Format Halaman Soal</div>' +
+              '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
+                  '<label id="lbl-exp-sbd" style="display:flex; flex-direction:column; gap:4px; padding:11px; border-radius:10px; border:2px solid #0b3954; background:#eff6ff; color:#0b3954; cursor:pointer; font-family:Poppins,sans-serif;">' +
+                      '<div style="display:flex; align-items:center; gap:6px; font-weight:800; font-size:13px;"><input type="radio" name="exp-mode-template" value="sbd" checked style="accent-color:#0b3954;"> 🏫 SBD</div>' +
+                      '<span style="font-size:10.5px; color:#475569; line-height:1.35;">Pakai kop surat SMAS Bodhi Dharma Batam &amp; jarak standar.</span>' +
+                  '</label>' +
+                  '<label id="lbl-exp-umum" style="display:flex; flex-direction:column; gap:4px; padding:11px; border-radius:10px; border:2px solid #cbd5e1; background:#ffffff; color:#0369a1; cursor:pointer; font-family:Poppins,sans-serif;">' +
+                      '<div style="display:flex; align-items:center; gap:6px; font-weight:800; font-size:13px;"><input type="radio" name="exp-mode-template" value="umum" style="accent-color:#0284c7;"> 📄 Umum</div>' +
+                      '<span style="font-size:10.5px; color:#475569; line-height:1.35;">Tanpa kop surat (judul paket di atas) &amp; jarak <b>3× Enter</b> tiap soal.</span>' +
+                  '</label>' +
+              '</div>' +
+          '</div>'
+        : '';
 
     modal.innerHTML =
-        '<div class="modal-box" style="width:470px; max-width:94vw; border-radius:14px; overflow:hidden; box-shadow:0 18px 40px rgba(0,0,0,0.32);">' +
+        '<div class="modal-box" style="width:520px; max-width:95vw; border-radius:14px; overflow:hidden; box-shadow:0 18px 40px rgba(0,0,0,0.32);">' +
             '<div class="modal-header" style="background:linear-gradient(135deg,#0b3954,#145374); color:#ffffff; padding:14px 18px;">' +
                 '<div>' +
-                    '<h3 style="margin:0; font-size:15.5px;">🖨️ Pilih Format Export PDF</h3>' +
-                    '<div style="font-size:11px; color:#bae6fd; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:360px;">' + safeJudul + '</div>' +
+                    '<h3 style="margin:0; font-size:15.5px;">' + (isPDF ? '🖨️ Pengaturan Export PDF' : '📄 Pengaturan Export Word') + '</h3>' +
+                    '<div style="font-size:11px; color:#bae6fd; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:410px;">' + safeJudul + ' (' + defPG + ' PG' + (defIS > 0 ? ', ' + defIS + ' Isian' : '') + ')</div>' +
                 '</div>' +
                 '<button type="button" id="btn-close-pilih-pdf" class="close-btn" style="color:#ffffff;">✕</button>' +
             '</div>' +
-            '<div class="modal-body" style="padding:18px; background:#f8fafc; display:flex; flex-direction:column; gap:12px;">' +
-                '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
-                    '<button type="button" id="btn-pdf-mode-sbd" style="display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:14px; border-radius:12px; border:2px solid #0b3954; background:#ffffff; color:#0b3954; text-align:left; cursor:pointer; font-family:Poppins,sans-serif; transition:0.15s;" onmouseover="this.style.background=\'#eff6ff\'" onmouseout="this.style.background=\'#ffffff\'">' +
-                        '<span style="font-size:22px;">🏫</span>' +
-                        '<span style="font-weight:800; font-size:14px;">1. SBD</span>' +
-                        '<span style="font-size:11px; color:#475569; line-height:1.4;">Menggunakan kop surat resmi SMAS Bodhi Dharma Batam &amp; jarak soal standar.</span>' +
-                    '</button>' +
-                    '<button type="button" id="btn-pdf-mode-umum" style="display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:14px; border-radius:12px; border:2px solid #0284c7; background:#ffffff; color:#0369a1; text-align:left; cursor:pointer; font-family:Poppins,sans-serif; transition:0.15s;" onmouseover="this.style.background=\'#f0f9ff\'" onmouseout="this.style.background=\'#ffffff\'">' +
-                        '<span style="font-size:22px;">📄</span>' +
-                        '<span style="font-weight:800; font-size:14px;">2. Umum</span>' +
-                        '<span style="font-size:11px; color:#475569; line-height:1.4;">Tanpa kop surat (paling atas langsung judul paket) &amp; jarak <b>3× Enter</b> tiap soal.</span>' +
-                    '</button>' +
+            '<div class="modal-body" style="padding:16px 18px; background:#f8fafc; display:flex; flex-direction:column; gap:13px;">' +
+                formatSectionHtml +
+
+                '<div style="display:flex; flex-direction:column; gap:8px;">' +
+                    '<div style="font-size:11.5px; font-weight:800; color:#334155;">' + (isPDF ? '2. ' : '') + 'Lembar Jawaban Siswa (Halaman Akhir)</div>' +
+
+                    '<label style="display:flex; align-items:center; gap:9px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:9px; padding:9px 11px; cursor:pointer; font-size:12px; font-weight:700; color:#334155;">' +
+                        '<input type="radio" name="exp-jenis-ljk" value="none" style="width:16px; height:16px; accent-color:#0b3954; cursor:pointer;">' +
+                        '<span>Tanpa Lembar Jawaban</span>' +
+                    '</label>' +
+
+                    '<div style="display:flex; flex-direction:column; gap:8px; background:#ffffff; border:2px solid #0284c7; border-radius:10px; padding:10px 12px; font-size:12px; color:#1e293b;">' +
+                        '<label style="display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer;">' +
+                            '<span style="display:inline-flex; align-items:center; gap:8px; font-weight:800; color:#0b3954;">' +
+                                '<input type="radio" id="radio-exp-ljk-auto" name="exp-jenis-ljk" value="auto" checked style="width:16px; height:16px; accent-color:#0284c7; cursor:pointer;">' +
+                                '<span>📋 Sertakan LJK Otomatis (Sesuai Jumlah Soal)</span>' +
+                            '</span>' +
+                            '<span style="background:#e0f2fe; color:#0369a1; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px;">Otomatis</span>' +
+                        '</label>' +
+
+                        '<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding-left:24px;">' +
+                            '<span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; color:#334155;">' +
+                                'Jml PG: <input type="number" id="inp-ljk-auto-pg" min="0" max="120" value="' + defPG + '" style="width:58px; padding:3px 6px; border:1.5px solid #0284c7; border-radius:6px; text-align:center; font-weight:800; font-size:12px;">' +
+                            '</span>' +
+                            '<span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; color:#334155;">' +
+                                'Jml Isian: <input type="number" id="inp-ljk-auto-is" min="0" max="80" value="' + defIS + '" style="width:58px; padding:3px 6px; border:1.5px solid #0284c7; border-radius:6px; text-align:center; font-weight:800; font-size:12px;">' +
+                            '</span>' +
+                            '<div style="display:inline-flex; gap:4px; flex-wrap:wrap;">' +
+                                '<button type="button" id="btn-preset-ljk-soal" style="border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; border-radius:6px; padding:3px 7px; font-size:10px; font-weight:700; cursor:pointer;">↺ Sesuai Soal</button>' +
+                                '<button type="button" id="btn-preset-ljk-40" style="border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; border-radius:6px; padding:3px 7px; font-size:10px; font-weight:700; cursor:pointer;">40 PG + 40 IS</button>' +
+                                '<button type="button" id="btn-preset-ljk-80" style="border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; border-radius:6px; padding:3px 7px; font-size:10px; font-weight:700; cursor:pointer;">80 PG</button>' +
+                            '</div>' +
+                        '</div>' +
+
+                        '<div id="preview-info-ljk-auto" style="margin-left:24px; background:#f0f9ff; border:1px dashed #7dd3fc; border-radius:7px; padding:6px 9px; font-size:11px; color:#0369a1; font-weight:700; line-height:1.4;">' +
+                            window.ringkasanLayoutLJKOtomatis(defPG, defIS) +
+                        '</div>' +
+                    '</div>' +
                 '</div>' +
-                '<label style="display:flex; align-items:center; gap:9px; background:#ffffff; border:1px solid #cbd5e1; border-radius:9px; padding:10px 12px; cursor:pointer; font-size:12px; font-weight:700; color:#334155;">' +
-                    '<input type="checkbox" id="chk-pdf-sertakan-ljk" style="width:16px; height:16px; accent-color:#0b3954; cursor:pointer;">' +
-                    '<span>Sertakan Lembar Kunci Jawaban (LJK) Kosong di halaman paling akhir</span>' +
-                '</label>' +
+
+                '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:2px;">' +
+                    '<button type="button" id="btn-batal-exp-modal" class="btn-action" style="background:#64748b; width:auto; padding:9px 16px; font-size:12.5px;">Batal</button>' +
+                    '<button type="button" id="btn-lanjut-exp-modal" class="btn-action" style="background:#16a34a; width:auto; padding:9px 20px; font-size:12.5px; font-weight:800;">' + (isPDF ? '🖨️ Export PDF Sekarang' : '📄 Download Word Sekarang') + '</button>' +
+                '</div>' +
             '</div>' +
         '</div>';
 
@@ -2052,17 +2114,108 @@ window.bukaModalPilihFormatPDF = function(judulPaket, onPilihCallback) {
         window.sinkronkanKunciScrollModal();
     }
 
+    let inpPg = document.getElementById('inp-ljk-auto-pg');
+    let inpIs = document.getElementById('inp-ljk-auto-is');
+    let prevBox = document.getElementById('preview-info-ljk-auto');
+    let radAuto = document.getElementById('radio-exp-ljk-auto');
+
+    function updatePreviewAuto() {
+        if (radAuto) radAuto.checked = true;
+        let pgVal = Math.max(0, Math.min(120, parseInt(inpPg.value, 10) || 0));
+        let isVal = Math.max(0, Math.min(80, parseInt(inpIs.value, 10) || 0));
+        if (prevBox) prevBox.innerText = window.ringkasanLayoutLJKOtomatis(pgVal, isVal);
+    }
+
+    if (inpPg) inpPg.addEventListener('input', updatePreviewAuto);
+    if (inpIs) inpIs.addEventListener('input', updatePreviewAuto);
+
+    document.getElementById('btn-preset-ljk-soal').onclick = function() {
+        inpPg.value = String(defPG); inpIs.value = String(defIS); updatePreviewAuto();
+    };
+    document.getElementById('btn-preset-ljk-40').onclick = function() {
+        inpPg.value = '40'; inpIs.value = '40'; updatePreviewAuto();
+    };
+    document.getElementById('btn-preset-ljk-80').onclick = function() {
+        inpPg.value = '80'; inpIs.value = '0'; updatePreviewAuto();
+    };
+
+    if (isPDF) {
+        modal.querySelectorAll('input[name="exp-mode-template"]').forEach(function(r) {
+            r.onchange = function() {
+                let lSbd = document.getElementById('lbl-exp-sbd');
+                let lUmum = document.getElementById('lbl-exp-umum');
+                if (lSbd) {
+                    lSbd.style.borderColor = (r.value === 'sbd') ? '#0b3954' : '#cbd5e1';
+                    lSbd.style.background = (r.value === 'sbd') ? '#eff6ff' : '#ffffff';
+                }
+                if (lUmum) {
+                    lUmum.style.borderColor = (r.value === 'umum') ? '#0284c7' : '#cbd5e1';
+                    lUmum.style.background = (r.value === 'umum') ? '#f0f9ff' : '#ffffff';
+                }
+            };
+        });
+    }
+
     document.getElementById('btn-close-pilih-pdf').onclick = tutup;
-    document.getElementById('btn-pdf-mode-sbd').onclick = function() {
-        let cetakKunci = Boolean(document.getElementById('chk-pdf-sertakan-ljk').checked);
+    document.getElementById('btn-batal-exp-modal').onclick = tutup;
+    document.getElementById('btn-lanjut-exp-modal').onclick = function() {
+        let modeRadio = modal.querySelector('input[name="exp-mode-template"]:checked');
+        let modeTemplate = modeRadio ? modeRadio.value : 'sbd';
+        let ljkRadio = modal.querySelector('input[name="exp-jenis-ljk"]:checked');
+        let cetakLjk = Boolean(ljkRadio && ljkRadio.value === 'auto');
+        let jmlBarisPG = Math.max(0, Math.min(120, parseInt(inpPg.value, 10) || 0));
+        let jmlBarisIsian = Math.max(0, Math.min(80, parseInt(inpIs.value, 10) || 0));
+
         tutup();
-        if (typeof onPilihCallback === 'function') onPilihCallback('sbd', cetakKunci);
+        if (typeof onPilihCallback === 'function') {
+            onPilihCallback({
+                modeTemplate: modeTemplate,
+                cetakLjk: cetakLjk,
+                jmlBarisPG: jmlBarisPG,
+                jmlBarisIsian: jmlBarisIsian
+            });
+        }
     };
-    document.getElementById('btn-pdf-mode-umum').onclick = function() {
-        let cetakKunci = Boolean(document.getElementById('chk-pdf-sertakan-ljk').checked);
-        tutup();
-        if (typeof onPilihCallback === 'function') onPilihCallback('umum', cetakKunci);
-    };
+};
+
+window.bangunTabelPGLJK = function(startNo, endNo) {
+    if (endNo < startNo) return '';
+    let html = '<table style="width:100%; border-collapse:collapse; text-align:center; font-size:9pt;">';
+    for (let no = startNo; no <= endNo; no++) {
+        html += '<tr style="height:14pt;"><td style="border:1px solid #000; width:15%; font-weight:bold; padding:0;">' + no + '</td>';
+        ['A', 'B', 'C', 'D', 'E'].forEach(function(opt) {
+            html += '<td style="border:1px solid #000; width:17%; font-weight:bold; padding:0;">' + opt + '</td>';
+        });
+        html += '</tr>';
+    }
+    html += '</table>';
+    return html;
+};
+
+window.bangunTabelIsianLJK = function(startNo, jmlBaris, isHalamanPenuh) {
+    if (!jmlBaris || jmlBaris <= 0) return '';
+    let rowHeight = '14pt';
+    if (isHalamanPenuh) {
+        if (jmlBaris <= 15) rowHeight = '26pt';
+        else if (jmlBaris <= 25) rowHeight = '19pt';
+        else rowHeight = '14.5pt';
+    }
+    let noColW = isHalamanPenuh ? '8%' : '11%';
+    let jwbColW = isHalamanPenuh ? '92%' : '89%';
+
+    let html = '<table style="width:100%; border-collapse:collapse; text-align:left; font-size:9.5pt;">';
+    html += '<tr style="height:16pt;">' +
+        '<td style="border:1px solid #000; width:' + noColW + '; text-align:center; font-weight:bold; padding:2pt 0;">NO</td>' +
+        '<td style="border:1px solid #000; width:' + jwbColW + '; text-align:center; font-weight:bold; padding:2pt 0;">JAWABAN</td>' +
+    '</tr>';
+    for (let i = 0; i < jmlBaris; i++) {
+        html += '<tr style="height:' + rowHeight + ';">' +
+            '<td style="border:1px solid #000; text-align:center; font-weight:bold; padding:0;">' + (startNo + i) + '</td>' +
+            '<td style="border:1px solid #000; padding-left:6pt; font-weight:bold; color:#000;"></td>' +
+        '</tr>';
+    }
+    html += '</table>';
+    return html;
 };
 
 window.cetakDokumenUniversal = function(format, judul, dataSoal) {
@@ -2076,7 +2229,14 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
         return;
     }
 
-    let eksekusiCetak = function(cetakKunci, modeTemplate) {
+    let jmlPG = soalList.filter(function(q) { return q.type === 'PG' || q.type === 'PGK'; }).length;
+    let jmlIS = soalList.filter(function(q) { return q.type === 'IS' || q.type === 'Essay'; }).length;
+
+    let eksekusiCetak = function(opsi) {
+        let modeTemplate = (opsi && opsi.modeTemplate) ? opsi.modeTemplate : 'sbd';
+        let cetakKunci = Boolean(opsi && opsi.cetakLjk);
+        let totalLjkPG = (opsi && typeof opsi.jmlBarisPG === 'number') ? opsi.jmlBarisPG : jmlPG;
+        let totalLjkIS = (opsi && typeof opsi.jmlBarisIsian === 'number') ? opsi.jmlBarisIsian : jmlIS;
         let isUmum = (modeTemplate === 'umum');
         let judulUpper = String(judul || 'EVALUASI PEMBELAJARAN').trim().toUpperCase();
 
@@ -2100,10 +2260,16 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
 
         let kopAktifHtml = isUmum ? '' : kopSbdHtml;
 
-        // 2. JUDUL & IDENTITAS SISWA (Pada mode Umum, paling atas langsung judul paket soal)
+        // 2. JUDUL & IDENTITAS SISWA
         let blokIdentitasHtml =
             '<div style="margin-bottom:15pt; page-break-inside:avoid; break-inside:avoid;">' +
                 '<p class="MsoNormal" align="center" style="margin:0 0 10pt 0; font-family:\'Times New Roman\',Times,serif; font-size:14pt; font-weight:bold; text-align:center; line-height:1.5; text-transform:uppercase;">' + judulUpper + '</p>' +
+                '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">NAMA &nbsp;: _______________________</p>' +
+                '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">KELAS : _______________________</p>' +
+            '</div>';
+
+        let identitasLjkHtml =
+            '<div style="margin-bottom:8pt; page-break-inside:avoid; break-inside:avoid;">' +
                 '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">NAMA &nbsp;: _______________________</p>' +
                 '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">KELAS : _______________________</p>' +
             '</div>';
@@ -2130,45 +2296,73 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
             soalHtml += '</div>';
         });
 
-        // 4. LEMBAR KUNCI JAWABAN KOSONG
-        let ljkHtml = '';
-        if (cetakKunci) {
-            ljkHtml += kopAktifHtml;
-            ljkHtml += '<p class="MsoNormal" align="center" style="text-align:center; font-family:\'Times New Roman\',Times,serif; font-size:14pt; font-weight:bold; margin:5pt 0 10pt 0;">LEMBAR KUNCI JAWABAN</p>';
+        // 4. LEMBAR JAWABAN SISWA OTOMATIS MENGIKUTI JUMLAH SOAL (ISIAN MULAI DARI totalLjkPG + 1)
+        let ljkPages = [];
+        if (cetakKunci && (totalLjkPG > 0 || totalLjkIS > 0)) {
+            let startIsianNo = totalLjkPG + 1;
 
-            ljkHtml += '<div style="margin-bottom:8pt; page-break-inside:avoid; break-inside:avoid;">' +
-                '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">NAMA &nbsp;: _______________________</p>' +
-                '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">KELAS : _______________________</p>' +
-            '</div>';
+            if (totalLjkPG > 0 && totalLjkPG <= 40 && totalLjkIS <= 40) {
+                // Muat 1 halaman: Kiri PG (1..totalLjkPG), Kanan Isian (totalLjkPG+1 .. totalLjkPG+totalLjkIS)
+                let halSatu = kopAktifHtml +
+                    '<p class="MsoNormal" align="center" style="text-align:center; font-family:\'Times New Roman\',Times,serif; font-size:14pt; font-weight:bold; margin:5pt 0 10pt 0;">LEMBAR JAWABAN SISWA</p>' +
+                    identitasLjkHtml +
+                    '<table style="width:100%; border-collapse:collapse; border:none; font-family:\'Times New Roman\',Times,serif;"><tr>' +
+                        '<td style="width:40%; vertical-align:top; border:none; padding-right:10pt;">' +
+                            '<p style="font-weight:bold; font-size:10pt; margin:0 0 4pt 0;">PILIHAN GANDA (1 - ' + totalLjkPG + ')</p>' +
+                            window.bangunTabelPGLJK(1, totalLjkPG) +
+                        '</td>' +
+                        '<td style="width:60%; vertical-align:top; border:none; padding-left:10pt;">' +
+                            (totalLjkIS > 0
+                                ? ('<p style="font-weight:bold; font-size:10pt; margin:0 0 4pt 0;">ISIAN (' + startIsianNo + ' - ' + (totalLjkPG + totalLjkIS) + ')</p>' +
+                                   window.bangunTabelIsianLJK(startIsianNo, totalLjkIS, false))
+                                : '') +
+                        '</td>' +
+                    '</tr></table>';
+                ljkPages.push(halSatu);
+            } else {
+                // Cetak halaman PG (kiri 40 nomor, kanan sisa hingga 40 nomor; misal 55 PG -> kiri 1-40, kanan 41-55)
+                let offsetPG = 0;
+                while (offsetPG < totalLjkPG) {
+                    let lStart = offsetPG + 1;
+                    let lEnd = Math.min(totalLjkPG, offsetPG + 40);
+                    let rStart = offsetPG + 41;
+                    let rEnd = Math.min(totalLjkPG, offsetPG + 80);
 
-            ljkHtml += '<table style="width:100%; border-collapse:collapse; border:none; font-family:\'Times New Roman\',Times,serif;"><tr>';
+                    let halPG = kopAktifHtml +
+                        '<p class="MsoNormal" align="center" style="text-align:center; font-family:\'Times New Roman\',Times,serif; font-size:14pt; font-weight:bold; margin:5pt 0 10pt 0;">LEMBAR JAWABAN SISWA</p>' +
+                        identitasLjkHtml +
+                        '<table style="width:100%; border-collapse:collapse; border:none; font-family:\'Times New Roman\',Times,serif;"><tr>' +
+                            '<td style="width:50%; vertical-align:top; border:none; padding-right:10pt;">' +
+                                '<p style="font-weight:bold; font-size:10pt; margin:0 0 4pt 0;">PILIHAN GANDA (' + lStart + ' - ' + lEnd + ')</p>' +
+                                window.bangunTabelPGLJK(lStart, lEnd) +
+                            '</td>' +
+                            '<td style="width:50%; vertical-align:top; border:none; padding-left:10pt;">' +
+                                (rEnd >= rStart
+                                    ? ('<p style="font-weight:bold; font-size:10pt; margin:0 0 4pt 0;">PILIHAN GANDA (' + rStart + ' - ' + rEnd + ')</p>' +
+                                       window.bangunTabelPGLJK(rStart, rEnd))
+                                    : '') +
+                            '</td>' +
+                        '</tr></table>';
+                    ljkPages.push(halPG);
+                    offsetPG += 80;
+                }
 
-            // Kolom Kiri: Pilihan Ganda (Tabel 1-40)
-            ljkHtml += '<td style="width:40%; vertical-align:top; border:none; padding-right:10pt;">';
-            ljkHtml += '<p style="font-weight:bold; font-size:10pt; margin:0 0 4pt 0;">PILIHAN GANDA</p>';
-            ljkHtml += '<table style="width:100%; border-collapse:collapse; text-align:center; font-size:9pt;">';
-            for (let i = 0; i < 40; i++) {
-                ljkHtml += '<tr style="height:14pt;"><td style="border:1px solid #000; width:15%; font-weight:bold; padding:0;">' + (i + 1) + '</td>';
-                ['A', 'B', 'C', 'D', 'E'].forEach(function(opt) {
-                    ljkHtml += '<td style="border:1px solid #000; width:17%; font-weight:bold; padding:0;">' + opt + '</td>';
-                });
-                ljkHtml += '</tr>';
+                // Cetak halaman Isian terpisah (dimulai dari totalLjkPG + 1, dibagi per 40 baris bila sangat banyak)
+                let offsetIS = 0;
+                while (offsetIS < totalLjkIS) {
+                    let chunkIS = Math.min(40, totalLjkIS - offsetIS);
+                    let curStart = startIsianNo + offsetIS;
+                    let curEnd = curStart + chunkIS - 1;
+
+                    let halIS = kopAktifHtml +
+                        '<p class="MsoNormal" align="center" style="text-align:center; font-family:\'Times New Roman\',Times,serif; font-size:14pt; font-weight:bold; margin:5pt 0 10pt 0;">LEMBAR JAWABAN ISIAN</p>' +
+                        identitasLjkHtml +
+                        '<p style="font-weight:bold; font-size:10pt; margin:0 0 5pt 0; font-family:\'Times New Roman\',Times,serif;">ISIAN (' + curStart + ' - ' + curEnd + ')</p>' +
+                        window.bangunTabelIsianLJK(curStart, chunkIS, true);
+                    ljkPages.push(halIS);
+                    offsetIS += chunkIS;
+                }
             }
-            ljkHtml += '</table></td>';
-
-            // Kolom Kanan: Isian (Tabel 1-40)
-            ljkHtml += '<td style="width:60%; vertical-align:top; border:none; padding-left:10pt;">';
-            ljkHtml += '<p style="font-weight:bold; font-size:10pt; margin:0 0 4pt 0;">ISIAN</p>';
-            ljkHtml += '<table style="width:100%; border-collapse:collapse; text-align:left; font-size:9pt;">';
-            ljkHtml += '<tr style="height:14pt;"><td style="border:1px solid #000; width:10%; text-align:center; font-weight:bold; padding:0;">NO</td><td style="border:1px solid #000; width:90%; text-align:center; font-weight:bold; padding:0;">JAWABAN</td></tr>';
-            for (let i = 0; i < 40; i++) {
-                ljkHtml += '<tr style="height:14pt;">';
-                ljkHtml += '<td style="border:1px solid #000; text-align:center; font-weight:bold; padding:0;">' + (i + 1) + '</td>';
-                ljkHtml += '<td style="border:1px solid #000; padding-left:5pt; font-weight:bold; color:#000;"></td>';
-                ljkHtml += '</tr>';
-            }
-            ljkHtml += '</table></td>';
-            ljkHtml += '</tr></table>';
         }
 
         // 5. EXPORT KE MICROSOFT WORD (.doc)
@@ -2190,10 +2384,10 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
                 '<span style="font-size:10.0pt; font-family:\'Times New Roman\',Times,serif;"><br clear="all" style="page-break-before:auto; mso-break-type:section-break"></span>' +
                 '<div class="Section2">' + soalHtml + '</div>';
 
-            if (cetakKunci) {
+            ljkPages.forEach(function(pageHtml) {
                 wordHtml += '<span style="font-size:10.0pt; font-family:\'Times New Roman\',Times,serif;"><br clear="all" style="page-break-before:always; mso-break-type:section-break"></span>' +
-                            '<div class="Section3">' + ljkHtml + '</div>';
-            }
+                            '<div class="Section3">' + pageHtml + '</div>';
+            });
 
             wordHtml += '</body></html>';
 
@@ -2223,9 +2417,9 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
                 '<div class="satu-kolom">' + kopAktifHtml + blokIdentitasHtml + '</div>' +
                 '<div class="dua-kolom">' + soalHtml + '</div>';
 
-        if (cetakKunci) {
-            pdfHtml += '<div class="page-break satu-kolom">' + ljkHtml + '</div>';
-        }
+        ljkPages.forEach(function(pageHtml) {
+            pdfHtml += '<div class="page-break satu-kolom">' + pageHtml + '</div>';
+        });
 
         pdfHtml += '</body></html>';
 
@@ -2236,8 +2430,7 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
         printWin.document.write(pdfHtml);
         printWin.document.close();
 
-        let allImgs = Array.from(printWin.document.querySelectorAll('img'));
-        let pendingImgs = allImgs.filter(function(im) { return !im.complete; });
+        let pendingImgs = Array.from(printWin.document.querySelectorAll('img')).filter(function(im) { return !im.complete; });
         let sudahPrint = false;
 
         function eksekusiCetakLanjut() {
@@ -2261,24 +2454,7 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
         }
     };
 
-    // Untuk Export PDF: munculkan pilihan 1. SBD vs 2. Umum (+ opsi LJK)
-    if (format === 'pdf') {
-        window.bukaModalPilihFormatPDF(judul, function(modeTerpilih, cetakKunci) {
-            eksekusiCetak(cetakKunci, modeTerpilih);
-        });
-        return;
-    }
-
-    // Untuk Export Word: pertahankan alur konfirmasi LJK seperti sebelumnya
-    let pesanConfirm = "Apakah Anda ingin menyertakan LEMBAR KUNCI JAWABAN KOSONG di halaman paling akhir?";
-    if (typeof window.tampilkanCustomDialog === "function") {
-        window.tampilkanCustomDialog("confirm", pesanConfirm, null, function(isYes) {
-            eksekusiCetak(isYes, 'sbd');
-        });
-    } else {
-        let isYes = confirm(pesanConfirm);
-        eksekusiCetak(isYes, 'sbd');
-    }
+    window.bukaModalPilihOpsiExportSoal(format, judul, jmlPG, jmlIS, eksekusiCetak);
 };
 
 window.cetakKuisPDF = function(containerId, judul) {

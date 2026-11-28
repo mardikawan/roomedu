@@ -3182,29 +3182,61 @@ window.cocokkanJawabanIsianLJK = function(ansSiswa, kunciArr) {
 };
 
 /* =========================================================================
-   MESIN SCANNER OMR LOKAL AUTO-DETECT ZERO-DRAG (KHUSUS PILIHAN GANDA)
-   Kunci jawaban & batas nomor baca mengikuti paket Rekap Nilai yang dipilih
+   MESIN SCANNER OMR LOKAL AUTO-DETECT (LJK 1: PG 1-40 & LJK 2: PG 1-80)
+   - Mendukung deteksi otomatis 1 tabel (LJK 1) & 2 tabel kiri-kanan (LJK 2)
+   - Jumlah PG (1-80) & Jumlah Isian (0-40) dapat ditetapkan & diisi sendiri
    ========================================================================= */
 window._omrState = {
     kelas: '',
     paket: '',
     nama: '',
+    jenisLjk: 'ljk1',
     soalArr: [],
+    basePgItems: [],
+    baseIsItems: [],
     pgItems: [],
+    isItems: [],
+    jumlahPgAktif: 40,
+    jumlahIsianAktif: 0,
     bobot: {},
     baseCanvas: null,
-    corners: null,
-    snappedColFrac: null,
-    snappedRowFrac: null,
+    cornersLeft: null,
+    cornersRight: null,
+    snappedColLeft: null,
+    snappedRowLeft: null,
+    snappedColRight: null,
+    snappedRowRight: null,
     autoDetected: false,
     manualEditMode: false,
-    totalRowsCetak: 40,
+    modeBarisLjk: 'auto',
+    rowsPerCol: 40,
     sensitivitas: 3,
     detectedAns: {},
-    dragIdx: -1
+    customPgKeys: {},
+    manualIsianData: {},
+    dragTarget: null
 };
 
 window._OMR_PG_COL_FRAC = [0.0, 0.155, 0.324, 0.493, 0.662, 0.831, 1.0];
+window.hitungBarisTabelOMR = function() {
+    let st = window._omrState;
+    let maxPerCol = Math.max(5, Math.min(50, Number(st.rowsPerCol) || 40));
+    let jmlPg = Math.max(1, Number(st.jumlahPgAktif) || 1);
+
+    if (st.modeBarisLjk === 'fixed') {
+        return {
+            rowsLeft: maxPerCol,
+            rowsRight: (st.jenisLjk === 'ljk2') ? maxPerCol : 0
+        };
+    }
+
+    if (st.jenisLjk === 'ljk2') {
+        let rLeft = Math.min(maxPerCol, jmlPg);
+        let rRight = Math.max(0, Math.min(maxPerCol, jmlPg - maxPerCol));
+        return { rowsLeft: rLeft, rowsRight: rRight };
+    }
+    return { rowsLeft: Math.min(maxPerCol, jmlPg), rowsRight: 0 };
+};
 
 window.ambilPaketDanKunciRekapOMR = function(kelas, paket) {
     let safePkt = window.sanitasiKeyRekapFirebase(paket);
@@ -3264,6 +3296,7 @@ window.ambilPaketDanKunciRekapOMR = function(kelas, paket) {
     let bobot = window.hitungBobotIdealUjian(paketData, soalArr);
     let hurufValid = ['A', 'B', 'C', 'D', 'E'];
     let pgItemsRaw = [];
+    let isItemsRaw = [];
 
     soalArr.forEach(function(q, idx) {
         if (q.type === 'PG' || q.type === 'PGK') {
@@ -3277,12 +3310,23 @@ window.ambilPaketDanKunciRekapOMR = function(kelas, paket) {
                 type: q.type,
                 question: q.question || '',
                 kunci: kunciValid,
-                maxPoin: bobot[q.type] || 0
+                maxPoin: bobot[q.type] || 0,
+                isCustom: false
+            });
+        } else {
+            isItemsRaw.push({
+                soalIdx: idx,
+                nomorIS: isItemsRaw.length + 1,
+                nomorAsli: idx + 1,
+                type: q.type,
+                question: q.question || '',
+                kunci: Array.isArray(q.correct) ? q.correct : [q.correct || ''],
+                maxPoin: bobot[q.type] || 0,
+                isCustom: false
             });
         }
     });
 
-    // Batasi baca tepat sampai nomor PG terakhir yang memiliki kunci A-E
     let lastKeyedIdx = -1;
     for (let i = pgItemsRaw.length - 1; i >= 0; i--) {
         if (pgItemsRaw[i].kunci && pgItemsRaw[i].kunci.length > 0) {
@@ -3290,9 +3334,66 @@ window.ambilPaketDanKunciRekapOMR = function(kelas, paket) {
             break;
         }
     }
-    let pgItems = (lastKeyedIdx >= 0) ? pgItemsRaw.slice(0, lastKeyedIdx + 1) : [];
+    let pgItems = (lastKeyedIdx >= 0) ? pgItemsRaw.slice(0, lastKeyedIdx + 1) : pgItemsRaw;
 
-    return { soalArr: soalArr, pgItems: pgItems, bobot: bobot };
+    return { soalArr: soalArr, pgItems: pgItems, isItems: isItemsRaw, bobot: bobot };
+};
+
+window.sesuaikanDaftarItemAktifOMR = function() {
+    let st = window._omrState;
+    let rowsPerCol = Math.max(5, Math.min(50, Number(st.rowsPerCol) || 40));
+    let maxPg = (st.jenisLjk === 'ljk2') ? (rowsPerCol * 2) : rowsPerCol;
+    let targetPg = Math.max(1, Math.min(maxPg, Number(st.jumlahPgAktif) || 1));
+    let targetIs = Math.max(0, Math.min(40, Number(st.jumlahIsianAktif) || 0));
+
+    st.rowsPerCol = rowsPerCol;
+    st.jumlahPgAktif = targetPg;
+    st.jumlahIsianAktif = targetIs;
+
+    let defBobotPG = (st.bobot && Number(st.bobot.PG) > 0) ? Number(st.bobot.PG) : (100 / Math.max(1, targetPg + targetIs));
+    let defBobotIS = (st.bobot && Number(st.bobot.IS) > 0) ? Number(st.bobot.IS) : (100 / Math.max(1, targetPg + targetIs));
+
+    let nextPg = [];
+    for (let i = 0; i < targetPg; i++) {
+        let src = st.basePgItems[i];
+        let customK = st.customPgKeys[i];
+        if (src) {
+            let kList = (customK && customK !== '') ? [customK] : (src.kunci || []);
+            nextPg.push(Object.assign({}, src, { nomorPG: i + 1, kunci: kList }));
+        } else {
+            nextPg.push({
+                soalIdx: -1,
+                nomorPG: i + 1,
+                nomorAsli: i + 1,
+                type: 'PG',
+                question: 'Soal PG Tambahan No. ' + (i + 1),
+                kunci: (customK && customK !== '' && customK !== '-') ? [customK] : [],
+                maxPoin: defBobotPG,
+                isCustom: true
+            });
+        }
+    }
+    st.pgItems = nextPg;
+
+    let nextIs = [];
+    for (let j = 0; j < targetIs; j++) {
+        let srcIs = st.baseIsItems[j];
+        if (srcIs) {
+            nextIs.push(Object.assign({}, srcIs, { nomorIS: j + 1 }));
+        } else {
+            nextIs.push({
+                soalIdx: -1,
+                nomorIS: j + 1,
+                nomorAsli: targetPg + j + 1,
+                type: 'IS',
+                question: 'Isian Tambahan No. ' + (j + 1),
+                kunci: [],
+                maxPoin: defBobotIS,
+                isCustom: true
+            });
+        }
+    }
+    st.isItems = nextIs;
 };
 
 window.pastikanModalScannerOMRAda = function() {
@@ -3310,36 +3411,49 @@ window.pastikanModalScannerOMRAda = function() {
         '<div class="modal-box omr-modal-box">' +
             '<div class="modal-header omr-modal-header">' +
                 '<div>' +
-                    '<h3 style="margin:0;">📷 Scanner OMR Pilihan Ganda (Otomatis)</h3>' +
+                    '<h3 style="margin:0;">📷 Scanner Foto LJK (Versi 1 &amp; Versi 2)</h3>' +
                     '<div id="omr-subtitle-paket" class="omr-subtitle">Kunci otomatis mengikuti paket Rekap Nilai yang sedang dipilih</div>' +
                 '</div>' +
                 '<button type="button" class="close-btn" onclick="window.tutupModal(\'modal-scanner-omr\')">✕</button>' +
             '</div>' +
             '<div class="modal-body omr-modal-body">' +
-                '<div class="omr-toolbar">' +
-                    '<div class="omr-tool-group">' +
+                '<div class="omr-toolbar" style="gap:8px;">' +
+                    '<div class="omr-tool-group" style="flex-wrap:wrap;">' +
                         '<label for="omr-select-siswa">👤 Siswa:</label>' +
-                        '<select id="omr-select-siswa" class="input-box omr-input-sm" style="min-width:190px;" onchange="window.ubahSiswaScannerOMR(this.value)"></select>' +
-                        '<button type="button" class="aws-quick-btn is-primary" onclick="document.getElementById(\'input-file-ljk\').click()">📁 Pilih / Ganti Foto</button>' +
+                        '<select id="omr-select-siswa" class="input-box omr-input-sm" style="min-width:175px;" onchange="window.ubahSiswaScannerOMR(this.value)"></select>' +
+                        '<label for="omr-select-jenis-ljk">📑 LJK:</label>' +
+                        '<select id="omr-select-jenis-ljk" class="input-box omr-input-sm" style="min-width:195px; font-weight:700;" onchange="window.ubahJenisLjkScannerOMR(this.value)">' +
+                            '<option value="ljk1">LJK 1 (PG 1–40 + Isian)</option>' +
+                            '<option value="ljk2">LJK 2 (PG 1–80: Kiri &amp; Kanan)</option>' +
+                        '</select>' +
+                        '<button type="button" class="aws-quick-btn is-primary" onclick="document.getElementById(\'input-file-ljk\').click()">📁 Pilih Foto</button>' +
                     '</div>' +
-                    '<div class="omr-tool-group">' +
-                        '<label for="omr-input-rows">Baris LJK:</label>' +
-                        '<input type="number" id="omr-input-rows" class="input-box omr-input-sm" style="width:62px; text-align:center;" min="5" max="60" value="40" onchange="window.ubahPengaturanOMR()">' +
-                        '<label for="omr-input-sens">Sensitivitas:</label>' +
-                        '<input type="range" id="omr-input-sens" min="1" max="5" step="1" value="3" style="width:82px; accent-color:#2370A1;" oninput="window.ubahPengaturanOMR()">' +
+                    '<div class="omr-tool-group" style="flex-wrap:wrap;">' +
+                        '<label for="omr-input-jml-pg" title="Jumlah soal PG yang dibaca dari foto">Jml PG:</label>' +
+                        '<input type="number" id="omr-input-jml-pg" class="input-box omr-input-sm" style="width:56px; text-align:center; font-weight:800;" min="1" max="80" value="40" onchange="window.ubahPengaturanOMR()">' +
+                        '<label for="omr-input-jml-isian" title="Tetapkan jumlah soal Isian untuk diisi sendiri di panel kanan">Jml Isian:</label>' +
+                        '<input type="number" id="omr-input-jml-isian" class="input-box omr-input-sm" style="width:56px; text-align:center; font-weight:800;" min="0" max="40" value="0" onchange="window.ubahPengaturanOMR()">' +
+                        '<label for="omr-select-mode-baris" title="Otomatis mengikuti jumlah soal cetak, atau Tetap 40 untuk LJK lama">Baris Cetak:</label>' +
+                        '<select id="omr-select-mode-baris" class="input-box omr-input-sm" style="width:auto; font-weight:700;" onchange="window.ubahPengaturanOMR()">' +
+                            '<option value="auto" selected>Otomatis (Sesuai Soal)</option>' +
+                            '<option value="fixed">Tetap 40 Baris (LJK Lama)</option>' +
+                        '</select>' +
+                        '<input type="hidden" id="omr-input-rows" value="40">' +
+                        '<label for="omr-input-sens">Sens:</label>' +
+                        '<input type="range" id="omr-input-sens" min="1" max="5" step="1" value="3" style="width:72px; accent-color:#2370A1;" oninput="window.ubahPengaturanOMR()">' +
                         '<button type="button" class="aws-quick-btn" onclick="window.putarFotoOMR()" title="Putar Foto 90 Derajat">🔄 Putar</button>' +
-                        '<button type="button" id="btn-omr-toggle-manual" class="aws-quick-btn" onclick="window.toggleModeSudutManualOMR()" title="Geser 4 titik sudut manual jika deteksi otomatis kurang pas">🔧 Sesuaikan Sudut</button>' +
+                        '<button type="button" id="btn-omr-toggle-manual" class="aws-quick-btn" onclick="window.toggleModeSudutManualOMR()" title="Geser titik sudut manual jika perlu">🔧 Sudut</button>' +
                     '</div>' +
                 '</div>' +
 
                 '<div class="omr-split-grid">' +
                     '<div class="omr-canvas-pane">' +
-                        '<div id="omr-canvas-hint" class="omr-canvas-hint">✨ Unggah foto LJK — sistem akan otomatis mendeteksi tabel <b>PILIHAN GANDA</b> dan langsung membaca jawabannya tanpa perlu tarik manual.</div>' +
+                        '<div id="omr-canvas-hint" class="omr-canvas-hint">✨ Unggah foto LJK — mesin otomatis mendeteksi tabel <b>PILIHAN GANDA</b> sesuai versi LJK yang dipilih.</div>' +
                         '<div id="omr-canvas-stage" class="omr-canvas-stage">' +
                             '<div id="omr-empty-photo" class="omr-empty-photo">' +
                                 '<div style="font-size:40px; margin-bottom:8px;">📷</div>' +
                                 '<strong>Belum ada foto lembar jawaban</strong>' +
-                                '<p>Pilih nama siswa di atas lalu unggah foto lembar jawaban (khusus Pilihan Ganda, bagian Isian diabaikan).</p>' +
+                                '<p>Pilih versi LJK (<b>LJK 1</b> untuk PG 1–40 + Isian, atau <b>LJK 2</b> untuk PG 1–80 Kiri &amp; Kanan), lalu unggah foto.</p>' +
                                 '<button type="button" class="aws-quick-btn is-primary" onclick="document.getElementById(\'input-file-ljk\').click()">📁 Pilih Foto LJK</button>' +
                             '</div>' +
                             '<canvas id="omr-photo-canvas" class="omr-photo-canvas" style="display:none;"></canvas>' +
@@ -3348,10 +3462,10 @@ window.pastikanModalScannerOMRAda = function() {
 
                     '<div class="omr-result-pane">' +
                         '<div class="omr-score-summary">' +
-                            '<div class="omr-stat-card"><span>Terbaca</span><b id="omr-stat-terbaca">0/0</b></div>' +
+                            '<div class="omr-stat-card"><span>PG Terbaca</span><b id="omr-stat-terbaca">0/0</b></div>' +
                             '<div class="omr-stat-card is-ok"><span>Benar</span><b id="omr-stat-benar">0</b></div>' +
                             '<div class="omr-stat-card is-err"><span>Salah</span><b id="omr-stat-salah">0</b></div>' +
-                            '<div class="omr-stat-card is-score"><span>Skor PG</span><b id="omr-stat-skor">0</b></div>' +
+                            '<div class="omr-stat-card is-score"><span id="omr-stat-skor-lbl">Skor</span><b id="omr-stat-skor">0</b></div>' +
                         '</div>' +
                         '<div id="omr-result-list" class="omr-result-list"></div>' +
                         '<div class="omr-result-footer">' +
@@ -3373,32 +3487,32 @@ window.perbaruiInfoBatasBacaOMR = function() {
     let subEl = document.getElementById('omr-subtitle-paket');
     let hintEl = document.getElementById('omr-canvas-hint');
     let btnMan = document.getElementById('btn-omr-toggle-manual');
-    let jmlAktif = (st.pgItems && st.pgItems.length) ? st.pgItems.length : 0;
-    let totalBaris = Math.max(jmlAktif, Number(st.totalRowsCetak) || 40);
-
-    let infoAbai = (totalBaris > jmlAktif)
-        ? (' • No. ' + (jmlAktif + 1) + '–' + totalBaris + ' & Isian diabaikan')
-        : ' • Bagian Isian diabaikan';
+    let jmlPg = st.pgItems ? st.pgItems.length : 0;
+    let jmlIs = st.isItems ? st.isItems.length : 0;
+    let isLjk2 = (st.jenisLjk === 'ljk2');
+    let labelVersi = isLjk2 ? 'LJK 2 (PG Kiri 1–' + st.rowsPerCol + ' & Kanan ' + (st.rowsPerCol + 1) + '–' + (st.rowsPerCol * 2) + ')' : 'LJK 1 (PG 1–' + st.rowsPerCol + ' + Isian)';
 
     if (subEl) {
-        subEl.innerText = '🏫 ' + st.kelas + ' • 📝 ' + st.paket + ' • Baca PG No. 1–' + jmlAktif + infoAbai;
+        subEl.innerText = '🏫 ' + st.kelas + ' • 📝 ' + st.paket + ' • ' + labelVersi + ' • Baca PG 1–' + jmlPg + (jmlIs > 0 ? (' + ' + jmlIs + ' Isian') : '');
     }
 
     if (btnMan) {
         btnMan.style.background = st.manualEditMode ? '#060608' : '';
         btnMan.style.color = st.manualEditMode ? '#00E1FF' : '';
-        btnMan.innerText = st.manualEditMode ? '🔒 Kunci Sudut' : '🔧 Sesuaikan Sudut';
+        btnMan.innerText = st.manualEditMode ? '🔒 Kunci Sudut' : '🔧 Sudut';
     }
 
     if (hintEl) {
         if (!st.baseCanvas) {
-            hintEl.innerHTML = '✨ Unggah foto LJK — mesin otomatis mendeteksi tabel <b>PILIHAN GANDA</b> dan membaca <b>No. 1–' + jmlAktif + '</b> sesuai kunci paket.';
+            hintEl.innerHTML = '✨ Mode aktif: <b>' + labelVersi + '</b>. Membaca PG <b>No. 1–' + jmlPg + '</b>' + (jmlIs > 0 ? (' + <b>' + jmlIs + ' Isian</b> (isi manual di kanan)') : '') + '.';
         } else if (st.manualEditMode) {
-            hintEl.innerHTML = '🔧 <b>Mode Penyesuaian:</b> Geser 4 titik (TL, TR, BR, BL) ke 4 sudut tabel cetak <b>PILIHAN GANDA (1–' + totalBaris + ')</b>. Sistem otomatis hanya membaca <b>No. 1–' + jmlAktif + '</b>.';
+            hintEl.innerHTML = isLjk2
+                ? '🔧 <b>Mode Sudut Manual (LJK 2):</b> Geser titik <b style="color:#0284c7;">L1–L4</b> ke sudut tabel kiri (1–' + st.rowsPerCol + ') dan <b style="color:#d97706;">R1–R4</b> ke sudut tabel kanan (' + (st.rowsPerCol + 1) + '–' + (st.rowsPerCol * 2) + ').'
+                : '🔧 <b>Mode Sudut Manual (LJK 1):</b> Geser 4 titik (L1–L4) ke 4 sudut tabel <b>PILIHAN GANDA (1–' + st.rowsPerCol + ')</b>.';
         } else if (st.autoDetected) {
-            hintEl.innerHTML = '✅ <b>Tabel PG Terdeteksi Otomatis!</b> Membaca <b>No. 1–' + jmlAktif + '</b> (baris sisa &amp; Isian diabaikan). Klik <b>🔧 Sesuaikan Sudut</b> hanya jika posisi garis perlu digeser.';
+            hintEl.innerHTML = '✅ <b>' + (isLjk2 ? '2 Tabel PG (Kiri &amp; Kanan)' : 'Tabel PG') + ' Terdeteksi Otomatis!</b> Membaca <b>No. 1–' + jmlPg + '</b>. Klik <b>🔧 Sudut</b> bila garis perlu digeser.';
         } else {
-            hintEl.innerHTML = '⚠️ Foto agak gelap/terpotong — silakan geser 4 titik sudut ke ujung tabel <b>PILIHAN GANDA</b> agar pembacaan akurat.';
+            hintEl.innerHTML = '⚠️ Sebagian sudut tabel belum terdeteksi otomatis — geser titik sudut ke ujung tabel <b>PILIHAN GANDA</b> agar akurat.';
         }
     }
 };
@@ -3408,6 +3522,33 @@ window.toggleModeSudutManualOMR = function(forceVal) {
     st.manualEditMode = (typeof forceVal === 'boolean') ? forceVal : !st.manualEditMode;
     window.perbaruiInfoBatasBacaOMR();
     if (st.baseCanvas) window.gambarKanvasOMR();
+};
+
+window.muatIsianTersimpanSiswaOMR = function() {
+    let st = window._omrState;
+    st.manualIsianData = {};
+    if (!st.kelas || !st.paket || !st.nama) return;
+
+    let rekapPaketObj = window.ambilObjekRekapPaket(st.kelas, st.paket);
+    let dataLama = window.ambilDataSiswaDiObjekRekap(rekapPaketObj, st.nama);
+    if (!dataLama) return;
+
+    let arrDetail = Array.isArray(dataLama.detail) ? dataLama.detail : (Array.isArray(dataLama.rincian) ? dataLama.rincian : []);
+    let isDet = arrDetail.filter(function(x) {
+        let t = String(x && (x.tipe || x.type) || '').toUpperCase();
+        return t === 'IS' || t === 'ISIAN' || t === 'SHORT_ANSWER' || t === 'ESSAY' || t === 'ESAI';
+    });
+
+    isDet.forEach(function(item, idx) {
+        let maxP = Number(item.maxPoin) || 1;
+        let pGot = Number(item.poinDidapat !== undefined ? item.poinDidapat : (item.poin || 0)) || 0;
+        let frak = maxP > 0 ? Math.max(0, Math.min(1, pGot / maxP)) : 0;
+        st.manualIsianData[idx] = {
+            jawaban: String(item.jawabSiswa !== undefined ? item.jawabSiswa : (item.jawabanSiswa || '')),
+            benar: pGot > 0,
+            fraksi: frak
+        };
+    });
 };
 
 window.bukaModalScannerOMR = function(kelasParam, paketParam, namaParam, autoTriggerFile) {
@@ -3422,8 +3563,8 @@ window.bukaModalScannerOMR = function(kelasParam, paketParam, namaParam, autoTri
     }
 
     let dataKunci = window.ambilPaketDanKunciRekapOMR(kelas, paket);
-    if (!dataKunci || dataKunci.pgItems.length === 0) {
-        return alert("⚠️ Tidak ditemukan soal Pilihan Ganda atau kunci jawaban untuk paket \"" + paket + "\".");
+    if (!dataKunci) {
+        return alert("⚠️ Tidak ditemukan Bank Soal / kunci jawaban untuk paket \"" + paket + "\".");
     }
 
     window.pastikanModalScannerOMRAda();
@@ -3433,15 +3574,32 @@ window.bukaModalScannerOMR = function(kelasParam, paketParam, namaParam, autoTri
     st.kelas = kelas;
     st.paket = paket;
     st.soalArr = dataKunci.soalArr;
-    st.pgItems = dataKunci.pgItems;
+    st.basePgItems = dataKunci.pgItems;
+    st.baseIsItems = dataKunci.isItems || [];
     st.bobot = dataKunci.bobot;
 
-    let defaultRows = Math.max(40, st.pgItems.length);
-    if (paketBerubah || !st.totalRowsCetak) {
-        st.totalRowsCetak = defaultRows;
+    if (paketBerubah) {
+        st.customPgKeys = {};
+        st.rowsPerCol = 40;
+        st.jenisLjk = (st.basePgItems.length > 40) ? 'ljk2' : 'ljk1';
+        st.jumlahPgAktif = Math.max(1, Math.min(st.jenisLjk === 'ljk2' ? 80 : 40, st.basePgItems.length || 40));
+        st.jumlahIsianAktif = st.baseIsItems.length;
     }
+
+    let selJenis = document.getElementById('omr-select-jenis-ljk');
+    let inpJmlPg = document.getElementById('omr-input-jml-pg');
+    let inpJmlIs = document.getElementById('omr-input-jml-isian');
     let inpRows = document.getElementById('omr-input-rows');
-    if (inpRows) inpRows.value = String(st.totalRowsCetak);
+
+    if (selJenis) selJenis.value = st.jenisLjk;
+    if (inpRows) inpRows.value = String(st.rowsPerCol);
+    if (inpJmlPg) {
+        inpJmlPg.max = String(st.jenisLjk === 'ljk2' ? (st.rowsPerCol * 2) : st.rowsPerCol);
+        inpJmlPg.value = String(st.jumlahPgAktif);
+    }
+    if (inpJmlIs) inpJmlIs.value = String(st.jumlahIsianAktif);
+
+    window.sesuaikanDaftarItemAktifOMR();
 
     let selSiswa = document.getElementById('omr-select-siswa');
     let daftarSiswa = (window.adminData && Array.isArray(window.adminData[kelas])) ? window.adminData[kelas].slice().sort() : [];
@@ -3457,6 +3615,7 @@ window.bukaModalScannerOMR = function(kelasParam, paketParam, namaParam, autoTri
         targetNama = belum || daftarSiswa[0];
     }
     st.nama = targetNama;
+    window.muatIsianTersimpanSiswaOMR();
 
     if (selSiswa) {
         let htmlS = '';
@@ -3486,9 +3645,12 @@ window.bukaModalScannerOMR = function(kelasParam, paketParam, namaParam, autoTri
 window.triggerUploadLJK = function(kelas, paket, nama) {
     let st = window._omrState;
     st.baseCanvas = null;
-    st.corners = null;
-    st.snappedColFrac = null;
-    st.snappedRowFrac = null;
+    st.cornersLeft = null;
+    st.cornersRight = null;
+    st.snappedColLeft = null;
+    st.snappedRowLeft = null;
+    st.snappedColRight = null;
+    st.snappedRowRight = null;
     st.detectedAns = {};
     st.autoDetected = false;
     st.manualEditMode = false;
@@ -3508,20 +3670,77 @@ window.ubahSiswaScannerOMR = function(namaBaru) {
         paket: window._omrState.paket,
         nama: namaBaru
     };
+    window.muatIsianTersimpanSiswaOMR();
+    window.renderDaftarHasilOMR();
+};
+
+window.ubahJenisLjkScannerOMR = function(jenisBaru) {
+    let st = window._omrState;
+    st.jenisLjk = (jenisBaru === 'ljk2') ? 'ljk2' : 'ljk1';
+
+    let maxPg = (st.jenisLjk === 'ljk2') ? (st.rowsPerCol * 2) : st.rowsPerCol;
+    let inpJmlPg = document.getElementById('omr-input-jml-pg');
+    if (inpJmlPg) {
+        inpJmlPg.max = String(maxPg);
+        if (st.jenisLjk === 'ljk2' && st.basePgItems.length > 40) {
+            st.jumlahPgAktif = Math.min(maxPg, st.basePgItems.length);
+            inpJmlPg.value = String(st.jumlahPgAktif);
+        } else if (st.jumlahPgAktif > maxPg) {
+            st.jumlahPgAktif = maxPg;
+            inpJmlPg.value = String(maxPg);
+        }
+    }
+
+    window.sesuaikanDaftarItemAktifOMR();
+    window.perbaruiInfoBatasBacaOMR();
+
+    if (st.baseCanvas) {
+        window.resetSudutOMR();
+    } else {
+        window.renderDaftarHasilOMR();
+    }
 };
 
 window.ubahPengaturanOMR = function() {
+    let st = window._omrState;
     let inpRows = document.getElementById('omr-input-rows');
     let inpSens = document.getElementById('omr-input-sens');
+    let inpJmlPg = document.getElementById('omr-input-jml-pg');
+    let inpJmlIs = document.getElementById('omr-input-jml-isian');
+
+    let selModeBaris = document.getElementById('omr-select-mode-baris');
+    if (selModeBaris) st.modeBarisLjk = (selModeBaris.value === 'fixed') ? 'fixed' : 'auto';
+
     let rVal = inpRows ? parseInt(inpRows.value, 10) : 40;
     if (isNaN(rVal) || rVal < 5) rVal = 40;
-    if (rVal > 60) rVal = 60;
-    window._omrState.totalRowsCetak = rVal;
-    window._omrState.sensitivitas = inpSens ? (parseInt(inpSens.value, 10) || 3) : 3;
+    if (rVal > 50) rVal = 50;
+    st.rowsPerCol = rVal;
+
+    let maxPg = (st.jenisLjk === 'ljk2') ? (rVal * 2) : rVal;
+    let pgVal = inpJmlPg ? parseInt(inpJmlPg.value, 10) : st.jumlahPgAktif;
+    if (isNaN(pgVal) || pgVal < 1) pgVal = 1;
+    if (pgVal > maxPg) pgVal = maxPg;
+    st.jumlahPgAktif = pgVal;
+    if (inpJmlPg) {
+        inpJmlPg.max = String(maxPg);
+        inpJmlPg.value = String(pgVal);
+    }
+
+    let isVal = inpJmlIs ? parseInt(inpJmlIs.value, 10) : st.jumlahIsianAktif;
+    if (isNaN(isVal) || isVal < 0) isVal = 0;
+    if (isVal > 40) isVal = 40;
+    st.jumlahIsianAktif = isVal;
+    if (inpJmlIs) inpJmlIs.value = String(isVal);
+
+    st.sensitivitas = inpSens ? (parseInt(inpSens.value, 10) || 3) : 3;
+
+    window.sesuaikanDaftarItemAktifOMR();
     window.perbaruiInfoBatasBacaOMR();
 
-    if (window._omrState.baseCanvas) {
+    if (st.baseCanvas) {
         window.jalankanScanOMRPilihanGanda();
+    } else {
+        window.renderDaftarHasilOMR();
     }
 };
 
@@ -3543,14 +3762,9 @@ window.hitungHomografiUnitKeQuad = function(pts) {
     }
 
     return {
-        a: x1 - x0 + g * x1,
-        b: x3 - x0 + h * x3,
-        c: x0,
-        d: y1 - y0 + g * y1,
-        e: y3 - y0 + h * y3,
-        f: y0,
-        g: g,
-        h: h
+        a: x1 - x0 + g * x1, b: x3 - x0 + h * x3, c: x0,
+        d: y1 - y0 + g * y1, e: y3 - y0 + h * y3, f: y0,
+        g: g, h: h
     };
 };
 
@@ -3563,12 +3777,12 @@ window.terapkanHomografiUV = function(H, u, v) {
     };
 };
 
-// DETEKSI OTOMATIS 4 SUDUT TABEL PG (TAHAN BAYANGAN & KEMIRINGAN — CONNECTED COMPONENT ANALYSIS)
-window.deteksiOtomatisTabelPG = function(canvas) {
+// DETEKSI OTOMATIS 1 TABEL (LJK 1) ATAU 2 TABEL KIRI-KANAN (LJK 2)
+window.deteksiOtomatisTabelPGGanda = function(canvas, jenisLjk) {
     let w = canvas.width;
     let h = canvas.height;
-    let sw = 480;
-    let sh = Math.max(240, Math.round((h / w) * sw));
+    let sw = 500;
+    let sh = Math.max(250, Math.round((h / w) * sw));
 
     try {
         let tmp = document.createElement('canvas');
@@ -3578,16 +3792,12 @@ window.deteksiOtomatisTabelPG = function(canvas) {
         tCtx.drawImage(canvas, 0, 0, sw, sh);
         let rgba = tCtx.getImageData(0, 0, sw, sh).data;
 
-        // 1. Grayscale & Integral Image
         let gray = new Uint8Array(sw * sh);
         let stride = sw + 1;
         let sat = new Int32Array(stride * (sh + 1));
 
         for (let y = 0; y < sh; y++) {
-            let rs = 0;
-            let yOff = y * sw;
-            let sCur = (y + 1) * stride;
-            let sPrv = y * stride;
+            let rs = 0, yOff = y * sw, sCur = (y + 1) * stride, sPrv = y * stride;
             for (let x = 0; x < sw; x++) {
                 let p = (yOff + x) * 4;
                 let gVal = Math.round(0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2]);
@@ -3597,180 +3807,158 @@ window.deteksiOtomatisTabelPG = function(canvas) {
             }
         }
 
-        // 2. Binarisasi Adaptif (menghilangkan bayangan gelap di kertas)
-        let rad = 11;
-        let offC = 11;
+        let rad = 11, offC = 11;
         let bin = new Uint8Array(sw * sh);
         for (let y = 0; y < sh; y++) {
-            let y1 = y - rad; if (y1 < 0) y1 = 0;
-            let y2 = y + rad; if (y2 >= sh) y2 = sh - 1;
-            let dy = y2 - y1 + 1;
-            let r1 = y1 * stride;
-            let r2 = (y2 + 1) * stride;
-            let yOff = y * sw;
+            let y1 = Math.max(0, y - rad), y2 = Math.min(sh - 1, y + rad);
+            let dy = y2 - y1 + 1, r1 = y1 * stride, r2 = (y2 + 1) * stride, yOff = y * sw;
             for (let x = 0; x < sw; x++) {
-                let x1 = x - rad; if (x1 < 0) x1 = 0;
-                let x2 = x + rad; if (x2 >= sw) x2 = sw - 1;
+                let x1 = Math.max(0, x - rad), x2 = Math.min(sw - 1, x + rad);
                 let sum = sat[r2 + x2 + 1] - sat[r1 + x2 + 1] - sat[r2 + x1] + sat[r1 + x1];
                 bin[yOff + x] = (gray[yOff + x] < (sum / (dy * (x2 - x1 + 1))) - offC) ? 1 : 0;
             }
         }
 
-        // 3. Dilasi 1 piksel (3x3) agar seluruh garis tabel PG menyatu jadi 1 komponen utuh
         let dil = new Uint8Array(sw * sh);
         for (let y = 1; y < sh - 1; y++) {
-            let rPrev = (y - 1) * sw;
-            let rCurr = y * sw;
-            let rNext = (y + 1) * sw;
+            let rP = (y - 1) * sw, rC = y * sw, rN = (y + 1) * sw;
             for (let x = 1; x < sw - 1; x++) {
-                if (
-                    bin[rCurr + x] || bin[rCurr + x - 1] || bin[rCurr + x + 1] ||
-                    bin[rPrev + x] || bin[rNext + x] ||
-                    bin[rPrev + x - 1] || bin[rPrev + x + 1] ||
-                    bin[rNext + x - 1] || bin[rNext + x + 1]
-                ) {
-                    dil[rCurr + x] = 1;
+                if (bin[rC + x] || bin[rC + x - 1] || bin[rC + x + 1] || bin[rP + x] || bin[rN + x] || bin[rP + x - 1] || bin[rP + x + 1] || bin[rN + x - 1] || bin[rN + x + 1]) {
+                    dil[rC + x] = 1;
                 }
             }
         }
 
-        // 4. Connected Component Analysis (BFS) + Ekstraksi 4 Sudut Miring (x+y dan x-y)
         let visited = new Uint8Array(sw * sh);
         let queue = new Int32Array(sw * sh);
-        let bestCand = null;
-        let bestScore = -1;
+        let candidates = [];
 
         for (let startIdx = 0; startIdx < sw * sh; startIdx++) {
             if (!dil[startIdx] || visited[startIdx]) continue;
-
             let head = 0, tail = 0;
             queue[tail++] = startIdx;
             visited[startIdx] = 1;
 
-            let count = 0;
-            let minX = sw, maxX = 0, minY = sh, maxY = 0;
-            let minSum = 999999, maxSum = -999999;
-            let maxDiff = -999999, minDiff = 999999;
+            let count = 0, minX = sw, maxX = 0, minY = sh, maxY = 0;
+            let minSum = 999999, maxSum = -999999, maxDiff = -999999, minDiff = 999999;
             let tlX = 0, tlY = 0, trX = 0, trY = 0, brX = 0, brY = 0, blX = 0, blY = 0;
             let touchesEdge = false;
 
             while (head < tail) {
                 let cur = queue[head++];
-                let cx = cur % sw;
-                let cy = (cur - cx) / sw;
+                let cx = cur % sw, cy = (cur - cx) / sw;
                 count++;
-
-                if (cx < minX) minX = cx;
-                if (cx > maxX) maxX = cx;
-                if (cy < minY) minY = cy;
-                if (cy > maxY) maxY = cy;
+                if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+                if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
                 if (cx <= 2 || cx >= sw - 3 || cy <= 2 || cy >= sh - 3) touchesEdge = true;
 
-                let s = cx + cy;
-                let d = cx - cy;
+                let s = cx + cy, d = cx - cy;
                 if (s < minSum) { minSum = s; tlX = cx; tlY = cy; }
                 if (s > maxSum) { maxSum = s; brX = cx; brY = cy; }
                 if (d > maxDiff) { maxDiff = d; trX = cx; trY = cy; }
                 if (d < minDiff) { minDiff = d; blX = cx; blY = cy; }
 
-                if (cx > 0) {
-                    let nL = cur - 1;
-                    if (dil[nL] && !visited[nL]) { visited[nL] = 1; queue[tail++] = nL; }
-                }
-                if (cx < sw - 1) {
-                    let nR = cur + 1;
-                    if (dil[nR] && !visited[nR]) { visited[nR] = 1; queue[tail++] = nR; }
-                }
-                if (cy > 0) {
-                    let nU = cur - sw;
-                    if (dil[nU] && !visited[nU]) { visited[nU] = 1; queue[tail++] = nU; }
-                }
-                if (cy < sh - 1) {
-                    let nD = cur + sw;
-                    if (dil[nD] && !visited[nD]) { visited[nD] = 1; queue[tail++] = nD; }
-                }
+                if (cx > 0 && dil[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+                if (cx < sw - 1 && dil[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+                if (cy > 0 && dil[cur - sw] && !visited[cur - sw]) { visited[cur - sw] = 1; queue[tail++] = cur - sw; }
+                if (cy < sh - 1 && dil[cur + sw] && !visited[cur + sw]) { visited[cur + sw] = 1; queue[tail++] = cur + sw; }
             }
 
-            let bw = maxX - minX;
-            let bh = maxY - minY;
-            if (bw < sw * 0.16 || bh < sh * 0.36) continue;
-
+            let bw = maxX - minX, bh = maxY - minY;
+            if (bw < sw * 0.15 || bh < sh * 0.07) continue;
             let area = bw * bh;
             let fillRatio = count / Math.max(1, area);
-            if (fillRatio < 0.05 || fillRatio > 0.72) continue;
-
+            if (fillRatio < 0.04 || fillRatio > 0.75) continue;
             let aspect = bh / Math.max(1, bw);
-            if (aspect < 1.2 || aspect > 4.2) continue;
+            if (aspect < 0.22 || aspect > 4.4) continue;
 
             let centerXNorm = (minX + maxX) / (2 * sw);
             let widthNorm = bw / sw;
-            let score = (area / (sw * sh)) * 100;
+            let baseScore = (area / (sw * sh)) * 100 + (!touchesEdge ? 600 : 0) + (aspect >= 1.5 && aspect <= 3.3 ? 350 : 0);
 
-            // Prioritaskan kuat tabel PILIHAN GANDA di sisi kiri halaman (beda jauh dari tabel ISIAN di kanan)
-            if (!touchesEdge) score += 600;
-            if (centerXNorm >= 0.08 && centerXNorm <= 0.47 && widthNorm <= 0.48) score += 1200;
-            if (aspect >= 1.65 && aspect <= 3.15) score += 350;
-            if (widthNorm >= 0.22 && widthNorm <= 0.44) score += 200;
-
-            if (score > bestScore) {
-                bestScore = score;
-                bestCand = {
-                    tl: { x: tlX, y: tlY },
-                    tr: { x: trX, y: trY },
-                    br: { x: brX, y: brY },
-                    bl: { x: blX, y: blY }
-                };
-            }
-        }
-
-        if (bestCand) {
-            // Tarik 1px ke dalam untuk mengompensasi dilasi 3x3
-            let midX = (bestCand.tl.x + bestCand.tr.x + bestCand.br.x + bestCand.bl.x) / 4;
-            let midY = (bestCand.tl.y + bestCand.tr.y + bestCand.br.y + bestCand.bl.y) / 4;
-            let shrink = function(pt) {
-                let dx = midX - pt.x;
-                let dy = midY - pt.y;
-                let len = Math.sqrt(dx * dx + dy * dy) || 1;
+            let midX = (tlX + trX + brX + blX) / 4;
+            let midY = (tlY + trY + brY + blY) / 4;
+            let shrink = function(px, py) {
+                let dx = midX - px, dy = midY - py, len = Math.sqrt(dx * dx + dy * dy) || 1;
                 return {
-                    x: Math.max(0.005, Math.min(0.995, (pt.x + (dx / len)) / sw)),
-                    y: Math.max(0.005, Math.min(0.995, (pt.y + (dy / len)) / sh))
+                    x: Math.max(0.005, Math.min(0.995, (px + dx / len) / sw)),
+                    y: Math.max(0.005, Math.min(0.995, (py + dy / len) / sh))
                 };
             };
-            return [
-                shrink(bestCand.tl),
-                shrink(bestCand.tr),
-                shrink(bestCand.br),
-                shrink(bestCand.bl)
-            ];
+
+            candidates.push({
+                centerXNorm: centerXNorm,
+                widthNorm: widthNorm,
+                baseScore: baseScore,
+                corners: [shrink(tlX, tlY), shrink(trX, trY), shrink(brX, brY), shrink(blX, blY)]
+            });
         }
+
+        let bestLeft = null, bestLeftScore = -1;
+        let bestRight = null, bestRightScore = -1;
+
+        candidates.forEach(function(c) {
+            if (c.centerXNorm >= 0.06 && c.centerXNorm <= 0.49 && c.widthNorm <= 0.50) {
+                let sc = c.baseScore + (c.widthNorm >= 0.22 && c.widthNorm <= 0.48 ? 300 : 0);
+                if (sc > bestLeftScore) { bestLeftScore = sc; bestLeft = c.corners; }
+            }
+            if (jenisLjk === 'ljk2' && c.centerXNorm >= 0.51 && c.centerXNorm <= 0.94 && c.widthNorm <= 0.50) {
+                let scR = c.baseScore + (c.widthNorm >= 0.22 && c.widthNorm <= 0.48 ? 300 : 0);
+                if (scR > bestRightScore) { bestRightScore = scR; bestRight = c.corners; }
+            }
+        });
+
+        if (jenisLjk === 'ljk2') {
+            return {
+                left: bestLeft,
+                right: bestRight,
+                autoDetected: Boolean(bestLeft && bestRight)
+            };
+        }
+        return {
+            left: bestLeft,
+            right: null,
+            autoDetected: Boolean(bestLeft)
+        };
     } catch (e) {
         console.warn('Auto-detect tabel PG fallback:', e);
+        return { left: null, right: null, autoDetected: false };
     }
-    return null;
 };
 
-window.estimasiSudutAwalTabelPG = function() {
-    return [
-        { x: 0.085, y: 0.215 },
-        { x: 0.415, y: 0.215 },
-        { x: 0.415, y: 0.900 },
-        { x: 0.085, y: 0.900 }
-    ];
+window.deteksiOtomatisTabelPG = function(canvas) {
+    return window.deteksiOtomatisTabelPGGanda(canvas, 'ljk1').left;
+};
+
+window.estimasiSudutAwalTabelPG = function(jenisLjk) {
+    let b = window.hitungBarisTabelOMR();
+    let botL = Math.min(0.92, 0.215 + (0.685 * Math.max(4, b.rowsLeft) / 40));
+    if (jenisLjk === 'ljk2') {
+        let botR = Math.min(0.92, 0.215 + (0.685 * Math.max(4, b.rowsRight) / 40));
+        return {
+            left:  [{ x: 0.065, y: 0.215 }, { x: 0.475, y: 0.215 }, { x: 0.475, y: botL }, { x: 0.065, y: botL }],
+            right: b.rowsRight > 0 ? [{ x: 0.525, y: 0.215 }, { x: 0.935, y: 0.215 }, { x: 0.935, y: botR }, { x: 0.525, y: botR }] : null
+        };
+    }
+    return {
+        left:  [{ x: 0.085, y: 0.215 }, { x: 0.415, y: 0.215 }, { x: 0.415, y: botL }, { x: 0.085, y: botL }],
+        right: null
+    };
 };
 
 window.resetSudutOMR = function() {
     let st = window._omrState;
     if (!st.baseCanvas) return;
-    let found = window.deteksiOtomatisTabelPG(st.baseCanvas);
-    if (found) {
-        st.corners = found;
-        st.autoDetected = true;
-        st.manualEditMode = false;
-    } else {
-        st.corners = window.estimasiSudutAwalTabelPG();
-        st.autoDetected = false;
-        st.manualEditMode = true;
-    }
+    let b = window.hitungBarisTabelOMR();
+    let butuhKanan = (st.jenisLjk === 'ljk2' && b.rowsRight > 0);
+    let res = window.deteksiOtomatisTabelPGGanda(st.baseCanvas, butuhKanan ? 'ljk2' : 'ljk1');
+    let est = window.estimasiSudutAwalTabelPG(butuhKanan ? 'ljk2' : 'ljk1');
+
+    st.cornersLeft = res.left || est.left;
+    st.cornersRight = butuhKanan ? (res.right || est.right) : null;
+    st.autoDetected = butuhKanan ? Boolean(res.left && res.right) : Boolean(res.left);
+    st.manualEditMode = !st.autoDetected;
+
     window.perbaruiInfoBatasBacaOMR();
     window.jalankanScanOMRPilihanGanda();
 };
@@ -3820,24 +4008,12 @@ window.prosesUploadLJK = function(inputElem) {
 
             st.baseCanvas = baseC;
 
-            let autoCorners = window.deteksiOtomatisTabelPG(baseC);
-            if (autoCorners) {
-                st.corners = autoCorners;
-                st.autoDetected = true;
-                st.manualEditMode = false;
-            } else {
-                st.corners = window.estimasiSudutAwalTabelPG();
-                st.autoDetected = false;
-                st.manualEditMode = true;
-            }
-
             let emptyEl = document.getElementById('omr-empty-photo');
             let canvEl = document.getElementById('omr-photo-canvas');
             if (emptyEl) emptyEl.style.display = 'none';
             if (canvEl) canvEl.style.display = 'block';
 
-            window.perbaruiInfoBatasBacaOMR();
-            window.jalankanScanOMRPilihanGanda();
+            window.resetSudutOMR();
         };
         img.onerror = function() {
             alert("❌ Gagal membaca file gambar foto LJK.");
@@ -3847,27 +4023,15 @@ window.prosesUploadLJK = function(inputElem) {
     reader.readAsDataURL(file);
 };
 
-// MESIN INTI: Perspective Warp -> Line-Snap Per Baris & Kolom (Anti Kertas Melengkung) -> Baca Silang PG (1..N)
-window.jalankanScanOMRPilihanGanda = function() {
-    let st = window._omrState;
-    if (!st.baseCanvas || !st.corners || !st.pgItems) return;
-
-    let srcC = st.baseCanvas;
-    let sw = srcC.width;
-    let sh = srcC.height;
-    let srcData = srcC.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sw, sh).data;
-
-    let ptsPx = st.corners.map(function(p) {
-        return { x: p.x * sw, y: p.y * sh };
-    });
+// PEMINDAI 1 TABEL PG (DIPAKAI OLEH LJK 1 DAN SISI KIRI/KANAN LJK 2)
+window.scanSatuTabelOMR = function(srcData, sw, sh, corners, rowsPerCol, startPgIdx, pgItems, sens, detectedAnsOut) {
+    let ptsPx = corners.map(function(p) { return { x: p.x * sw, y: p.y * sh }; });
     let H = window.hitungHomografiUnitKeQuad(ptsPx);
 
-    let totalRows = Math.max(st.pgItems.length, Number(st.totalRowsCetak) || 40);
     let warpW = 480;
     let rowH = 36;
-    let warpH = totalRows * rowH;
+    let warpH = rowsPerCol * rowH;
 
-    // 1. Perspective Warp tabel PG menjadi persegi panjang lurus
     let gray = new Uint8Array(warpW * warpH);
     for (let y = 0; y < warpH; y++) {
         let v = (y + 0.5) / warpH;
@@ -3875,8 +4039,7 @@ window.jalankanScanOMRPilihanGanda = function() {
         for (let x = 0; x < warpW; x++) {
             let u = (x + 0.5) / warpW;
             let pt = window.terapkanHomografiUV(H, u, v);
-            let sx = Math.round(pt.x);
-            let sy = Math.round(pt.y);
+            let sx = Math.round(pt.x), sy = Math.round(pt.y);
             if (sx >= 0 && sx < sw && sy >= 0 && sy < sh) {
                 let pIdx = (sy * sw + sx) * 4;
                 gray[rowOff + x] = Math.round(0.299 * srcData[pIdx] + 0.587 * srcData[pIdx + 1] + 0.114 * srcData[pIdx + 2]);
@@ -3886,48 +4049,33 @@ window.jalankanScanOMRPilihanGanda = function() {
         }
     }
 
-    // 2. Integral Image & Binarisasi Adaptif pada gambar datar
     let stride = warpW + 1;
     let sat = new Int32Array(stride * (warpH + 1));
     for (let y = 0; y < warpH; y++) {
-        let rSum = 0;
-        let gOff = y * warpW;
-        let sCur = (y + 1) * stride;
-        let sPrv = y * stride;
+        let rSum = 0, gOff = y * warpW, sCur = (y + 1) * stride, sPrv = y * stride;
         for (let x = 0; x < warpW; x++) {
             rSum += gray[gOff + x];
             sat[sCur + x + 1] = sat[sPrv + x + 1] + rSum;
         }
     }
 
-    let sens = Number(st.sensitivitas) || 3;
     let offsetC = 21 - (sens * 3);
     let rad = 14;
     let bin = new Uint8Array(warpW * warpH);
-
     for (let y = 0; y < warpH; y++) {
-        let y1 = y - rad; if (y1 < 0) y1 = 0;
-        let y2 = y + rad; if (y2 >= warpH) y2 = warpH - 1;
-        let dy = y2 - y1 + 1;
-        let r1 = y1 * stride;
-        let r2 = (y2 + 1) * stride;
-        let outRow = y * warpW;
+        let y1 = Math.max(0, y - rad), y2 = Math.min(warpH - 1, y + rad);
+        let dy = y2 - y1 + 1, r1 = y1 * stride, r2 = (y2 + 1) * stride, outRow = y * warpW;
         for (let x = 0; x < warpW; x++) {
-            let x1 = x - rad; if (x1 < 0) x1 = 0;
-            let x2 = x + rad; if (x2 >= warpW) x2 = warpW - 1;
+            let x1 = Math.max(0, x - rad), x2 = Math.min(warpW - 1, x + rad);
             let sum = sat[r2 + x2 + 1] - sat[r1 + x2 + 1] - sat[r2 + x1] + sat[r1 + x1];
-            let mean = sum / (dy * (x2 - x1 + 1));
-            bin[outRow + x] = (gray[outRow + x] < (mean - offsetC)) ? 1 : 0;
+            bin[outRow + x] = (gray[outRow + x] < (sum / (dy * (x2 - x1 + 1))) - offsetC) ? 1 : 0;
         }
     }
 
-    // 3. Kunci Otomatis Garis Kolom (NO | A | B | C | D | E) & Garis Baris (anti kertas melengkung)
     let vProj = new Float32Array(warpW);
     for (let x = 0; x < warpW; x++) {
         let cnt = 0;
-        for (let y = 0; y < warpH; y += 2) {
-            if (bin[y * warpW + x]) cnt++;
-        }
+        for (let y = 0; y < warpH; y += 2) if (bin[y * warpW + x]) cnt++;
         vProj[x] = cnt / (warpH / 2);
     }
 
@@ -3936,84 +4084,60 @@ window.jalankanScanOMRPilihanGanda = function() {
     let colTol = Math.round(warpW * 0.055);
     for (let c = 1; c < 6; c++) {
         let expX = Math.round(baseColFrac[c] * warpW);
-        let bestX = expX;
-        let bestVal = -1;
+        let bestX = expX, bestVal = -1;
         let xA = Math.max(colX[c - 1] + 24, expX - colTol);
         let xB = Math.min(warpW - 24, expX + colTol);
         for (let x = xA; x <= xB; x++) {
             let vScore = vProj[x] + 0.5 * (vProj[Math.max(0, x - 1)] + vProj[Math.min(warpW - 1, x + 1)]);
-            if (vProj[x] >= 0.34 && vScore > bestVal) {
-                bestVal = vScore;
-                bestX = x;
-            }
+            if (vProj[x] >= 0.34 && vScore > bestVal) { bestVal = vScore; bestX = x; }
         }
         colX.push(bestX);
     }
     colX.push(warpW);
-    st.snappedColFrac = colX.map(function(x) { return x / warpW; });
 
     let hProj = new Float32Array(warpH);
     for (let y = 0; y < warpH; y++) {
-        let cnt = 0;
-        let rOff = y * warpW;
-        for (let x = 4; x < warpW - 4; x += 2) {
-            if (bin[rOff + x]) cnt++;
-        }
+        let cnt = 0, rOff = y * warpW;
+        for (let x = 4; x < warpW - 4; x += 2) if (bin[rOff + x]) cnt++;
         hProj[y] = cnt / ((warpW - 8) / 2);
     }
 
     let rowY = [0];
     let rowTol = Math.round(rowH * 0.34);
-    for (let r = 1; r < totalRows; r++) {
+    for (let r = 1; r < rowsPerCol; r++) {
         let expY = Math.round(r * rowH);
-        let bestY = expY;
-        let bestVal = -1;
+        let bestY = expY, bestVal = -1;
         let yA = Math.max(rowY[r - 1] + Math.round(rowH * 0.55), expY - rowTol);
         let yB = Math.min(warpH - Math.round(rowH * 0.55), expY + rowTol);
         for (let y = yA; y <= yB; y++) {
             let hScore = hProj[y] + 0.5 * (hProj[Math.max(0, y - 1)] + hProj[Math.min(warpH - 1, y + 1)]);
-            if (hProj[y] >= 0.40 && hScore > bestVal) {
-                bestVal = hScore;
-                bestY = y;
-            }
+            if (hProj[y] >= 0.40 && hScore > bestVal) { bestVal = hScore; bestY = y; }
         }
         rowY.push(bestY);
     }
     rowY.push(warpH);
-    st.snappedRowFrac = rowY.map(function(y) { return y / warpH; });
 
-    // 4. Evaluasi Tanda Silang (X) HANYA untuk Nomor PG 1..N (yang memiliki kunci)
     let huruf = ['A', 'B', 'C', 'D', 'E'];
     let thresholdScore = 0.092 - (sens * 0.013);
-    st.detectedAns = {};
 
-    st.pgItems.forEach(function(item, rowIdx) {
-        if (rowIdx >= totalRows || !item.kunci || item.kunci.length === 0) {
-            st.detectedAns[rowIdx] = (item.type === 'PGK') ? [] : '-';
-            return;
-        }
+    for (let r = 0; r < rowsPerCol; r++) {
+        let globalIdx = startPgIdx + r;
+        if (globalIdx >= pgItems.length) break;
+        let item = pgItems[globalIdx];
 
-        let y0 = rowY[rowIdx];
-        let y1 = rowY[rowIdx + 1];
-        let cellH = Math.max(10, y1 - y0);
-        let padY = Math.max(3, Math.round(cellH * 0.17));
-        let cy1 = y0 + padY;
-        let cy2 = y1 - padY;
+        let y0 = rowY[r], y1 = rowY[r + 1];
+        let padY = Math.max(3, Math.round(Math.max(10, y1 - y0) * 0.17));
+        let cy1 = y0 + padY, cy2 = y1 - padY;
         let innerH = Math.max(1, cy2 - cy1 + 1);
 
         let stats = [];
         for (let c = 0; c < 5; c++) {
-            let x0 = colX[c + 1];
-            let x1 = colX[c + 2];
-            let cellW = Math.max(12, x1 - x0);
-            let padX = Math.max(3, Math.round(cellW * 0.13));
-            let cx1 = x0 + padX;
-            let cx2 = x1 - padX;
+            let x0 = colX[c + 1], x1 = colX[c + 2];
+            let padX = Math.max(3, Math.round(Math.max(12, x1 - x0) * 0.13));
+            let cx1 = x0 + padX, cx2 = x1 - padX;
             let innerW = Math.max(1, cx2 - cx1 + 1);
 
-            let totalPx = 0, totalDark = 0;
-            let outerPx = 0, outerDark = 0;
-
+            let totalPx = 0, totalDark = 0, outerPx = 0, outerDark = 0;
             for (let y = cy1; y <= cy2; y++) {
                 let ny = (y - cy1) / innerH;
                 let inCoreY = (ny >= 0.24 && ny <= 0.76);
@@ -4023,15 +4147,12 @@ window.jalankanScanOMRPilihanGanda = function() {
                     let isDark = bin[rowOff + x];
                     totalPx++;
                     if (isDark) totalDark++;
-
-                    let inCoreLetter = (inCoreY && nx >= 0.37 && nx <= 0.63);
-                    if (!inCoreLetter) {
+                    if (!(inCoreY && nx >= 0.37 && nx <= 0.63)) {
                         outerPx++;
                         if (isDark) outerDark++;
                     }
                 }
             }
-
             stats.push({
                 label: huruf[c],
                 totalInk: totalDark / Math.max(1, totalPx),
@@ -4045,200 +4166,207 @@ window.jalankanScanOMRPilihanGanda = function() {
         let baseOut = (sOut[0] + sOut[1]) / 2;
 
         stats.forEach(function(s) {
-            let exTot = Math.max(0, s.totalInk - baseTot);
-            let exOut = Math.max(0, s.outerInk - baseOut);
-            s.score = (exTot * 1.4) + (exOut * 1.4);
+            s.score = (Math.max(0, s.totalInk - baseTot) * 1.4) + (Math.max(0, s.outerInk - baseOut) * 1.4);
         });
 
-        let kandidat = stats.filter(function(s) {
-            return s.score >= thresholdScore;
-        }).sort(function(a, b) { return b.score - a.score; });
-
-        // Abaikan kotak yang dicoret/diarsir pekat (ralat batal) jika ada kotak silang bersih lainnya
+        let kandidat = stats.filter(function(s) { return s.score >= thresholdScore; }).sort(function(a, b) { return b.score - a.score; });
         if (kandidat.length >= 2) {
             let bukanArsir = kandidat.filter(function(s) { return s.totalInk <= 0.38; });
             let arsirPenuh = kandidat.filter(function(s) { return s.totalInk > 0.38; });
-            if (arsirPenuh.length > 0 && bukanArsir.length > 0) {
-                kandidat = bukanArsir;
-            }
+            if (arsirPenuh.length > 0 && bukanArsir.length > 0) kandidat = bukanArsir;
         }
 
-        if (item.type === 'PGK') {
-            st.detectedAns[rowIdx] = kandidat.map(function(k) { return k.label; }).sort();
-        } else {
-            st.detectedAns[rowIdx] = kandidat.length > 0 ? kandidat[0].label : '-';
-        }
-    });
+        detectedAnsOut[globalIdx] = (item.type === 'PGK')
+            ? kandidat.map(function(k) { return k.label; }).sort()
+            : (kandidat.length > 0 ? kandidat[0].label : '-');
+    }
+
+    return {
+        colFrac: colX.map(function(x) { return x / warpW; }),
+        rowFrac: rowY.map(function(y) { return y / warpH; })
+    };
+};
+
+window.jalankanScanOMRPilihanGanda = function() {
+    let st = window._omrState;
+    if (!st.baseCanvas || !st.cornersLeft || !st.pgItems) return;
+
+    let srcC = st.baseCanvas;
+    let sw = srcC.width, sh = srcC.height;
+    let srcData = srcC.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sw, sh).data;
+    let sens = Number(st.sensitivitas) || 3;
+    let b = window.hitungBarisTabelOMR();
+
+    st.detectedAns = {};
+
+    let resLeft = window.scanSatuTabelOMR(srcData, sw, sh, st.cornersLeft, b.rowsLeft, 0, st.pgItems, sens, st.detectedAns);
+    st.snappedColLeft = resLeft.colFrac;
+    st.snappedRowLeft = resLeft.rowFrac;
+
+    if (st.jenisLjk === 'ljk2' && b.rowsRight > 0 && st.cornersRight) {
+        let resRight = window.scanSatuTabelOMR(srcData, sw, sh, st.cornersRight, b.rowsRight, b.rowsLeft, st.pgItems, sens, st.detectedAns);
+        st.snappedColRight = resRight.colFrac;
+        st.snappedRowRight = resRight.rowFrac;
+    } else {
+        st.snappedColRight = null;
+        st.snappedRowRight = null;
+    }
 
     window.gambarKanvasOMR();
     window.renderDaftarHasilOMR();
 };
 
-// Menggambar Foto LJK + Kisi Terkunci (No. 1..N) + Area Diabaikan (N+1..40) + Titik Sudut (Jika Mode Manual)
+window.gambarSatuTabelOverlayOMR = function(ctx, w, h, corners, snappedCol, snappedRow, rowsPerCol, startPgIdx, sideKey) {
+    let st = window._omrState;
+    let pts = corners.map(function(p) { return { x: p.x * w, y: p.y * h }; });
+    let H = window.hitungHomografiUnitKeQuad(pts);
+    let colFrac = (snappedCol && snappedCol.length === 7) ? snappedCol : window._OMR_PG_COL_FRAC;
+    let rowFrac = (snappedRow && snappedRow.length === rowsPerCol + 1) ? snappedRow : null;
+    let getRowV = function(r) { return rowFrac ? rowFrac[r] : (r / rowsPerCol); };
+
+    let totalPgAktif = st.pgItems ? st.pgItems.length : 0;
+    let activeInTable = Math.max(0, Math.min(rowsPerCol, totalPgAktif - startPgIdx));
+    let vCut = Math.min(1, getRowV(activeInTable));
+    let huruf = ['A', 'B', 'C', 'D', 'E'];
+    let accentColor = (sideKey === 'right') ? '#f59e0b' : '#00E1FF';
+
+    // 1. Sorot kotak jawaban terdeteksi (Hijau = Benar, Merah = Salah, Biru = Belum ada kunci)
+    for (let r = 0; r < activeInTable; r++) {
+        let globalIdx = startPgIdx + r;
+        let item = st.pgItems[globalIdx];
+        if (!item) continue;
+        let ans = st.detectedAns[globalIdx];
+        let pickedList = Array.isArray(ans) ? ans : ((ans && ans !== '-') ? [ans] : []);
+        if (pickedList.length === 0) continue;
+
+        let hasKey = item.kunci && item.kunci.length > 0;
+        let isBenar = hasKey && ((item.type === 'PGK')
+            ? window.apakahJawabanPGKBenar(pickedList, item.kunci, [])
+            : (pickedList[0] === item.kunci[0]));
+
+        let v0 = getRowV(r), v1 = getRowV(r + 1);
+        pickedList.forEach(function(lbl) {
+            let cIdx = huruf.indexOf(lbl);
+            if (cIdx === -1) return;
+            let p0 = window.terapkanHomografiUV(H, colFrac[cIdx + 1], v0);
+            let p1 = window.terapkanHomografiUV(H, colFrac[cIdx + 2], v0);
+            let p2 = window.terapkanHomografiUV(H, colFrac[cIdx + 2], v1);
+            let p3 = window.terapkanHomografiUV(H, colFrac[cIdx + 1], v1);
+
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
+            ctx.closePath();
+            ctx.fillStyle = !hasKey ? 'rgba(56, 189, 248, 0.35)' : (isBenar ? 'rgba(34, 197, 94, 0.36)' : 'rgba(239, 68, 68, 0.36)');
+            ctx.fill();
+            ctx.strokeStyle = !hasKey ? '#0284c7' : (isBenar ? '#16a34a' : '#dc2626');
+            ctx.lineWidth = Math.max(2, w * 0.0024);
+            ctx.stroke();
+        });
+    }
+
+    // 2. Garis kisi zona aktif
+    if (activeInTable > 0) {
+        ctx.strokeStyle = (sideKey === 'right') ? 'rgba(245, 158, 11, 0.6)' : 'rgba(0, 225, 255, 0.6)';
+        ctx.lineWidth = Math.max(1.1, w * 0.0013);
+        for (let c = 1; c < colFrac.length - 1; c++) {
+            let pT = window.terapkanHomografiUV(H, colFrac[c], 0);
+            let pB = window.terapkanHomografiUV(H, colFrac[c], vCut);
+            ctx.beginPath(); ctx.moveTo(pT.x, pT.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(35, 112, 161, 0.42)';
+        ctx.lineWidth = Math.max(0.9, w * 0.001);
+        for (let r = 1; r < activeInTable; r++) {
+            let v = getRowV(r);
+            let pL = window.terapkanHomografiUV(H, 0, v), pR = window.terapkanHomografiUV(H, 1, v);
+            ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
+        }
+    }
+
+    // 3. Masker gelap baris diabaikan
+    let pCutL = window.terapkanHomografiUV(H, 0, vCut);
+    let pCutR = window.terapkanHomografiUV(H, 1, vCut);
+    if (activeInTable < rowsPerCol) {
+        ctx.beginPath();
+        ctx.moveTo(pCutL.x, pCutL.y); ctx.lineTo(pCutR.x, pCutR.y);
+        ctx.lineTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(6, 6, 8, 0.56)';
+        ctx.fill();
+
+        if (activeInTable > 0) {
+            ctx.save();
+            ctx.setLineDash([10, 6]);
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = Math.max(2.2, w * 0.0028);
+            ctx.beginPath(); ctx.moveTo(pCutL.x, pCutL.y); ctx.lineTo(pCutR.x, pCutR.y); ctx.stroke();
+            ctx.restore();
+        }
+
+        let noMulaiAbai = startPgIdx + activeInTable + 1;
+        let noAkhirAbai = startPgIdx + rowsPerCol;
+        let pCtr = window.terapkanHomografiUV(H, 0.5, (vCut + 1) / 2);
+        let lbl = '⛔ DIABAIKAN (' + noMulaiAbai + '–' + noAkhirAbai + ')';
+        let fSz = Math.max(11, Math.round(w * 0.013));
+        ctx.font = 'bold ' + fSz + 'px Poppins, sans-serif';
+        let tw = ctx.measureText(lbl).width, px = Math.round(fSz * 0.6), bh = Math.round(fSz * 1.85);
+        ctx.fillStyle = 'rgba(6, 6, 8, 0.86)';
+        ctx.fillRect(pCtr.x - tw / 2 - px, pCtr.y - bh / 2, tw + px * 2, bh);
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(pCtr.x - tw / 2 - px, pCtr.y - bh / 2, tw + px * 2, bh);
+        ctx.fillStyle = '#fef08a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(lbl, pCtr.x, pCtr.y);
+    }
+
+    // 4. Bingkai luar tabel
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y);
+    ctx.lineTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y);
+    ctx.closePath();
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = Math.max(2.2, w * 0.0026);
+    ctx.stroke();
+
+    // 5. Titik sudut manual jika mode penyesuaian aktif
+    if (st.manualEditMode) {
+        let prefix = (sideKey === 'right') ? 'R' : 'L';
+        let handleR = Math.max(13, Math.round(w * 0.016));
+        pts.forEach(function(pt, i) {
+            let isDrag = st.dragTarget && st.dragTarget.side === sideKey && st.dragTarget.idx === i;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, handleR, 0, Math.PI * 2);
+            ctx.fillStyle = isDrag ? '#060608' : accentColor;
+            ctx.fill();
+            ctx.lineWidth = Math.max(2.2, w * 0.0028);
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            ctx.fillStyle = isDrag ? accentColor : '#060608';
+            ctx.font = 'bold ' + Math.round(handleR * 0.85) + 'px Poppins, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(prefix + (i + 1), pt.x, pt.y);
+        });
+    }
+};
+
 window.gambarKanvasOMR = function() {
     let st = window._omrState;
     let canv = document.getElementById('omr-photo-canvas');
-    if (!canv || !st.baseCanvas || !st.corners) return;
+    if (!canv || !st.baseCanvas || !st.cornersLeft) return;
 
     let srcC = st.baseCanvas;
-    let w = srcC.width;
-    let h = srcC.height;
-    if (canv.width !== w || canv.height !== h) {
-        canv.width = w;
-        canv.height = h;
-    }
+    let w = srcC.width, h = srcC.height;
+    if (canv.width !== w || canv.height !== h) { canv.width = w; canv.height = h; }
 
     let ctx = canv.getContext('2d');
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(srcC, 0, 0);
 
-    let pts = st.corners.map(function(p) { return { x: p.x * w, y: p.y * h }; });
-    let H = window.hitungHomografiUnitKeQuad(pts);
-    let activeRows = st.pgItems ? st.pgItems.length : 0;
-    let totalRows = Math.max(activeRows, Number(st.totalRowsCetak) || 40);
-    let colFrac = (st.snappedColFrac && st.snappedColFrac.length === 7) ? st.snappedColFrac : window._OMR_PG_COL_FRAC;
-    let rowFrac = (st.snappedRowFrac && st.snappedRowFrac.length === totalRows + 1) ? st.snappedRowFrac : null;
-    let getRowV = function(r) { return rowFrac ? rowFrac[r] : (r / totalRows); };
-    let vCut = Math.min(1, getRowV(activeRows));
-    let huruf = ['A', 'B', 'C', 'D', 'E'];
+    let b = window.hitungBarisTabelOMR();
+    window.gambarSatuTabelOverlayOMR(ctx, w, h, st.cornersLeft, st.snappedColLeft, st.snappedRowLeft, b.rowsLeft, 0, 'left');
 
-    // 1. Sorot kotak jawaban terdeteksi (Hijau = Benar, Merah = Salah) HANYA 1..activeRows
-    st.pgItems.forEach(function(item, rowIdx) {
-        if (rowIdx >= activeRows || !item.kunci || item.kunci.length === 0) return;
-        let ans = st.detectedAns[rowIdx];
-        let pickedList = Array.isArray(ans) ? ans : ((ans && ans !== '-') ? [ans] : []);
-        if (pickedList.length === 0) return;
-
-        let isBenar = (item.type === 'PGK')
-            ? window.apakahJawabanPGKBenar(pickedList, item.kunci, [])
-            : (item.kunci.length > 0 && pickedList[0] === item.kunci[0]);
-
-        let v0 = getRowV(rowIdx);
-        let v1 = getRowV(rowIdx + 1);
-
-        pickedList.forEach(function(lbl) {
-            let cIdx = huruf.indexOf(lbl);
-            if (cIdx === -1) return;
-            let u0 = colFrac[cIdx + 1];
-            let u1 = colFrac[cIdx + 2];
-
-            let p0 = window.terapkanHomografiUV(H, u0, v0);
-            let p1 = window.terapkanHomografiUV(H, u1, v0);
-            let p2 = window.terapkanHomografiUV(H, u1, v1);
-            let p3 = window.terapkanHomografiUV(H, u0, v1);
-
-            ctx.beginPath();
-            ctx.moveTo(p0.x, p0.y);
-            ctx.lineTo(p1.x, p1.y);
-            ctx.lineTo(p2.x, p2.y);
-            ctx.lineTo(p3.x, p3.y);
-            ctx.closePath();
-            ctx.fillStyle = isBenar ? 'rgba(34, 197, 94, 0.36)' : 'rgba(239, 68, 68, 0.36)';
-            ctx.fill();
-            ctx.strokeStyle = isBenar ? '#16a34a' : '#dc2626';
-            ctx.lineWidth = Math.max(2, w * 0.0025);
-            ctx.stroke();
-        });
-    });
-
-    // 2. Garis kisi aktif di zona berkunci (0..vCut)
-    ctx.strokeStyle = 'rgba(0, 225, 255, 0.65)';
-    ctx.lineWidth = Math.max(1.2, w * 0.0014);
-    for (let c = 1; c < colFrac.length - 1; c++) {
-        let pTop = window.terapkanHomografiUV(H, colFrac[c], 0);
-        let pCut = window.terapkanHomografiUV(H, colFrac[c], vCut);
-        ctx.beginPath();
-        ctx.moveTo(pTop.x, pTop.y);
-        ctx.lineTo(pCut.x, pCut.y);
-        ctx.stroke();
-    }
-
-    ctx.strokeStyle = 'rgba(35, 112, 161, 0.45)';
-    ctx.lineWidth = Math.max(1, w * 0.0011);
-    for (let r = 1; r < activeRows; r++) {
-        let v = getRowV(r);
-        let pL = window.terapkanHomografiUV(H, 0, v);
-        let pR = window.terapkanHomografiUV(H, 1, v);
-        ctx.beginPath();
-        ctx.moveTo(pL.x, pL.y);
-        ctx.lineTo(pR.x, pR.y);
-        ctx.stroke();
-    }
-
-    // 3. Masker gelap area diabaikan (No. activeRows+1 .. totalRows)
-    let pCutL = window.terapkanHomografiUV(H, 0, vCut);
-    let pCutR = window.terapkanHomografiUV(H, 1, vCut);
-
-    if (activeRows < totalRows) {
-        ctx.beginPath();
-        ctx.moveTo(pCutL.x, pCutL.y);
-        ctx.lineTo(pCutR.x, pCutR.y);
-        ctx.lineTo(pts[2].x, pts[2].y);
-        ctx.lineTo(pts[3].x, pts[3].y);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(6, 6, 8, 0.56)';
-        ctx.fill();
-
-        ctx.save();
-        ctx.setLineDash([10, 6]);
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = Math.max(2.5, w * 0.003);
-        ctx.beginPath();
-        ctx.moveTo(pCutL.x, pCutL.y);
-        ctx.lineTo(pCutR.x, pCutR.y);
-        ctx.stroke();
-        ctx.restore();
-
-        let pCenter = window.terapkanHomografiUV(H, 0.5, (vCut + 1) / 2);
-        let labelAbai = '⛔ DIABAIKAN (No. ' + (activeRows + 1) + '–' + totalRows + ')';
-        let fontSz = Math.max(12, Math.round(w * 0.015));
-        ctx.font = 'bold ' + fontSz + 'px Poppins, sans-serif';
-        let txtW = ctx.measureText(labelAbai).width;
-        let padX = Math.round(fontSz * 0.7);
-        let boxH = Math.round(fontSz * 1.9);
-
-        ctx.fillStyle = 'rgba(6, 6, 8, 0.86)';
-        ctx.fillRect(pCenter.x - (txtW / 2) - padX, pCenter.y - (boxH / 2), txtW + padX * 2, boxH);
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = Math.max(1.5, w * 0.0018);
-        ctx.strokeRect(pCenter.x - (txtW / 2) - padX, pCenter.y - (boxH / 2), txtW + padX * 2, boxH);
-
-        ctx.fillStyle = '#fef08a';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(labelAbai, pCenter.x, pCenter.y);
-    }
-
-    // 4. Bingkai zona aktif
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    ctx.lineTo(pts[1].x, pts[1].y);
-    ctx.lineTo(pCutR.x, pCutR.y);
-    ctx.lineTo(pCutL.x, pCutL.y);
-    ctx.closePath();
-    ctx.strokeStyle = '#00E1FF';
-    ctx.lineWidth = Math.max(2.5, w * 0.003);
-    ctx.stroke();
-
-    // 5. Hanya tampilkan 4 titik sudut drag jika Mode Penyesuaian Manual diaktifkan
-    if (st.manualEditMode) {
-        let labels = ['TL', 'TR', 'BR', 'BL'];
-        let handleR = Math.max(14, Math.round(w * 0.017));
-        pts.forEach(function(pt, i) {
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, handleR, 0, Math.PI * 2);
-            ctx.fillStyle = (st.dragIdx === i) ? '#060608' : '#00E1FF';
-            ctx.fill();
-            ctx.lineWidth = Math.max(2.5, w * 0.003);
-            ctx.strokeStyle = '#ffffff';
-            ctx.stroke();
-
-            ctx.fillStyle = (st.dragIdx === i) ? '#00E1FF' : '#060608';
-            ctx.font = 'bold ' + Math.round(handleR * 0.85) + 'px Poppins, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(labels[i], pt.x, pt.y);
-        });
+    if (st.jenisLjk === 'ljk2' && b.rowsRight > 0 && st.cornersRight) {
+        window.gambarSatuTabelOverlayOMR(ctx, w, h, st.cornersRight, st.snappedColRight, st.snappedRowRight, b.rowsRight, b.rowsLeft, 'right');
     }
 };
 
@@ -4249,11 +4377,9 @@ window.pasangEventDragSudutOMR = function() {
 
     function ambilNormXY(ev) {
         let rect = canv.getBoundingClientRect();
-        let nx = (ev.clientX - rect.left) / Math.max(1, rect.width);
-        let ny = (ev.clientY - rect.top) / Math.max(1, rect.height);
         return {
-            x: Math.max(0.005, Math.min(0.995, nx)),
-            y: Math.max(0.005, Math.min(0.995, ny)),
+            x: Math.max(0.005, Math.min(0.995, (ev.clientX - rect.left) / Math.max(1, rect.width))),
+            y: Math.max(0.005, Math.min(0.995, (ev.clientY - rect.top) / Math.max(1, rect.height))),
             rectW: rect.width,
             rectH: rect.height
         };
@@ -4261,24 +4387,23 @@ window.pasangEventDragSudutOMR = function() {
 
     canv.addEventListener('pointerdown', function(ev) {
         let st = window._omrState;
-        if (!st.corners || !st.manualEditMode) return;
+        if (!st.cornersLeft || !st.manualEditMode) return;
         let pt = ambilNormXY(ev);
-        let bestIdx = -1;
-        let bestDist = 9999;
+        let best = null, bestDist = 9999;
 
-        st.corners.forEach(function(c, i) {
-            let dx = (c.x - pt.x) * pt.rectW;
-            let dy = (c.y - pt.y) * pt.rectH;
-            let d = Math.sqrt(dx * dx + dy * dy);
-            if (d < 36 && d < bestDist) {
-                bestDist = d;
-                bestIdx = i;
-            }
-        });
+        function cekSet(arr, side) {
+            if (!arr) return;
+            arr.forEach(function(c, i) {
+                let d = Math.hypot((c.x - pt.x) * pt.rectW, (c.y - pt.y) * pt.rectH);
+                if (d < 36 && d < bestDist) { bestDist = d; best = { side: side, idx: i }; }
+            });
+        }
+        cekSet(st.cornersLeft, 'left');
+        if (st.jenisLjk === 'ljk2') cekSet(st.cornersRight, 'right');
 
-        if (bestIdx !== -1) {
+        if (best) {
             ev.preventDefault();
-            st.dragIdx = bestIdx;
+            st.dragTarget = best;
             try { canv.setPointerCapture(ev.pointerId); } catch (e) {}
             window.gambarKanvasOMR();
         }
@@ -4286,18 +4411,21 @@ window.pasangEventDragSudutOMR = function() {
 
     canv.addEventListener('pointermove', function(ev) {
         let st = window._omrState;
-        if (st.dragIdx === -1 || !st.corners) return;
+        if (!st.dragTarget) return;
         ev.preventDefault();
         let pt = ambilNormXY(ev);
-        st.corners[st.dragIdx].x = pt.x;
-        st.corners[st.dragIdx].y = pt.y;
-        window.gambarKanvasOMR();
+        let arr = (st.dragTarget.side === 'right') ? st.cornersRight : st.cornersLeft;
+        if (arr && arr[st.dragTarget.idx]) {
+            arr[st.dragTarget.idx].x = pt.x;
+            arr[st.dragTarget.idx].y = pt.y;
+            window.gambarKanvasOMR();
+        }
     });
 
     function selesaiDrag(ev) {
         let st = window._omrState;
-        if (st.dragIdx === -1) return;
-        st.dragIdx = -1;
+        if (!st.dragTarget) return;
+        st.dragTarget = null;
         try { canv.releasePointerCapture(ev.pointerId); } catch (e) {}
         window.jalankanScanOMRPilihanGanda();
     }
@@ -4313,12 +4441,10 @@ window.koreksiManualSatuOMR = function(rowIdx, hurufBaru) {
 
     if (item.type === 'PGK') {
         let cur = Array.isArray(st.detectedAns[rowIdx]) ? st.detectedAns[rowIdx].slice() : [];
-        if (hurufBaru === '-') {
-            cur = [];
-        } else {
+        if (hurufBaru === '-') cur = [];
+        else {
             let pos = cur.indexOf(hurufBaru);
-            if (pos === -1) cur.push(hurufBaru);
-            else cur.splice(pos, 1);
+            if (pos === -1) cur.push(hurufBaru); else cur.splice(pos, 1);
             cur.sort();
         }
         st.detectedAns[rowIdx] = cur;
@@ -4330,24 +4456,46 @@ window.koreksiManualSatuOMR = function(rowIdx, hurufBaru) {
     window.renderDaftarHasilOMR();
 };
 
-window.renderDaftarHasilOMR = function() {
+window.ubahKunciCustomOMR = function(rowIdx, hurufKunci) {
     let st = window._omrState;
-    let listEl = document.getElementById('omr-result-list');
-    if (!listEl) return;
+    st.customPgKeys[rowIdx] = hurufKunci;
+    window.sesuaikanDaftarItemAktifOMR();
+    window.gambarKanvasOMR();
+    window.renderDaftarHasilOMR();
+};
 
+window.ubahInputIsianOMR = function(isIdx, field, val) {
+    let st = window._omrState;
+    if (!st.manualIsianData[isIdx]) st.manualIsianData[isIdx] = { jawaban: '', benar: false, fraksi: 0 };
+    let entry = st.manualIsianData[isIdx];
+    let item = st.isItems && st.isItems[isIdx];
+
+    if (field === 'jawaban') {
+        entry.jawaban = String(val || '');
+        if (item && item.type !== 'Essay' && item.kunci && item.kunci.length > 0) {
+            let cocok = window.cocokkanJawabanIsianLJK(entry.jawaban, item.kunci);
+            entry.benar = cocok;
+            entry.fraksi = cocok ? 1 : 0;
+            let chkEl = document.getElementById('omr-is-chk-' + isIdx);
+            if (chkEl) chkEl.checked = cocok;
+        }
+    } else if (field === 'benar') {
+        entry.benar = Boolean(val);
+        entry.fraksi = entry.benar ? 1 : 0;
+    } else if (field === 'fraksi') {
+        let num = Math.max(0, Math.min(1, parseFloat(val) || 0));
+        entry.fraksi = num;
+        entry.benar = num > 0;
+    }
+
+    window.perbaruiStatistikSkorOMR();
+};
+
+window.perbaruiStatistikSkorOMR = function() {
+    let st = window._omrState;
     let totalPG = st.pgItems.length;
-    let terbaca = 0;
-    let benar = 0;
-    let salah = 0;
-    let poinPG = 0;
-    let maxTotalSemua = 0;
-
-    st.soalArr.forEach(function(q) {
-        maxTotalSemua += (st.bobot[q.type] || 0);
-    });
-
-    let html = '';
-    let opsiList = ['A', 'B', 'C', 'D', 'E', '-'];
+    let terbaca = 0, benar = 0, salah = 0;
+    let poinTotal = 0, maxTotal = 0;
 
     st.pgItems.forEach(function(item, idx) {
         let ans = st.detectedAns[idx];
@@ -4360,12 +4508,59 @@ window.renderDaftarHasilOMR = function() {
             ? window.apakahJawabanPGKBenar(ansList, item.kunci, [])
             : (adaJawab && item.kunci.length > 0 && ansList[0] === item.kunci[0]);
 
-        if (isBenar) {
-            benar++;
-            poinPG += item.maxPoin;
+        maxTotal += Number(item.maxPoin) || 0;
+        if (isBenar) { benar++; poinTotal += Number(item.maxPoin) || 0; }
+        else { salah++; }
+    });
+
+    st.isItems.forEach(function(item, idx) {
+        let entry = st.manualIsianData[idx] || { benar: false, fraksi: 0 };
+        let mp = Number(item.maxPoin) || 0;
+        maxTotal += mp;
+        if (item.type === 'Essay') {
+            let frak = Math.max(0, Math.min(1, Number(entry.fraksi) || 0));
+            poinTotal += frak * mp;
+            if (frak > 0) benar++; else salah++;
         } else {
-            salah++;
+            if (entry.benar) { benar++; poinTotal += mp; } else { salah++; }
         }
+    });
+
+    let skorSkala = maxTotal > 0 ? ((poinTotal / maxTotal) * 100) : 0;
+    let elT = document.getElementById('omr-stat-terbaca');
+    let elB = document.getElementById('omr-stat-benar');
+    let elS = document.getElementById('omr-stat-salah');
+    let elSk = document.getElementById('omr-stat-skor');
+    let elLbl = document.getElementById('omr-stat-skor-lbl');
+
+    if (elT) elT.innerText = terbaca + '/' + totalPG;
+    if (elB) elB.innerText = String(benar);
+    if (elS) elS.innerText = String(salah);
+    if (elSk) elSk.innerText = skorSkala.toFixed(1);
+    if (elLbl) elLbl.innerText = (st.isItems.length > 0) ? 'Skor Total' : 'Skor PG';
+};
+
+window.renderDaftarHasilOMR = function() {
+    let st = window._omrState;
+    let listEl = document.getElementById('omr-result-list');
+    if (!listEl) return;
+
+    let html = '';
+    let opsiList = ['A', 'B', 'C', 'D', 'E', '-'];
+
+    st.pgItems.forEach(function(item, idx) {
+        if (st.jenisLjk === 'ljk2' && idx === st.rowsPerCol) {
+            html += '<div style="font-size:11px; font-weight:800; color:#b45309; background:#fef3c7; border:1px solid #fcd34d; padding:5px 10px; border-radius:7px; margin:6px 0;">📑 Kolom Kanan (No. ' + (st.rowsPerCol + 1) + ' – ' + st.pgItems.length + ')</div>';
+        }
+
+        let ans = st.detectedAns[idx];
+        let isPGK = (item.type === 'PGK');
+        let ansList = isPGK ? (Array.isArray(ans) ? ans : []) : ((ans && ans !== '-') ? [ans] : []);
+        let adaJawab = ansList.length > 0;
+
+        let isBenar = isPGK
+            ? window.apakahJawabanPGKBenar(ansList, item.kunci, [])
+            : (adaJawab && item.kunci.length > 0 && ansList[0] === item.kunci[0]);
 
         let kunciStr = item.kunci.length > 0 ? item.kunci.join(',') : '-';
         let btnsHtml = opsiList.map(function(opt) {
@@ -4375,27 +4570,52 @@ window.renderDaftarHasilOMR = function() {
             return '<button type="button" class="' + cls + '" onclick="window.koreksiManualSatuOMR(' + idx + ', \'' + opt + '\')">' + opt + '</button>';
         }).join('');
 
+        let kunciElHtml = item.isCustom
+            ? '<select title="Pilih Kunci PG Tambahan" onchange="window.ubahKunciCustomOMR(' + idx + ', this.value)" style="padding:2px 4px; font-size:11px; font-weight:800; border:1px solid #f59e0b; border-radius:5px; background:#fffbeb; color:#b45309;">' +
+                  ['-', 'A', 'B', 'C', 'D', 'E'].map(function(k) {
+                      return '<option value="' + k + '"' + (kunciStr === k ? ' selected' : '') + '>🔑 ' + k + '</option>';
+                  }).join('') +
+              '</select>'
+            : '<div class="omr-row-key" title="Kunci Rekap Nilai">🔑 ' + kunciStr + '</div>';
+
         html +=
             '<div class="omr-row-item ' + (isBenar ? 'is-ok' : (adaJawab ? 'is-err' : 'is-blank')) + '">' +
                 '<div class="omr-row-no">' + item.nomorPG + '</div>' +
                 '<div class="omr-row-opts">' + btnsHtml + '</div>' +
-                '<div class="omr-row-key" title="Kunci Rekap Nilai">🔑 ' + kunciStr + '</div>' +
+                kunciElHtml +
                 '<div class="omr-row-stat">' + (isBenar ? '✅' : '❌') + '</div>' +
             '</div>';
     });
 
-    listEl.innerHTML = html || '<div style="text-align:center; padding:24px; color:#64748b;">Tidak ada soal Pilihan Ganda pada paket ini.</div>';
+    if (st.isItems && st.isItems.length > 0) {
+        html += '<div style="font-size:11.5px; font-weight:800; color:#0b3954; background:#e0f2fe; border:1px solid #7dd3fc; padding:6px 10px; border-radius:8px; margin:10px 0 4px 0;">✍️ Isian / Essay (Input Manual Guru — ' + st.isItems.length + ' Soal)</div>';
 
-    let skorPGSkala = maxTotalSemua > 0 ? ((poinPG / maxTotalSemua) * 100) : 0;
-    let elTerbaca = document.getElementById('omr-stat-terbaca');
-    let elBenar = document.getElementById('omr-stat-benar');
-    let elSalah = document.getElementById('omr-stat-salah');
-    let elSkor = document.getElementById('omr-stat-skor');
+        st.isItems.forEach(function(item, idx) {
+            let entry = st.manualIsianData[idx] || { jawaban: '', benar: false, fraksi: 0 };
+            let safeJwb = String(entry.jawaban || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+            let kunciHint = (item.kunci && item.kunci.length > 0) ? item.kunci.join(' | ') : '-';
+            let safeHint = String(kunciHint).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-    if (elTerbaca) elTerbaca.innerText = terbaca + '/' + totalPG;
-    if (elBenar) elBenar.innerText = String(benar);
-    if (elSalah) elSalah.innerText = String(salah);
-    if (elSkor) elSkor.innerText = skorPGSkala.toFixed(1);
+            let ctrlNilai = (item.type === 'Essay')
+                ? '<input type="number" step="0.1" min="0" max="1" value="' + (Number(entry.fraksi) || 0).toFixed(1) + '" title="Skor fraksi 0.0 - 1.0" onchange="window.ubahInputIsianOMR(' + idx + ', \'fraksi\', this.value)" style="width:52px; padding:4px; text-align:center; border:1.5px solid #d97706; border-radius:6px; font-weight:800; font-size:11.5px;">'
+                : '<label style="display:inline-flex; align-items:center; gap:4px; background:#ecfdf5; border:1px solid #6ee7b7; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:800; color:#047857; cursor:pointer; flex-shrink:0;">' +
+                      '<input type="checkbox" id="omr-is-chk-' + idx + '" ' + (entry.benar ? 'checked' : '') + ' onchange="window.ubahInputIsianOMR(' + idx + ', \'benar\', this.checked)" style="width:15px; height:15px; accent-color:#16a34a; cursor:pointer;"> Benar' +
+                  '</label>';
+
+            html +=
+                '<div style="display:flex; flex-direction:column; gap:4px; background:#ffffff; border:1px solid #cbd5e1; border-left:3.5px solid #0284c7; border-radius:8px; padding:7px 9px; margin-bottom:6px;">' +
+                    '<div style="display:flex; align-items:center; gap:6px;">' +
+                        '<span style="font-weight:800; font-size:11.5px; color:#0b3954; min-width:34px;">IS ' + item.nomorIS + '</span>' +
+                        '<input type="text" value="' + safeJwb + '" placeholder="Ketik jawaban isian siswa..." oninput="window.ubahInputIsianOMR(' + idx + ', \'jawaban\', this.value)" style="flex:1; min-width:0; padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:600;">' +
+                        ctrlNilai +
+                    '</div>' +
+                    (kunciHint !== '-' ? '<div style="font-size:10px; color:#64748b; padding-left:40px;">🔑 Kunci: <b>' + safeHint + '</b></div>' : '') +
+                '</div>';
+        });
+    }
+
+    listEl.innerHTML = html || '<div style="text-align:center; padding:24px; color:#64748b;">Tidak ada item soal aktif. Atur Jml PG atau Jml Isian di atas.</div>';
+    window.perbaruiStatistikSkorOMR();
 };
 
 window.simpanHasilOMRKeRekap = function() {
@@ -4403,8 +4623,8 @@ window.simpanHasilOMRKeRekap = function() {
     if (!st.kelas || !st.paket || !st.nama) {
         return alert("⚠️ Pilih nama siswa terlebih dahulu!");
     }
-    if (!st.pgItems || st.pgItems.length === 0) {
-        return alert("⚠️ Tidak ada soal Pilihan Ganda untuk disimpan.");
+    if ((!st.pgItems || st.pgItems.length === 0) && (!st.isItems || st.isItems.length === 0)) {
+        return alert("⚠️ Tidak ada item soal untuk disimpan.");
     }
 
     let safeKelas = window.sanitasiKeyRekapFirebase(st.kelas);
@@ -4413,69 +4633,71 @@ window.simpanHasilOMRKeRekap = function() {
 
     let rekapPaketObj = window.ambilObjekRekapPaket(st.kelas, st.paket);
     let dataLama = window.ambilDataSiswaDiObjekRekap(rekapPaketObj, st.nama);
-    let detailLamaMap = {};
-    if (dataLama && (Array.isArray(dataLama.detail) || Array.isArray(dataLama.rincian))) {
-        let arrL = Array.isArray(dataLama.detail) ? dataLama.detail : dataLama.rincian;
-        arrL.forEach(function(item, i) {
-            if (item) detailLamaMap[Number(item.nomor) || (i + 1)] = item;
-        });
-    }
 
-    let totalNilai = 0;
-    let totalMax = 0;
+    let totalNilai = 0, totalMax = 0;
     let hasilDetail = [];
-    let pgCursor = 0;
+    let noUrut = 1;
 
-    st.soalArr.forEach(function(q, idx) {
-        let noSoal = idx + 1;
-        let maxP = st.bobot[q.type] || 0;
-        let poin = 0;
-        let ansStr = '';
-        let status = 'Salah';
+    st.pgItems.forEach(function(item, idx) {
+        let maxP = Number(item.maxPoin) || 0;
+        let detVal = st.detectedAns[idx];
+        let poin = 0, ansStr = '-', status = 'Salah';
 
-        if (q.type === 'PG' || q.type === 'PGK') {
-            let detVal = st.detectedAns[pgCursor];
-            let pgMeta = st.pgItems[pgCursor];
-            pgCursor++;
-
-            if (q.type === 'PG') {
-                ansStr = (detVal && detVal !== '-') ? String(detVal) : '-';
-                if (ansStr !== '-' && pgMeta && pgMeta.kunci.length > 0 && ansStr === pgMeta.kunci[0]) {
-                    poin = maxP;
-                    status = 'Benar';
-                }
-            } else {
-                let arrAns = Array.isArray(detVal) ? detVal : [];
-                ansStr = arrAns.length > 0 ? arrAns.join(', ') : '-';
-                if (pgMeta && window.apakahJawabanPGKBenar(arrAns, pgMeta.kunci, q.options)) {
-                    poin = maxP;
-                    status = 'Benar Sempurna';
-                }
+        if (item.type === 'PGK') {
+            let arrAns = Array.isArray(detVal) ? detVal : [];
+            ansStr = arrAns.length > 0 ? arrAns.join(', ') : '-';
+            if (window.apakahJawabanPGKBenar(arrAns, item.kunci, [])) {
+                poin = maxP; status = 'Benar Sempurna';
             }
         } else {
-            let lama = detailLamaMap[noSoal];
-            if (lama) {
-                ansStr = lama.jawabSiswa !== undefined ? lama.jawabSiswa : (lama.jawabanSiswa || '');
-                poin = Number(lama.poinDidapat !== undefined ? lama.poinDidapat : (lama.poin || 0)) || 0;
-                status = lama.status || 'Menunggu Guru';
-            } else {
-                ansStr = '';
-                poin = 0;
-                status = 'Menunggu Guru';
+            ansStr = (detVal && detVal !== '-') ? String(detVal) : '-';
+            if (ansStr !== '-' && item.kunci.length > 0 && ansStr === item.kunci[0]) {
+                poin = maxP; status = 'Benar';
             }
         }
 
         totalNilai += poin;
         totalMax += maxP;
-
         hasilDetail.push({
-            nomor: noSoal,
-            soal: q.question || '',
-            tipe: q.type,
-            kunci: q.correct || [],
+            nomor: noUrut++,
+            soal: item.question || ('Soal PG ' + item.nomorPG),
+            tipe: item.type,
+            kunci: item.kunci || [],
             jawabSiswa: ansStr,
             jawabanSiswa: ansStr,
-            pembahasan: q.explanation || 'Tidak ada pembahasan.',
+            pembahasan: 'Hasil Scan OMR (' + (st.jenisLjk === 'ljk2' ? 'LJK 2' : 'LJK 1') + ').',
+            poin: poin,
+            poinDidapat: poin,
+            maxPoin: maxP,
+            status: status
+        });
+    });
+
+    st.isItems.forEach(function(item, idx) {
+        let maxP = Number(item.maxPoin) || 0;
+        let entry = st.manualIsianData[idx] || { jawaban: '', benar: false, fraksi: 0 };
+        let ansStr = String(entry.jawaban || '').trim() || '-';
+        let poin = 0, status = 'Salah';
+
+        if (item.type === 'Essay') {
+            let frak = Math.max(0, Math.min(1, Number(entry.fraksi) || 0));
+            poin = frak * maxP;
+            status = frak >= 1 ? 'Benar Sempurna' : (frak > 0 ? 'Benar Parsial' : 'Salah');
+        } else {
+            poin = entry.benar ? maxP : 0;
+            status = entry.benar ? 'Benar' : 'Salah';
+        }
+
+        totalNilai += poin;
+        totalMax += maxP;
+        hasilDetail.push({
+            nomor: noUrut++,
+            soal: item.question || ('Isian ' + item.nomorIS),
+            tipe: item.type,
+            kunci: item.kunci || [],
+            jawabSiswa: ansStr,
+            jawabanSiswa: ansStr,
+            pembahasan: 'Input Manual Scanner LJK.',
             poin: poin,
             poinDidapat: poin,
             maxPoin: maxP,
@@ -4486,13 +4708,11 @@ window.simpanHasilOMRKeRekap = function() {
     let canv = document.getElementById('omr-photo-canvas');
     if (canv && st.baseCanvas) {
         try {
-            let previewKey = safeKelas + '__' + safePaket + '__' + safeNama;
-            window._ljkPreviewPhotoMap[previewKey] = canv.toDataURL('image/jpeg', 0.72);
+            window._ljkPreviewPhotoMap[safeKelas + '__' + safePaket + '__' + safeNama] = canv.toDataURL('image/jpeg', 0.72);
         } catch (e) {}
     }
 
     let nilaiSkala = totalMax > 0 ? ((totalNilai / totalMax) * 100) : 0;
-    let adaISEssay = st.soalArr.some(function(q) { return q.type === 'IS' || q.type === 'Essay'; });
     let sampelPaket = Object.values(rekapPaketObj || {})[0];
     let paketAsliLabel = (sampelPaket && sampelPaket.paketAsli) ? sampelPaket.paketAsli : st.paket;
 
@@ -4505,15 +4725,12 @@ window.simpanHasilOMRKeRekap = function() {
         detail: hasilDetail,
         rincian: hasilDetail,
         pelanggaran: (dataLama && dataLama.pelanggaran) ? dataLama.pelanggaran : 0,
-        sudahDikoreksi: !adaISEssay
+        sudahDikoreksi: true
     };
 
     let btnSimpan = document.getElementById('btn-simpan-omr-rekap');
     let oldTxt = btnSimpan ? btnSimpan.innerHTML : '💾 Simpan ke Rekap Nilai';
-    if (btnSimpan) {
-        btnSimpan.disabled = true;
-        btnSimpan.innerHTML = '⏳ Menyimpan...';
-    }
+    if (btnSimpan) { btnSimpan.disabled = true; btnSimpan.innerHTML = '⏳ Menyimpan...'; }
 
     let pathDB = 'admin_rekap_nilai/' + safeKelas + '/' + safePaket + '/' + safeNama;
 
@@ -4522,11 +4739,7 @@ window.simpanHasilOMRKeRekap = function() {
         if (!window.adminRekapNilaiData[safeKelas][safePaket]) window.adminRekapNilaiData[safeKelas][safePaket] = {};
         window.adminRekapNilaiData[safeKelas][safePaket][safeNama] = payload;
 
-        if (btnSimpan) {
-            btnSimpan.disabled = false;
-            btnSimpan.innerHTML = oldTxt;
-        }
-
+        if (btnSimpan) { btnSimpan.disabled = false; btnSimpan.innerHTML = oldTxt; }
         window.renderRekapNilai();
         if (typeof window.renderLedgerSiswa === 'function') window.renderLedgerSiswa();
         if (typeof window.renderRemedialTabAdmin === 'function') window.renderRemedialTabAdmin();
@@ -4538,16 +4751,19 @@ window.simpanHasilOMRKeRekap = function() {
         });
 
         let toast = document.createElement('div');
-        toast.innerText = '✅ Skor PG ' + st.nama + ' (' + payload.nilaiAkhir + ') tersimpan ke Rekap Nilai!';
+        toast.innerText = '✅ Skor ' + st.nama + ' (' + payload.nilaiAkhir + ') tersimpan ke Rekap Nilai!';
         toast.style.cssText = "position:fixed; top:20px; left:50%; transform:translateX(-50%); background:#060608; color:#00E1FF; border:1.5px solid #00E1FF; padding:10px 20px; border-radius:30px; font-family:'Poppins', sans-serif; font-size:12.5px; font-weight:700; box-shadow:0 6px 20px rgba(0,0,0,0.28); z-index:9999999;";
         document.body.appendChild(toast);
         setTimeout(function() { toast.remove(); }, 2400);
 
         if (siswaBerikut) {
             st.baseCanvas = null;
-            st.corners = null;
-            st.snappedColFrac = null;
-            st.snappedRowFrac = null;
+            st.cornersLeft = null;
+            st.cornersRight = null;
+            st.snappedColLeft = null;
+            st.snappedRowLeft = null;
+            st.snappedColRight = null;
+            st.snappedRowRight = null;
             st.detectedAns = {};
             st.autoDetected = false;
             st.manualEditMode = false;
@@ -4563,10 +4779,7 @@ window.simpanHasilOMRKeRekap = function() {
 
     if (typeof window.kirimNilaiUjianAmanKeDB === 'function') {
         window.kirimNilaiUjianAmanKeDB(pathDB, payload, selesaiSimpan, function(err) {
-            if (btnSimpan) {
-                btnSimpan.disabled = false;
-                btnSimpan.innerHTML = oldTxt;
-            }
+            if (btnSimpan) { btnSimpan.disabled = false; btnSimpan.innerHTML = oldTxt; }
             alert('❌ Gagal menyimpan hasil scan OMR: ' + (err ? err.message : 'Periksa koneksi internet.'));
         });
     } else {

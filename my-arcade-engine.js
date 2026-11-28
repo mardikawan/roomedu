@@ -8,16 +8,16 @@
    ========================================================================= */
 
 window.MY_ARCADE_GAMES = [
-    { id: "tictactoe",     nama: "Tic-Tac-Toe",    ikon: "❌", sub: "VS AI (Mudah, Sedang, Minimax)",     cat: "Strategi", fee: 50  },
-    { id: "snake",         nama: "Snake Klasik",   ikon: "🐍", sub: "Kumpulkan apel & hindari tabrakan",  cat: "Klasik",   fee: 65  },
-    { id: "flappy_bee",    nama: "Flappy Bee",     ikon: "🐝", sub: "Ketuk terbang lewati celah pipa",    cat: "Refleks",  fee: 80  },
-    { id: "connect4",      nama: "Connect Four",   ikon: "🔴", sub: "4 keping berderet lawan AI",         cat: "Strategi", fee: 95  },
-    { id: "minesweeper",   nama: "Minesweeper",    ikon: "💣", sub: "3 Level ranjau + mode Bendera 🚩",   cat: "Logika",   fee: 110 },
-    { id: "brick_breaker", nama: "Brick Breaker",  ikon: "🏓", sub: "Pantulkan bola & pecahkan bata",     cat: "Aksi",     fee: 125 },
-    { id: "game2048",      nama: "2048",           ikon: "🟦", sub: "Gabungkan ubin angka hingga 2048",   cat: "Puzzle",   fee: 145 },
-    { id: "sudoku",        nama: "Sudoku",         ikon: "🔢", sub: "3 Level: 4×4, 6×6, & 9×9",           cat: "Logika",   fee: 165 },
-    { id: "tetris",        nama: "Tetris",         ikon: "🧱", sub: "Susun 7 balok tetromino klasik",     cat: "Puzzle",   fee: 185 },
-    { id: "space_shooter", nama: "Space Shooter",  ikon: "🚀", sub: "Pesawat tembak-tembak 60fps",        cat: "Aksi",     fee: 200 }
+    { id: "tictactoe",     nama: "Tic-Tac-Toe",    ikon: "❌", sub: "VS AI (Mudah, Sedang, Minimax)",     cat: "Strategi", fee: 500,  stamina: 8  },
+    { id: "snake",         nama: "Snake Klasik",   ikon: "🐍", sub: "Kumpulkan apel & hindari tabrakan",  cat: "Klasik",   fee: 650,  stamina: 10 },
+    { id: "flappy_bee",    nama: "Flappy Bee",     ikon: "🐝", sub: "Ketuk terbang lewati celah pipa",    cat: "Refleks",  fee: 800,  stamina: 10 },
+    { id: "connect4",      nama: "Connect Four",   ikon: "🔴", sub: "4 keping berderet lawan AI",         cat: "Strategi", fee: 950,  stamina: 10 },
+    { id: "minesweeper",   nama: "Minesweeper",    ikon: "💣", sub: "3 Level ranjau + mode Bendera 🚩",   cat: "Logika",   fee: 1100, stamina: 12 },
+    { id: "brick_breaker", nama: "Brick Breaker",  ikon: "🏓", sub: "Pantulkan bola & pecahkan bata",     cat: "Aksi",     fee: 1250, stamina: 12 },
+    { id: "game2048",      nama: "2048",           ikon: "🟦", sub: "Gabungkan ubin angka hingga 2048",   cat: "Puzzle",   fee: 1450, stamina: 12 },
+    { id: "sudoku",        nama: "Sudoku",         ikon: "🔢", sub: "3 Level: 4×4, 6×6, & 9×9",           cat: "Logika",   fee: 1650, stamina: 15 },
+    { id: "tetris",        nama: "Tetris",         ikon: "🧱", sub: "Susun 7 balok tetromino klasik",     cat: "Puzzle",   fee: 1850, stamina: 15 },
+    { id: "space_shooter", nama: "Space Shooter",  ikon: "🚀", sub: "Pesawat tembak-tembak 60fps",        cat: "Aksi",     fee: 2000, stamina: 15 }
 ];
 
 window.isMyArcadeModalOpen = false;
@@ -126,6 +126,7 @@ window.pastikanUIMyArcadeAda = function() {
                     '<div class="mypet-hud-currencies">' +
                         '<div class="mypet-hud-pill coin-pill"><span class="hud-orb coin-orb">🪙</span><strong id="myarcade-hud-coin">0</strong></div>' +
                         '<div class="mypet-hud-pill xp-pill"><span class="hud-orb xp-orb">⭐</span><strong id="myarcade-hud-xp">0</strong></div>' +
+                        '<div class="mypet-hud-pill" style="cursor:pointer;" onclick="window.bukaStaminaDariArcade()" title="Stamina My World — Klik untuk makan bekal"><span class="hud-orb" style="background:#fef3c7;">⚡</span><strong id="myarcade-hud-stamina">100/100</strong></div>' +
                     '</div>' +
                 '</div>' +
                 '<div class="myarcade-hud-right">' +
@@ -141,14 +142,32 @@ window.pastikanUIMyArcadeAda = function() {
     document.body.appendChild(modal);
 };
 
+window.bukaStaminaDariArcade = function() {
+    window.tutupModalMyArcade();
+    setTimeout(function() {
+        if (typeof window.bukaOverlayStaminaBMI === "function") {
+            window.bukaOverlayStaminaBMI();
+        }
+    }, 180);
+};
+
 window.perbaruiSaldoHUDArcade = function() {
-    let lb = window.pastikanStrukturMyArcade(sessionStorage.getItem("username"));
+    let uName = sessionStorage.getItem("username");
+    let lb = window.pastikanStrukturMyArcade(uName);
     let elC = document.getElementById("myarcade-hud-coin");
     let elX = document.getElementById("myarcade-hud-xp");
+    let elS = document.getElementById("myarcade-hud-stamina");
     let cVal = lb ? Number(lb.coin !== undefined ? lb.coin : lb.xpTersedia || 0) : 0;
     let xVal = lb ? Number(lb.xpTotal !== undefined ? lb.xpTotal : lb.xp || 0) : 0;
     if (elC) elC.innerText = cVal.toLocaleString("id-ID");
     if (elX) elX.innerText = xVal.toLocaleString("id-ID");
+    if (elS) {
+        let lbW = (typeof window.pastikanDataV9Expansion === "function") ? window.pastikanDataV9Expansion(uName) : lb;
+        let stVal = (lbW && lbW.myWorldData && typeof lbW.myWorldData.stamina === "number")
+            ? Math.round(lbW.myWorldData.stamina)
+            : 100;
+        elS.innerText = stVal + "/100";
+    }
 };
 
 window.bukaModalMyArcade = function() {
@@ -256,7 +275,8 @@ window.renderLobiArcade = function(bodyEl) {
 
     let cardsHtml = window.MY_ARCADE_GAMES.map(function(g) {
         let best = Number(hs[g.id]) || 0;
-        let fee = Number(g.fee) || 50;
+        let fee = Number(g.fee) || 500;
+        let stam = Number(g.stamina) || 10;
         return '<div class="arc-game-card">' +
             '<div class="arc-card-top">' +
                 '<div class="arc-game-ico">' + g.ikon + '</div>' +
@@ -266,8 +286,8 @@ window.renderLobiArcade = function(bodyEl) {
                 '</div>' +
                 '<span class="arc-cat-pill">' + g.cat + '</span>' +
             '</div>' +
-            '<div class="arc-best-row"><span>🏆 Rekor: <b>' + best.toLocaleString("id-ID") + '</b></span><span class="arc-fee-chip">🎟️ 🪙 ' + fee + '</span></div>' +
-            (!isVisit ? '<button type="button" class="mypet-green-cta sm" onclick="window.mulaiGameArcade(\'' + g.id + '\')">▶ Main (🪙 ' + fee + ' Coin)</button>' : '') +
+            '<div class="arc-best-row"><span>🏆 Rekor: <b>' + best.toLocaleString("id-ID") + '</b></span><span class="arc-fee-chip">🪙 ' + fee.toLocaleString("id-ID") + ' • ⚡ ' + stam + '</span></div>' +
+            (!isVisit ? '<button type="button" class="mypet-green-cta sm" onclick="window.mulaiGameArcade(\'' + g.id + '\')">▶ Main (🪙 ' + fee.toLocaleString("id-ID") + ' • ⚡ ' + stam + ')</button>' : '') +
         '</div>';
     }).join('');
 
@@ -281,18 +301,48 @@ window.renderLobiArcade = function(bodyEl) {
 
 window.mulaiGameArcade = function(gameId) {
     let gCfg = window.MY_ARCADE_GAMES.find(function(x) { return x.id === gameId; });
-    let fee = gCfg ? (Number(gCfg.fee) || 50) : 50;
+    let fee = gCfg ? (Number(gCfg.fee) || 500) : 500;
+    let staminaCost = gCfg ? (Number(gCfg.stamina) || 10) : 10;
+    let namaGame = gCfg ? gCfg.nama : "game ini";
     let uName = sessionStorage.getItem("username");
     let saldo = (typeof window.ambilCoinSiswa === "function") ? window.ambilCoinSiswa(uName) : 0;
 
     if (saldo < fee) {
-        window.tampilkanToastArcade("⚠️ Saldo Coin tidak mencukupi untuk bermain " + (gCfg ? gCfg.nama : "game ini") + " (Tiket: 🪙 " + fee + " Coin, Saldo: " + saldo.toLocaleString("id-ID") + " Coin).");
+        if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld("error");
+        window.tampilkanToastArcade("⚠️ Saldo Coin tidak mencukupi untuk bermain " + namaGame + " (Tiket: 🪙 " + fee.toLocaleString("id-ID") + " Coin, Saldo: " + saldo.toLocaleString("id-ID") + " Coin).");
         return;
+    }
+
+    let lbExp = (typeof window.pastikanDataV9Expansion === "function") ? window.pastikanDataV9Expansion(uName) : null;
+    if (lbExp && lbExp.myWorldData) {
+        let curStamina = Math.round(Number(lbExp.myWorldData.stamina) || 0);
+        if (curStamina < staminaCost) {
+            if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld("error");
+            window.tampilkanToastArcade("⚡ Stamina tidak cukup untuk bermain " + namaGame + " (Butuh " + staminaCost + " ⚡, Sisa " + curStamina + "/100 ⚡).");
+            if (typeof window.tampilkanCustomDialog === "function") {
+                window.tampilkanCustomDialog(
+                    "confirm",
+                    "⚡ Stamina My World tidak cukup untuk bermain " + namaGame + " (Butuh " + staminaCost + " ⚡, Sisa " + curStamina + "/100 ⚡).\n\nKeluar dari Arcade & buka Bekal Makanan untuk memulihkan stamina?",
+                    null,
+                    function(yes) {
+                        if (yes) window.bukaStaminaDariArcade();
+                    }
+                );
+            }
+            return;
+        }
     }
 
     if (typeof window.gunakanCoinSiswa === "function") {
         let ok = window.gunakanCoinSiswa(fee, "tiket_arcade_" + gameId, false);
         if (!ok) return;
+    }
+
+    if (lbExp && lbExp.myWorldData) {
+        lbExp.myWorldData.stamina = Math.max(0, (Number(lbExp.myWorldData.stamina) || 0) - staminaCost);
+        lbExp.myWorldData.lastStaminaAt = Date.now();
+        if (typeof window.simpanDataWorldKeServer === "function") window.simpanDataWorldKeServer(lbExp);
+        if (typeof window.perbaruiBarStaminaHUD === "function") window.perbaruiBarStaminaHUD();
     }
 
     if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld("coin");
@@ -301,7 +351,7 @@ window.mulaiGameArcade = function(gameId) {
     window._arcState = null;
     window.perbaruiSaldoHUDArcade();
     window.renderMyArcadeUI();
-    window.tampilkanToastArcade("🎟️ Tiket masuk −🪙 " + fee + " Coin. Selamat bermain!");
+    window.tampilkanToastArcade("🎟️ Tiket masuk −🪙 " + fee.toLocaleString("id-ID") + " Coin &amp; −⚡ " + staminaCost + " Stamina. Selamat bermain!");
 };
 
 // =========================================================================
@@ -792,7 +842,7 @@ window.renderGameTicTacToe = function(bodyEl, forceLvl) {
                     return '<button type="button" class="arc-ttt-cell ' + (v === "X" ? "is-x" : (v === "O" ? "is-o" : "")) + '" onclick="window.klikSelTTT(' + i + ')">' + v + '</button>';
                 }).join('') +
             '</div>' +
-            (st.over ? '<button type="button" class="mypet-green-cta sm" style="max-width:220px; margin:8px auto 0 auto;" onclick="window.mulaiGameArcade(\'tictactoe\')">🔄 Main Lagi (🪙 50)</button>' : '') +
+            (st.over ? '<button type="button" class="mypet-green-cta sm" style="max-width:240px; margin:8px auto 0 auto;" onclick="window.mulaiGameArcade(\'tictactoe\')">🔄 Main Lagi (🪙 500 • ⚡ 8)</button>' : '') +
         '</div>';
 };
 

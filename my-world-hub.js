@@ -3063,18 +3063,18 @@ window.MY_WORLD_GATES = [
         nama: "Barikade Hutan Langka Timur",
         x: 66.8, y: 78.0,
         box: { x1: 65.0, x2: 68.5, y1: 73.5, y2: 82.5 },
-        woodCost: 3, coinCost: 100,
+        woodCost: 75, coinCost: 25000,
         ikon: "🪵🚧",
-        deskripsi: "Singkirkan barikade batang kayu untuk membuka jalur menuju Hutan Langka Timur (habitat serangga Rare & Legendary)."
+        deskripsi: "Singkirkan barikade kayu untuk membuka Hutan Bawah Kanan — satu-satunya habitat Serangga Legendary!"
     },
     {
         id: "gate_lotus_bridge",
         nama: "Jembatan Pulau Teratai",
         x: 20.5, y: 86.0,
         box: { x1: 16.5, x2: 24.5, y1: 82.5, y2: 89.5 },
-        woodCost: 2, coinCost: 80,
+        woodCost: 100, coinCost: 50000,
         ikon: "🌉",
-        deskripsi: "Perbaiki jembatan kayu menyeberangi sungai untuk menjelajahi Pulau Teratai di barat daya."
+        deskripsi: "Perbaiki jembatan menuju Pulau Teratai dengan spot memancing eksklusif (peluang Ikan Legendary 5% — 10× lipat sungai biasa!)."
     }
 ];
 
@@ -4122,7 +4122,7 @@ window.mulaiLoopGerakMyWorld = function() {
             return;
         }
 
-        let speedPx = 310; // 310 px/detik — terasa pas & lincah di peta 2400x1500
+        let speedPx = 155; // Setengah kecepatan sebelumnya agar langkah lebih santai
         let vx = 0, vy = 0;
         if (ws.keys.left) vx -= 1;
         if (ws.keys.right) vx += 1;
@@ -5342,7 +5342,7 @@ window.mulaiLoopGerakMyWorld = function() {
             return;
         }
 
-        let speedPx = 315;
+        let speedPx = 158;
         let vx = (window._owJoyState && window._owJoyState.vx) || 0;
         let vy = (window._owJoyState && window._owJoyState.vy) || 0;
         if (ws.keys.left) vx -= 1;

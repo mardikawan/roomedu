@@ -459,14 +459,38 @@ window.pasangPengaturanPanelKiri = function() {
                 'overscroll-behavior: contain !important; -webkit-overflow-scrolling: touch;' +
                 'width: 100% !important; max-width: 100% !important; overflow-x: hidden !important;' +
             '}' +
-            'aside#main-nav.main-left-drawer #dynamic-navbar, aside#main-nav.main-left-drawer .sub-menu-nav {' +
-                'width: 100% !important; max-width: 100% !important;' +
+            'aside#main-nav.main-left-drawer #dynamic-navbar {' +
+                'width: 100% !important; max-width: 100% !important; padding-right: 4px !important;' +
+            '}' +
+            'aside#main-nav.main-left-drawer .sub-menu-nav {' +
+                'width: auto !important; max-width: 100% !important;' +
+                'margin-left: 8px !important; margin-right: 0 !important;' +
+                'padding-left: 8px !important; padding-right: 0 !important;' +
+            '}' +
+            'aside#main-nav.main-left-drawer .sub-menu-nav[data-sub-level="5"],' +
+            'aside#main-nav.main-left-drawer .sub-menu-nav[data-sub-level="6"],' +
+            'aside#main-nav.main-left-drawer .sub-menu-nav[data-sub-level="7"],' +
+            'aside#main-nav.main-left-drawer .sub-menu-nav[data-sub-level="8"],' +
+            'aside#main-nav.main-left-drawer .sub-menu-nav[data-sub-level="9"] {' +
+                'margin-left: 5px !important; padding-left: 6px !important;' +
+            '}' +
+            'aside#main-nav.main-left-drawer li.drawer-nav-item {' +
+                'width: 100% !important; max-width: 100% !important; min-width: 0 !important;' +
             '}' +
             'aside#main-nav.main-left-drawer .drawer-item-row {' +
-                'display: flex !important; align-items: center !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; gap: 6px !important;' +
+                'display: flex !important; align-items: center !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; gap: 6px !important; padding-right: 2px !important;' +
             '}' +
-            'aside#main-nav.main-left-drawer .drawer-nav-link { flex: 1 1 auto !important; min-width: 0 !important; overflow-wrap: break-word; }' +
-            'aside#main-nav.main-left-drawer .drawer-expand-btn { flex-shrink: 0 !important; margin-right: 2px !important; }' +
+            'aside#main-nav.main-left-drawer .drawer-nav-link {' +
+                'flex: 1 1 0% !important; width: 0 !important; min-width: 0 !important;' +
+                'white-space: normal !important; overflow-wrap: anywhere !important; word-break: break-word !important;' +
+            '}' +
+            'aside#main-nav.main-left-drawer .drawer-nav-link .drawer-link-txt {' +
+                'display: block !important; white-space: normal !important; overflow-wrap: anywhere !important;' +
+            '}' +
+            'aside#main-nav.main-left-drawer .drawer-expand-btn {' +
+                'flex: 0 0 auto !important; width: 28px !important; min-width: 28px !important; height: 28px !important;' +
+                'margin-right: 2px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;' +
+            '}' +
             '#main-nav-backdrop { overscroll-behavior: none !important; touch-action: none !important; }' +
             'aside#main-nav.main-left-drawer.is-laptop-wide-drawer:not(.is-open) {' +
                 'left: 0 !important;' +
@@ -811,6 +835,16 @@ window.pasangCssWarnaLevelPages = function() {
         '}' +
         '.page-more-btn:hover { background: #0b3954; color: #ffffff; border-color: #0b3954; }' +
 
+        '.page-collapse-btn {' +
+            'width: 28px; height: 28px; padding: 0; border: 1px solid rgba(15, 23, 42, 0.16); border-radius: 6px;' +
+            'background: rgba(255, 255, 255, 0.92); color: #0b3954; font-size: 13px; font-weight: 900;' +
+            'line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;' +
+        '}' +
+        '.page-collapse-btn:hover { background: #0b3954; color: #ffffff; border-color: #0b3954; }' +
+        '.page-collapse-btn.is-collapsed { background: #e0f2fe; color: #0369a1; border-color: #38bdf8; }' +
+        '.page-collapse-spacer { width: 28px; height: 28px; display: inline-block; flex-shrink: 0; }' +
+        '.page-collapsed-count { color: #0284c7; font-weight: 800; }' +
+
         /* Popover Menu Titik Tiga (Mata & Delete) */
         '#pages-item-more-popover {' +
             'display: none; position: fixed; z-index: 1000250; min-width: 175px; background: #ffffff;' +
@@ -905,24 +939,69 @@ if (!window._pagesMoreCloseBound) {
     }, true);
 }
 
+window._collapsedModalPageSlugs = window._collapsedModalPageSlugs || new Set();
+
+window.toggleCollapseModalPage = function(e, pageKey) {
+    if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    if (!pageKey) return;
+    if (window._collapsedModalPageSlugs.has(pageKey)) {
+        window._collapsedModalPageSlugs.delete(pageKey);
+    } else {
+        window._collapsedModalPageSlugs.add(pageKey);
+    }
+    let modalBody = document.querySelector("#modal-pages .modal-body");
+    let prevScroll = modalBody ? modalBody.scrollTop : 0;
+    window.renderModalPages();
+    if (modalBody) modalBody.scrollTop = prevScroll;
+};
+
 window.renderModalPages = function() {
     window.pasangCssWarnaLevelPages();
+    if (typeof window.pasangTombolImportHierarkiPages === "function") {
+        window.pasangTombolImportHierarkiPages();
+    }
     window.tutupMenuOpsiPage();
     window.pastikanRoomHiddenTerkunci();
     let listEl = document.getElementById("sortable-list");
     if (!listEl) return;
 
     let html = "";
+    let collapsedCutoffLevel = null;
+
     window.pagesData.forEach(function(page, idx) {
         let isLockedHidden = Boolean(page.isLockedHidden);
         let lvl = Math.max(0, Math.min(9, Number(page.level) || 0));
+
+        // Lewati seluruh sub-page di bawah induk yang sedang ditutup (collapse)
+        if (collapsedCutoffLevel !== null) {
+            if (lvl > collapsedCutoffLevel) return;
+            collapsedCutoffLevel = null;
+        }
+
+        let nextItem = window.pagesData[idx + 1];
+        let nextLvl = nextItem ? Math.max(0, Math.min(9, Number(nextItem.level) || 0)) : -1;
+        let hasSubPages = (nextLvl > lvl);
+
+        let pageKey = page.slug || ("idx_" + idx);
+        let isCollapsed = hasSubPages && window._collapsedModalPageSlugs.has(pageKey);
+        let subCount = hasSubPages ? Math.max(0, window.ambilRentangCabangPage(idx).count - 1) : 0;
+
+        if (isCollapsed) {
+            collapsedCutoffLevel = lvl;
+        }
+
         let indentPx = lvl * 24;
         let canAddSub = lvl < 9;
 
         let cardClass = "page-item-card" + (isLockedHidden ? " locked-hidden-card" : "");
         let levelLabel = lvl === 0 ? "Main (Lv.1)" : "Lv." + (lvl + 1);
         let hiddenTag = (page.hidden || isLockedHidden) ? '<span class="page-hidden-tag">• 🚫 Tersembunyi</span>' : "";
+        let collapsedTag = isCollapsed ? '<span class="page-collapsed-count">• 📂 ' + subCount + ' sub tertutup</span>' : "";
         let safeSlug = String(page.slug || "").replace(/'/g, "\\'");
+        let safeKey = String(pageKey).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
         let dragGrip = !isLockedHidden
             ? 'onmousedown="this.closest(\'li\').setAttribute(\'draggable\', true)" onmouseup="this.closest(\'li\').setAttribute(\'draggable\', false)" onmouseleave="this.closest(\'li\').setAttribute(\'draggable\', false)"'
@@ -933,7 +1012,7 @@ window.renderModalPages = function() {
         html += '    <span class="page-drag-handle" title="' + (isLockedHidden ? "Terkunci" : "Tarik titik ini untuk geser") + '" ' + dragGrip + '>' + (isLockedHidden ? "🔒" : "⋮⋮") + '</span>';
         html += '    <div class="page-title-stack">';
         html += '      <input type="text" class="page-title-input" value="' + (page.title || "").replace(/"/g, "&quot;") + '" ' + (isLockedHidden ? "readonly" : "") + ' onchange="window.ubahNamaHalaman(' + idx + ', this.value)">';
-        html += '      <div class="page-level-meta"><span>' + levelLabel + '</span>' + hiddenTag + '</div>';
+        html += '      <div class="page-level-meta"><span>' + levelLabel + '</span>' + hiddenTag + collapsedTag + '</div>';
         html += '    </div>';
         html += '  </div>';
         html += '  <div class="page-item-actions">';
@@ -946,6 +1025,11 @@ window.renderModalPages = function() {
         }
         html += '    <button type="button" class="page-sub-btn" title="Tambah Sub-Room" ' + (!canAddSub ? "disabled" : "") + ' onclick="window.tambahSubHalaman(' + idx + ')">+Sub</button>';
         html += '    <button type="button" class="page-more-btn" title="Opsi Lain (Sembunyikan / Hapus)" onclick="window.bukaMenuOpsiPage(event, ' + idx + ', this)">⋮</button>';
+        if (hasSubPages) {
+            html += '    <button type="button" class="page-collapse-btn' + (isCollapsed ? ' is-collapsed' : '') + '" title="' + (isCollapsed ? ('Buka ' + subCount + ' sub-page') : ('Tutup ' + subCount + ' sub-page')) + '" onclick="window.toggleCollapseModalPage(event, \'' + safeKey + '\')">' + (isCollapsed ? '▸' : '▾') + '</button>';
+        } else {
+            html += '    <span class="page-collapse-spacer" aria-hidden="true"></span>';
+        }
         html += '  </div>';
         html += '</li>';
     });
@@ -1932,24 +2016,206 @@ window.contentBlocksData = [];
 window.floatingBoxesData = []; 
 window.quizState = {}; 
 
+window.pasangCssBreadcrumbInteraktif = function() {
+    if (document.getElementById('css-breadcrumb-finder')) return;
+    let st = document.createElement('style');
+    st.id = 'css-breadcrumb-finder';
+    st.textContent =
+        '#bottom-breadcrumb {' +
+            'display: inline-flex !important; align-items: center !important; gap: 2px !important;' +
+            'max-width: 100%; overflow-x: auto; white-space: nowrap; scrollbar-width: none; padding: 1px 0;' +
+        '}' +
+        '#bottom-breadcrumb::-webkit-scrollbar { display: none; }' +
+        '.bc-crumb-btn {' +
+            'border: none; background: transparent; color: inherit; font-family: inherit; font-size: inherit;' +
+            'font-weight: 600; padding: 2px 7px; border-radius: 6px; cursor: pointer; opacity: 0.85;' +
+            'transition: background 0.15s ease, opacity 0.15s ease, color 0.15s ease; white-space: nowrap;' +
+            'display: inline-flex; align-items: center; gap: 4px;' +
+        '}' +
+        '.bc-crumb-btn:hover { background: rgba(255, 255, 255, 0.16); opacity: 1; }' +
+        '.bc-crumb-btn.is-current { font-weight: 800; opacity: 1; background: rgba(56, 189, 248, 0.18); cursor: default; }' +
+        '.bc-crumb-btn.is-locked { cursor: default; opacity: 0.65; }' +
+        '.bc-crumb-btn.is-locked:hover { background: transparent; }' +
+        '.bc-sep-btn {' +
+            'border: none; background: transparent; color: inherit; opacity: 0.65; font-size: 13px; font-weight: 800;' +
+            'padding: 1px 4px; border-radius: 5px; cursor: pointer; line-height: 1; transition: 0.15s;' +
+        '}' +
+        '.bc-sep-btn:hover { background: rgba(255, 255, 255, 0.18); opacity: 1; }' +
+        '.bc-sep-static { opacity: 0.55; padding: 0 3px; font-size: 12px; user-select: none; }' +
+        '#bc-sub-popover {' +
+            'display: none; position: fixed; z-index: 1000320; min-width: 210px; max-width: 320px; max-height: 280px;' +
+            'overflow-y: auto; background: #0f172a; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35);' +
+            'border-radius: 10px; padding: 5px; box-shadow: 0 12px 30px rgba(2, 6, 23, 0.45);' +
+            'flex-direction: column; gap: 2px; font-family: Poppins, sans-serif;' +
+        '}' +
+        '.bc-pop-item {' +
+            'width: 100%; border: none; background: transparent; color: #e2e8f0; text-align: left;' +
+            'padding: 7px 10px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;' +
+            'display: flex; align-items: center; justify-content: space-between; gap: 8px;' +
+        '}' +
+        '.bc-pop-item:hover { background: rgba(56, 189, 248, 0.2); color: #ffffff; }' +
+        '.bc-pop-item.is-active-page { background: #0284c7; color: #ffffff; font-weight: 800; }';
+    document.head.appendChild(st);
+};
+
+window.tutupPopupBreadcrumb = function() {
+    let pop = document.getElementById('bc-sub-popover');
+    if (pop) pop.style.display = 'none';
+};
+
+window.ambilSubLangsungUntukBreadcrumb = function(parentIdx) {
+    let list = Array.isArray(window.pagesData) ? window.pagesData : [];
+    let isAdminEdit = (typeof window.isAdminSession === 'function' && window.isAdminSession()) &&
+        (document.body.classList.contains('mode-edit-aktif') || document.documentElement.classList.contains('force-edit-mode'));
+
+    let parentLvl = (parentIdx >= 0 && list[parentIdx]) ? (Number(list[parentIdx].level) || 0) : -1;
+    let targetLvl = parentLvl + 1;
+    let hasil = [];
+
+    if (parentIdx < 0) {
+        list.forEach(function(p, idx) {
+            if (!p || (Number(p.level) || 0) !== 0) return;
+            if (!isAdminEdit && (p.hidden || p.isLockedHidden)) return;
+            hasil.push({ idx: idx, title: p.title, slug: p.slug, hidden: Boolean(p.hidden || p.isLockedHidden) });
+        });
+        return hasil;
+    }
+
+    for (let i = parentIdx + 1; i < list.length; i++) {
+        let p = list[i];
+        if (!p) continue;
+        let lvl = Number(p.level) || 0;
+        if (lvl <= parentLvl) break;
+        if (lvl === targetLvl) {
+            if (!isAdminEdit && (p.hidden || p.isLockedHidden)) continue;
+            hasil.push({ idx: i, title: p.title, slug: p.slug, hidden: Boolean(p.hidden || p.isLockedHidden) });
+        }
+    }
+    return hasil;
+};
+
+window.bukaPopupSubBreadcrumb = function(e, parentIdx, btnEl) {
+    if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    let items = window.ambilSubLangsungUntukBreadcrumb(parentIdx);
+    if (items.length === 0 || !btnEl) return;
+
+    let pop = document.getElementById('bc-sub-popover');
+    if (!pop) {
+        pop = document.createElement('div');
+        pop.id = 'bc-sub-popover';
+        document.body.appendChild(pop);
+    }
+
+    let sameTrigger = (pop.style.display === 'flex' && pop.getAttribute('data-pidx') === String(parentIdx));
+    if (sameTrigger) {
+        window.tutupPopupBreadcrumb();
+        return;
+    }
+
+    let aktifSlug = window.babAktif || babAktif || 'home';
+    let html = '';
+    items.forEach(function(it) {
+        let isCur = (it.slug === aktifSlug);
+        let safeSlug = String(it.slug || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        let safeTitle = String(it.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        let badge = it.hidden ? '<span style="font-size:10px; opacity:0.8;">🔒</span>' : (isCur ? '<span>●</span>' : '');
+        html += '<button type="button" class="bc-pop-item' + (isCur ? ' is-active-page' : '') + '" onclick="window.tutupPopupBreadcrumb(); window.navigasiHalaman(event, \'' + safeSlug + '\');">' +
+            '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + safeTitle + '</span>' + badge +
+        '</button>';
+    });
+
+    pop.innerHTML = html;
+    pop.setAttribute('data-pidx', String(parentIdx));
+    pop.style.display = 'flex';
+
+    let rect = btnEl.getBoundingClientRect();
+    let pw = pop.offsetWidth || 220;
+    let ph = pop.offsetHeight || 120;
+    let leftPos = Math.max(8, Math.min(window.innerWidth - pw - 8, rect.left - 8));
+    let topPos = Math.max(8, rect.top - ph - 8);
+    pop.style.left = Math.round(leftPos) + 'px';
+    pop.style.top = Math.round(topPos) + 'px';
+};
+
+if (!window._bcPopCloseBound) {
+    window._bcPopCloseBound = true;
+    document.addEventListener('pointerdown', function(e) {
+        if (!e.target.closest('#bc-sub-popover') && !e.target.closest('.bc-sep-btn')) {
+            window.tutupPopupBreadcrumb();
+        }
+    }, true);
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') window.tutupPopupBreadcrumb();
+    });
+}
+
 window.updateBreadcrumb = function() {
-    let path = [];
-    if(window.pagesData) {
-        let targetIdx = window.pagesData.findIndex(p => p.slug === babAktif);
-        if(targetIdx > -1) {
-            let currentLevel = window.pagesData[targetIdx].level;
-            path.unshift(`<span>${window.pagesData[targetIdx].title}</span>`);
-            for(let i = targetIdx - 1; i >= 0; i--) {
-                if(window.pagesData[i].level < currentLevel) {
-                    path.unshift(`<span>${window.pagesData[i].title}</span>`);
-                    currentLevel = window.pagesData[i].level;
+    window.pasangCssBreadcrumbInteraktif();
+    window.tutupPopupBreadcrumb();
+
+    let bc = document.getElementById('bottom-breadcrumb');
+    if (!bc) return;
+
+    let aktifSlug = window.babAktif || babAktif || 'home';
+    let isAdminEdit = (typeof window.isAdminSession === 'function' && window.isAdminSession()) &&
+        (document.body.classList.contains('mode-edit-aktif') || document.documentElement.classList.contains('force-edit-mode'));
+
+    let chain = [];
+    if (Array.isArray(window.pagesData)) {
+        let targetIdx = window.pagesData.findIndex(function(p) { return p && p.slug === aktifSlug; });
+        if (targetIdx > -1) {
+            let currentLevel = Number(window.pagesData[targetIdx].level) || 0;
+            chain.unshift({ idx: targetIdx, page: window.pagesData[targetIdx] });
+            for (let i = targetIdx - 1; i >= 0; i--) {
+                let p = window.pagesData[i];
+                if (p && (Number(p.level) || 0) < currentLevel) {
+                    chain.unshift({ idx: i, page: p });
+                    currentLevel = Number(p.level) || 0;
                 }
             }
         }
     }
-    let text = path.length > 0 ? path.join(' ➔ ') : '<span>Beranda</span>';
-    let bc = document.getElementById('bottom-breadcrumb');
-    if(bc) bc.innerHTML = '📍 ' + text;
+
+    if (chain.length === 0) {
+        bc.innerHTML = '<button type="button" class="bc-crumb-btn is-current" onclick="window.navigasiHalaman(event, \'home\')">🏠 Beranda</button>';
+        return;
+    }
+
+    let html = '';
+    if (chain[0].page.slug !== 'home') {
+        html += '<button type="button" class="bc-crumb-btn" title="Kembali ke HOME" onclick="window.navigasiHalaman(event, \'home\')">🏠</button>';
+        html += '<button type="button" class="bc-sep-btn" title="Daftar Halaman Utama" onclick="window.bukaPopupSubBreadcrumb(event, -1, this)">›</button>';
+    }
+
+    chain.forEach(function(item, pos) {
+        let p = item.page;
+        let isLast = (pos === chain.length - 1);
+        let safeSlug = String(p.slug || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        let safeTitle = String(p.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        let isHiddenLockedForStudent = (!isAdminEdit && (p.hidden || p.isLockedHidden));
+        let prefixIco = (p.slug === 'home') ? '🏠 ' : ((p.isLockedHidden && isAdminEdit) ? '🔒 ' : '');
+
+        if (isLast) {
+            html += '<button type="button" class="bc-crumb-btn is-current" title="Halaman saat ini">' + prefixIco + safeTitle + '</button>';
+            let subAnak = window.ambilSubLangsungUntukBreadcrumb(item.idx);
+            if (subAnak.length > 0) {
+                html += '<button type="button" class="bc-sep-btn" title="Lihat Sub-Halaman di dalam ' + safeTitle + '" onclick="window.bukaPopupSubBreadcrumb(event, ' + item.idx + ', this)">▾</button>';
+            }
+        } else if (isHiddenLockedForStudent) {
+            html += '<span class="bc-crumb-btn is-locked">' + safeTitle + '</span>';
+            html += '<span class="bc-sep-static">›</span>';
+        } else {
+            html += '<button type="button" class="bc-crumb-btn" title="Buka ' + safeTitle + '" onclick="window.navigasiHalaman(event, \'' + safeSlug + '\')">' + prefixIco + safeTitle + '</button>';
+            html += '<button type="button" class="bc-sep-btn" title="Pilih Sub-Halaman di dalam ' + safeTitle + '" onclick="window.bukaPopupSubBreadcrumb(event, ' + item.idx + ', this)">›</button>';
+        }
+    });
+
+    bc.innerHTML = html;
+    // Jika jalur sangat panjang, otomatis geser ke kanan agar halaman aktif selalu terlihat
+    bc.scrollLeft = bc.scrollWidth;
 };
 
 window.focusedPdfBlockIndex = -1;
@@ -11815,9 +12081,6 @@ window.simpanMateriSiswaKhususKeDB = function(slugOpt) {
         setTimeout(function() { window.sinkronkanModeEditorKhususSiswa(false); }, 500);
     });
 })();
-let cb = w.querySelector('.content-block');
-        if (cb) cb.setAttribute('data-index', idx);
-        let btns = w.querySelectorAll('.block-controls button');
 
 window.ubahFilterLeaderboard = function() {
     let val = document.getElementById('lb-filter-cakupan').value;
@@ -14928,3 +15191,401 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 })();
+
+/* =========================================================================
+   MESIN PEMBUAT PAGES MASSAL DARI TEKS HIERARKI (TREE / INDENT IMPORTER)
+   - Mendukung simbol pohon (├──, └──, │   ), spasi/tab, dan bullet (- / *)
+   - Bisa ditempatkan di dalam Page Utama / Sub-Page spesifik mana pun
+   - Pratinjau otomatis jumlah & level (Lv.1 s.d. Lv.10) sebelum disimpan
+   ========================================================================= */
+window.pasangTombolImportHierarkiPages = function() {
+    let modalPages = document.getElementById("modal-pages");
+    if (!modalPages || document.getElementById("btn-buka-import-pages-tree")) return;
+
+    let btnAddPage = modalPages.querySelector('button[onclick*="tambahHalamanBaru"]');
+    let btnBulk = document.createElement("button");
+    btnBulk.type = "button";
+    btnBulk.id = "btn-buka-import-pages-tree";
+    btnBulk.className = "btn-action";
+    btnBulk.style.cssText = "background:linear-gradient(135deg,#0f766e,#0284c7); color:#ffffff; font-weight:800; font-size:12.5px; padding:10px 14px; border-radius:8px; cursor:pointer; white-space:nowrap;";
+    btnBulk.innerHTML = "🌳 Buat Pages Massal (Hierarki)";
+    btnBulk.onclick = function() {
+        window.bukaModalImportPagesHierarki();
+    };
+
+    if (btnAddPage && btnAddPage.parentElement) {
+        let wrapRow = document.createElement("div");
+        wrapRow.style.cssText = "display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%; margin-bottom:10px;";
+        btnAddPage.parentElement.insertBefore(wrapRow, btnAddPage);
+        btnAddPage.style.margin = "0";
+        btnBulk.style.margin = "0";
+        wrapRow.appendChild(btnAddPage);
+        wrapRow.appendChild(btnBulk);
+    } else {
+        let listEl = document.getElementById("sortable-list");
+        if (listEl && listEl.parentElement) {
+            btnBulk.style.width = "100%";
+            btnBulk.style.marginBottom = "10px";
+            listEl.parentElement.insertBefore(btnBulk, listEl);
+        }
+    }
+};
+
+window.pastikanModalImportPagesTreeAda = function() {
+    let modal = document.getElementById("modal-import-pages-tree");
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = "modal-import-pages-tree";
+    modal.className = "modal-overlay";
+    modal.onclick = function(e) {
+        if (e.target === modal) window.tutupModal("modal-import-pages-tree");
+    };
+
+    modal.innerHTML =
+        '<div class="modal-box" style="width:780px; max-width:95vw; max-height:92vh; display:flex; flex-direction:column; border-radius:14px; overflow:hidden;">' +
+            '<div class="modal-header" style="background:linear-gradient(135deg,#0b3954,#0f766e); color:#ffffff; padding:14px 18px;">' +
+                '<div>' +
+                    '<h3 style="margin:0; font-size:15.5px;">🌳 Mesin Pembuat Pages Massal</h3>' +
+                    '<div style="font-size:11px; color:#bae6fd; margin-top:2px;">Paste struktur hierarki (├── / └── / spasi), pilih Page induk, lalu buat sekaligus.</div>' +
+                '</div>' +
+                '<button type="button" class="close-btn" style="color:#ffffff;" onclick="window.tutupModal(\'modal-import-pages-tree\')">✕</button>' +
+            '</div>' +
+            '<div class="modal-body" style="padding:16px; background:#f8fafc; display:flex; flex-direction:column; gap:12px; overflow-y:auto;">' +
+                '<div style="display:grid; grid-template-columns:1.5fr 1fr; gap:10px; align-items:end;">' +
+                    '<div>' +
+                        '<label for="imp-pages-parent-select" style="font-size:11.5px; font-weight:800; color:#334155; display:block; margin-bottom:4px;">📂 Masukkan ke Dalam Page Induk:</label>' +
+                        '<select id="imp-pages-parent-select" class="input-box" style="margin:0; padding:8px 10px; font-weight:700; font-size:12.5px;" onchange="window.updatePreviewImportPagesTree()"></select>' +
+                    '</div>' +
+                    '<div style="display:flex; flex-direction:column; gap:5px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:7px 10px;">' +
+                        '<label style="display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; color:#334155; cursor:pointer;">' +
+                            '<input type="checkbox" id="imp-pages-hidden-chk" style="accent-color:#0f766e; cursor:pointer;" onchange="window.updatePreviewImportPagesTree()">' +
+                            '<span>🚫 Buat sebagai Hidden dulu</span>' +
+                        '</label>' +
+                        '<label style="display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; color:#334155; cursor:pointer;">' +
+                            '<input type="checkbox" id="imp-pages-skip-root-chk" checked style="accent-color:#0284c7; cursor:pointer;" onchange="window.updatePreviewImportPagesTree()">' +
+                            '<span>Lewati baris 1 jika sama dgn Induk</span>' +
+                        '</label>' +
+                    '</div>' +
+                '</div>' +
+
+                '<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; min-height:290px;">' +
+                    '<div style="display:flex; flex-direction:column; gap:5px; min-width:0;">' +
+                        '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">' +
+                            '<label for="imp-pages-textarea" style="font-size:11.5px; font-weight:800; color:#334155;">📝 Paste Teks Hierarki di Sini:</label>' +
+                            '<button type="button" id="btn-salin-contoh-hierarki" onclick="window.salinContohHierarkiPages(this)" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; border-radius:6px; padding:3px 9px; font-size:10.5px; font-weight:800; cursor:pointer; white-space:nowrap;">📋 Salin Contoh</button>' +
+                        '</div>' +
+                        '<textarea id="imp-pages-textarea" class="input-box" style="margin:0; flex:1; min-height:270px; padding:10px; font-family:monospace; font-size:12px; line-height:1.5; white-space:pre; overflow:auto; resize:vertical;" placeholder="Biologi Sel, Molekuler, Mikrobiologi\n├── Kimia Kehidupan dan Biomolekul\n│   ├── Air (polaritas, ikatan hidrogen)\n│   └── Karbohidrat\n└── Sel\n    ├── Teori sel\n    └── Membran plasma\n        └── Model mosaik fluida" oninput="window.updatePreviewImportPagesTree()"></textarea>' +
+                        '</div>' +
+                    '<div style="display:flex; flex-direction:column; gap:5px; min-width:0;">' +
+                        '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+                            '<span style="font-size:11.5px; font-weight:800; color:#334155;">👁️ Pratinjau Struktur Pages:</span>' +
+                            '<span id="imp-pages-count-badge" style="background:#e0f2fe; color:#0369a1; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px;">0 Pages</span>' +
+                        '</div>' +
+                        '<div id="imp-pages-preview-box" style="flex:1; max-height:310px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:4px;">' +
+                            '<div style="text-align:center; color:#94a3b8; font-size:12px; padding:40px 10px;">Tempel hierarki di kotak kiri untuk melihat pratinjau level secara otomatis.</div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+
+                '<div id="imp-pages-warn-box" style="display:none; background:#fef3c7; border:1px solid #fcd34d; color:#92400e; font-size:11.5px; font-weight:700; padding:8px 10px; border-radius:8px;"></div>' +
+
+                '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:4px;">' +
+                    '<button type="button" onclick="document.getElementById(\'imp-pages-textarea\').value=\'\'; window.updatePreviewImportPagesTree();" style="background:transparent; border:1px solid #cbd5e1; color:#64748b; border-radius:8px; padding:7px 12px; font-size:11.5px; font-weight:700; cursor:pointer;">🧹 Kosongkan Teks</button>' +
+                    '<div style="display:flex; gap:8px;">' +
+                        '<button type="button" class="btn-action" style="background:#64748b; width:auto; padding:9px 16px; font-size:12.5px;" onclick="window.tutupModal(\'modal-import-pages-tree\')">Batal</button>' +
+                        '<button type="button" id="btn-eksekusi-import-pages" class="btn-action" style="background:#16a34a; width:auto; padding:9px 22px; font-size:12.5px; font-weight:800;" onclick="window.eksekusiImportPagesHierarki()">🚀 Buat Pages Sekarang</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+
+    document.body.appendChild(modal);
+    return modal;
+};
+
+window.bukaModalImportPagesHierarki = function() {
+    window.pastikanRoomHiddenTerkunci();
+    window.pastikanModalImportPagesTreeAda();
+
+    let sel = document.getElementById("imp-pages-parent-select");
+    if (sel) {
+        let html = '<option value="-1">🌐 Root Utama (Buat sebagai Main Page / Lv.1)</option>';
+        (window.pagesData || []).forEach(function(p, idx) {
+            let lvl = Math.max(0, Math.min(9, Number(p.level) || 0));
+            if (lvl >= 9) return; // Lv.10 tidak bisa punya sub-page lagi
+            let indent = "— ".repeat(lvl);
+            let lvlTag = lvl === 0 ? "Main" : ("Lv." + (lvl + 1));
+            let lockTag = p.isLockedHidden ? " 🔒" : (p.hidden ? " 🚫" : "");
+            let safeTitle = String(p.title || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            html += '<option value="' + idx + '">' + indent + safeTitle + ' [' + lvlTag + ']' + lockTag + '</option>';
+        });
+        sel.innerHTML = html;
+    }
+
+    window.bukaModal("modal-import-pages-tree");
+    window.updatePreviewImportPagesTree();
+    setTimeout(function() {
+        let ta = document.getElementById("imp-pages-textarea");
+        if (ta) ta.focus();
+    }, 80);
+};
+
+window.parseTeksHierarkiPages = function(rawText, parentIndex, skipIfSameAsParent) {
+    let lines = String(rawText || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+    let rawItems = [];
+
+    lines.forEach(function(rawLine) {
+        // Ganti tab dengan 4 spasi dan NBSP dengan spasi biasa
+        let expanded = rawLine.replace(/\u00A0/g, " ").replace(/\t/g, "    ");
+        // Lewati baris kosong atau baris yang hanya berisi garis penghubung vertikal (│)
+        if (expanded.replace(/[ │|┃┆┊]/g, "").trim() === "") return;
+
+        let hasBranch = false;
+        let colKey = 0;
+        let title = "";
+
+        // 1. Cek format pohon ASCII / Unicode: ├──, └──, ├─, └─, |--, +--
+        let mTree = expanded.match(/^([ │|┃┆┊]*)(?:[├└][─\-━]+|[|+\\]--+)\s*([\s\S]+)/);
+        if (mTree) {
+            hasBranch = true;
+            let prefix = mTree[1] || "";
+            // Offset +1 agar cabang di kolom 0 selalu berada 1 tingkat di bawah baris judul tanpa cabang di kolom 0
+            colKey = prefix.length + 1;
+            title = (mTree[2] || "").trim();
+        } else {
+            // 2. Format indentasi spasi biasa atau bullet (-, *, •)
+            let mPlain = expanded.match(/^([ │|┃┆┊]*)([\s\S]+)/);
+            let prefix = mPlain ? (mPlain[1] || "") : "";
+            let rest = mPlain ? (mPlain[2] || "").trim() : expanded.trim();
+            rest = rest.replace(/^[-*•–—]\s+/, "").trim();
+            colKey = prefix.length;
+            title = rest;
+        }
+
+        if (!title) return;
+        rawItems.push({ title: title, colKey: colKey, hasBranch: hasBranch });
+    });
+
+    if (rawItems.length === 0) return { items: [], clampedCount: 0, skippedRoot: false };
+
+    // Hitung kedalaman relatif menggunakan stack kolom
+    let stack = [];
+    let parsed = rawItems.map(function(it) {
+        while (stack.length > 0 && stack[stack.length - 1].colKey >= it.colKey) {
+            stack.pop();
+        }
+        let relDepth = stack.length;
+        stack.push({ colKey: it.colKey, depth: relDepth });
+        return { title: it.title, relDepth: relDepth };
+    });
+
+    // Jika baris pertama persis sama dengan nama Page Induk yang dipilih, otomatis jadikan anak langsung (opsional)
+    let skippedRoot = false;
+    if (skipIfSameAsParent && parentIndex >= 0 && window.pagesData && window.pagesData[parentIndex]) {
+        let parentTitleLow = String(window.pagesData[parentIndex].title || "").trim().toLowerCase();
+        if (parsed.length > 1 && parsed[0].relDepth === 0 && parsed[0].title.trim().toLowerCase() === parentTitleLow) {
+            parsed.shift();
+            let minD = parsed.reduce(function(m, x) { return Math.min(m, x.relDepth); }, 99);
+            parsed.forEach(function(x) { x.relDepth = Math.max(0, x.relDepth - minD); });
+            skippedRoot = true;
+        }
+    }
+
+    let baseLevel = 0;
+    if (parentIndex >= 0 && window.pagesData && window.pagesData[parentIndex]) {
+        baseLevel = (Number(window.pagesData[parentIndex].level) || 0) + 1;
+    }
+
+    let clampedCount = 0;
+    let finalItems = parsed.map(function(it) {
+        let rawLvl = baseLevel + it.relDepth;
+        if (rawLvl > 9) {
+            clampedCount++;
+            rawLvl = 9;
+        }
+        return { title: it.title, level: rawLvl };
+    });
+
+    return { items: finalItems, clampedCount: clampedCount, skippedRoot: skippedRoot };
+};
+
+window.updatePreviewImportPagesTree = function() {
+    let ta = document.getElementById("imp-pages-textarea");
+    let sel = document.getElementById("imp-pages-parent-select");
+    let chkSkip = document.getElementById("imp-pages-skip-root-chk");
+    let box = document.getElementById("imp-pages-preview-box");
+    let badge = document.getElementById("imp-pages-count-badge");
+    let warn = document.getElementById("imp-pages-warn-box");
+    let btnGo = document.getElementById("btn-eksekusi-import-pages");
+    if (!ta || !sel || !box) return;
+
+    let parentIdx = parseInt(sel.value, 10);
+    if (isNaN(parentIdx)) parentIdx = -1;
+    let skipRoot = Boolean(chkSkip && chkSkip.checked);
+
+    let res = window.parseTeksHierarkiPages(ta.value, parentIdx, skipRoot);
+    let items = res.items;
+
+    if (badge) badge.innerText = items.length + " Pages";
+    if (btnGo) {
+        btnGo.disabled = (items.length === 0);
+        btnGo.style.opacity = items.length > 0 ? "1" : "0.55";
+        btnGo.innerText = items.length > 0 ? ("🚀 Buat " + items.length + " Pages") : "🚀 Buat Pages Sekarang";
+    }
+
+    if (warn) {
+        let msgs = [];
+        if (res.skippedRoot) msgs.push("ℹ️ Baris pertama dilewati otomatis karena namanya sama dengan Page Induk terpilih.");
+        if (res.clampedCount > 0) msgs.push("⚠️ " + res.clampedCount + " sub-page melebihi batas Lv.10 dan otomatis ditempatkan di Lv.10.");
+        warn.style.display = msgs.length > 0 ? "block" : "none";
+        warn.innerHTML = msgs.join("<br>");
+    }
+
+    if (items.length === 0) {
+        box.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:12px; padding:40px 10px;">Tempel hierarki di kotak kiri untuk melihat pratinjau level secara otomatis.</div>';
+        return;
+    }
+
+    let minLvl = items.reduce(function(m, x) { return Math.min(m, x.level); }, 9);
+    let html = "";
+    items.forEach(function(it) {
+        let indentPx = Math.max(0, (it.level - minLvl) * 16);
+        let lvlLbl = it.level === 0 ? "Main" : ("Lv." + (it.level + 1));
+        let bgCol = it.level === 0 ? "#ffffff" : (it.level === 1 ? "#eef2f6" : (it.level === 2 ? "#cbd5e1" : (it.level === 9 ? "#fde047" : "#f8fafc")));
+        let safeT = it.title.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+        html += '<div style="margin-left:' + indentPx + 'px; background:' + bgCol + '; border:1px solid #cbd5e1; border-radius:6px; padding:5px 8px; display:flex; align-items:center; justify-content:space-between; gap:8px;">' +
+            '<span style="font-size:11.5px; font-weight:700; color:#0f172a; line-height:1.3; word-break:break-word;">' + safeT + '</span>' +
+            '<span style="background:rgba(15,23,42,0.1); color:#0f172a; font-size:9.5px; font-weight:800; padding:1px 6px; border-radius:999px; flex-shrink:0;">' + lvlLbl + '</span>' +
+        '</div>';
+    });
+    box.innerHTML = html;
+};
+
+window.buatSlugUnikBatchPages = function(judul, usedSlugSet) {
+    let baseSlug = String(judul || "room")
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9\s-]/g, "")
+        .replace(/\s+/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-+/, "");
+    while (baseSlug.endsWith("-")) baseSlug = baseSlug.slice(0, -1);
+    if (!baseSlug) baseSlug = "room";
+    if (baseSlug.length > 60) baseSlug = baseSlug.slice(0, 60).replace(/-+/, "-");
+    while (baseSlug.endsWith("-")) baseSlug = baseSlug.slice(0, -1);
+
+    let finalSlug = baseSlug;
+    let counter = 2;
+    while (usedSlugSet.has(finalSlug)) {
+        finalSlug = baseSlug + "-" + counter;
+        counter++;
+    }
+    usedSlugSet.add(finalSlug);
+    return finalSlug;
+};
+
+window.eksekusiImportPagesHierarki = function() {
+    let ta = document.getElementById("imp-pages-textarea");
+    let sel = document.getElementById("imp-pages-parent-select");
+    let chkHidden = document.getElementById("imp-pages-hidden-chk");
+    let chkSkip = document.getElementById("imp-pages-skip-root-chk");
+    if (!ta || !sel) return;
+
+    window.pastikanRoomHiddenTerkunci();
+    let parentIdx = parseInt(sel.value, 10);
+    if (isNaN(parentIdx)) parentIdx = -1;
+    let isHidden = Boolean(chkHidden && chkHidden.checked);
+    let skipRoot = Boolean(chkSkip && chkSkip.checked);
+
+    let res = window.parseTeksHierarkiPages(ta.value, parentIdx, skipRoot);
+    if (!res.items || res.items.length === 0) {
+        return alert("⚠️ Belum ada daftar hierarki yang terbaca.");
+    }
+
+    let usedSlugs = new Set((window.pagesData || []).map(function(p) { return p && p.slug ? p.slug : ""; }));
+    let newPages = res.items.map(function(it) {
+        return {
+            title: it.title,
+            slug: window.buatSlugUnikBatchPages(it.title, usedSlugs),
+            level: it.level,
+            hidden: isHidden,
+            isLockedHidden: false
+        };
+    });
+
+    let targetNama = "Root Utama (Lv.1)";
+    if (parentIdx >= 0 && window.pagesData[parentIdx]) {
+        targetNama = window.pagesData[parentIdx].title;
+        let branch = window.ambilRentangCabangPage(parentIdx);
+        window.pagesData.splice.apply(window.pagesData, [branch.end, 0].concat(newPages));
+    } else {
+        let hiddenIdx = window.pagesData.findIndex(function(p) { return p.isLockedHidden === true; });
+        if (hiddenIdx > -1) {
+            window.pagesData.splice.apply(window.pagesData, [hiddenIdx, 0].concat(newPages));
+        } else {
+            window.pagesData.push.apply(window.pagesData, newPages);
+        }
+    }
+
+    window.pastikanRoomHiddenTerkunci();
+    window.tutupModal("modal-import-pages-tree");
+    ta.value = "";
+
+    window.renderModalPages();
+    window.renderDynamicNavbar();
+    if (typeof window.updateBreadcrumb === "function") window.updateBreadcrumb();
+    if (typeof window.simpanPagesKeDB === "function") window.simpanPagesKeDB();
+
+    alert("✅ Berhasil membuat " + newPages.length + ' pages baru di dalam "' + targetNama + '"!');
+};
+window.CONTOH_TEKS_HIERARKI_PAGES =
+    "Biologi Sel, Molekuler, Mikrobiologi, dan Bioteknologi\n" +
+    "├── Kimia Kehidupan dan Biomolekul\n" +
+    "│   ├── Air (polaritas, ikatan hidrogen, sifat pelarut, pH, dan larutan penyangga)\n" +
+    "│   ├── Gugus fungsi dan isomerisme\n" +
+    "│   ├── Karbohidrat\n" +
+    "│   └── Asam nukleat\n" +
+    "└── Sel\n" +
+    "    ├── Sejarah sel dan teori sel\n" +
+    "    └── Membran plasma dan transpor membran\n" +
+    "        ├── Model mosaik fluida\n" +
+    "        └── Transpor pasif";
+
+window.salinContohHierarkiPages = function(btnEl) {
+    let teks = window.CONTOH_TEKS_HIERARKI_PAGES;
+    let tampilSukses = function() {
+        if (!btnEl) return;
+        let oldTxt = btnEl.getAttribute("data-old-txt") || btnEl.innerText;
+        btnEl.setAttribute("data-old-txt", oldTxt);
+        btnEl.innerText = "✓ Tersalin!";
+        btnEl.style.background = "#dcfce7";
+        btnEl.style.color = "#15803d";
+        btnEl.style.borderColor = "#86efac";
+        clearTimeout(btnEl._copyTimer);
+        btnEl._copyTimer = setTimeout(function() {
+            btnEl.innerText = oldTxt;
+            btnEl.style.background = "#e0f2fe";
+            btnEl.style.color = "#0369a1";
+            btnEl.style.borderColor = "#7dd3fc";
+        }, 1800);
+    };
+
+    let fallbackCopy = function() {
+        let tmp = document.createElement("textarea");
+        tmp.value = teks;
+        tmp.style.cssText = "position:fixed; left:-9999px; top:0;";
+        document.body.appendChild(tmp);
+        tmp.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        tmp.remove();
+        tampilSukses();
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(teks).then(tampilSukses).catch(fallbackCopy);
+    } else {
+        fallbackCopy();
+    }
+};

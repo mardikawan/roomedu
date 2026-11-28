@@ -499,6 +499,12 @@
             'body.a4-workspace-active #blocks-container { width: 100% !important; max-width: 100% !important; gap: 22px !important; align-items: center !important; }' +
             'body.a4-workspace-active #blocks-container > .block-wrapper { width: 100% !important; display: flex !important; justify-content: center !important; }' +
 
+            /* Area Draw menutupi 100% seluruh kertas putih dari tepi ke tepi (tidak dibatasi margin teks 2cm) */
+            'body.a4-workspace-active .block-collapsible-area { position: relative !important; }' +
+            'body.a4-workspace-active .block-collapsible-area > canvas.drawing-layer {' +
+                'position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;' +
+                'width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; max-width: none !important;' +
+            '}' +
             /* JENIS 1: LEMBAR KERTAS A4 FIX (794x1123px diskalakan tepat ke 80% layar) */
             'body.a4-workspace-active .block-wrapper.sheet-is-a4:not(.pdf-focus-fullscreen) > .a4-paper-wrapper,' +
             'body.a4-workspace-active .block-wrapper.sheet-is-a4:not(.pdf-focus-fullscreen) > .dynamic-block-shell {' +
