@@ -1561,7 +1561,7 @@ document.addEventListener("selectstart", function(e) {
 
         let t = e.target;
         if (!t || !t.closest) return;
-        if (!t.closest("#modal-my-pet, #modal-my-garden, #modal-my-farm, #modal-my-lab, #modal-my-arcade, #modal-visit-quiz-20, #modal-custom-dialog, #myworld-shop-overlay, #myworld-fishing-overlay, #myworld-kitchen-overlay, #myworld-map-overlay, #myworld-bugcatch-overlay, #myworld-biodex-overlay, #myworld-stamina-overlay, #myworld-museum-overlay, #myworld-npc-overlay, #myworld-forage-overlay")) return;
+        if (!t.closest("#modal-my-pet, #modal-my-garden, #modal-my-farm, #modal-my-lab, #modal-my-arcade, #modal-visit-quiz-20, #modal-custom-dialog, #myworld-shop-overlay, #myworld-fishing-overlay, #myworld-kitchen-overlay, #myworld-map-overlay, #myworld-bugcatch-overlay, #myworld-biodex-overlay, #myworld-stamina-overlay, #myworld-museum-overlay, #myworld-npc-overlay, #myworld-forage-overlay, #myworld-info-overlay")) return;
         // Jangan ganggu slider, input ketikan, drag hewan di Habitat Pet, atau pengadukan sumur di My Lab
         let tag = t.tagName ? t.tagName.toUpperCase() : "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -4329,8 +4329,8 @@ if (window.MY_KITCHEN_RECIPES && !window.MY_KITCHEN_RECIPES.some(function(r) { r
 // 2. TAMBAH ZONA SUMUR, TANDON AIR, & PETERNAKAN LEBAH KE PETA 2400x1500
 (function daftarZonaBaruOpenWorld() {
     let extraZones = [
-        { id: "well",    nama: "Sumur Batu (Timba Air)",     labelSingkat: "🪣 Sumur",      doorX: 28.0, doorY: 36.2, exitX: 28.0, exitY: 41.0 },
-        { id: "tank",    nama: "Tandon Air (Distribusi Air)",labelSingkat: "🛢️ Tandon Air", doorX: 35.8, doorY: 43.2, exitX: 35.8, exitY: 47.8 },
+        { id: "well",    nama: "Sumur Batu (Timba Air)",     labelSingkat: "🪣 Sumur",      doorX: 30.0, doorY: 54.8, exitX: 28.2, exitY: 54.8 },
+        { id: "tank",    nama: "Tandon Air (Distribusi Air)",labelSingkat: "🛢️ Tandon Air", doorX: 30.0, doorY: 60.6, exitX: 28.2, exitY: 60.6 },
         { id: "beehive", nama: "Peternakan Lebah (Madu)",    labelSingkat: "🐝 Lebah",      doorX: 7.4,  doorY: 54.0, exitX: 9.2,  exitY: 57.5 }
     ];
     extraZones.forEach(function(ez) {
@@ -4340,8 +4340,8 @@ if (window.MY_KITCHEN_RECIPES && !window.MY_KITCHEN_RECIPES.some(function(r) { r
     });
 
     let extraObs = [
-        { id: "sumur_batu",  x1: 26.2, x2: 29.8, y1: 31.8, y2: 35.4 },
-        { id: "tandon_air",  x1: 33.8, x2: 37.8, y1: 38.2, y2: 42.4 },
+        { id: "sumur_batu",  x1: 30.8, x2: 32.8, y1: 52.8, y2: 56.0 },
+        { id: "tandon_air",  x1: 30.7, x2: 32.9, y1: 58.6, y2: 62.1 },
         { id: "kotak_lebah", x1: 4.5,  x2: 9.6,  y1: 48.0, y2: 53.0 }
     ];
     extraObs.forEach(function(eo) {
@@ -4446,13 +4446,13 @@ window.pasangUIStardewMinimapDanAnalog = function() {
         fac.className = "myworld-entities-layer";
         fac.innerHTML =
             '<!-- SUMUR BATU -->' +
-            '<button type="button" id="world-zone-well" class="world-zone-btn ow-fac-btn" style="left:28.0%; top:33.5%; width:92px; height:96px;" onclick="event.stopPropagation(); window.arahkanAvatarKeZona(\'well\')" title="Sumur Batu — Timba Air Manual">' +
+            '<button type="button" id="world-zone-well" class="world-zone-btn ow-fac-btn" style="left:31.8%; top:54.4%; width:92px; height:96px;" onclick="event.stopPropagation(); window.arahkanAvatarKeZona(\'well\')" title="Sumur Batu — Timba Air Manual">' +
                 '<div class="world-zone-tag">🪣 Sumur</div>' +
                 '<svg viewBox="0 0 80 80" width="66" height="66"><ellipse cx="40" cy="68" rx="28" ry="8" fill="rgba(0,0,0,0.22)"/><rect x="18" y="40" width="44" height="26" rx="8" fill="#94a3b8" stroke="#334155" stroke-width="3.5"/><ellipse cx="40" cy="40" rx="22" ry="8" fill="#0ea5e9" stroke="#334155" stroke-width="3"/><line x1="20" y1="40" x2="20" y2="16" stroke="#78350f" stroke-width="5"/><line x1="60" y1="40" x2="60" y2="16" stroke="#78350f" stroke-width="5"/><polygon points="10,20 40,4 70,20" fill="#b45309" stroke="#451a03" stroke-width="3.5" stroke-linejoin="round"/></svg>' +
             '</button>' +
             '<!-- TANDON AIR -->' +
-            '<button type="button" id="world-zone-tank" class="world-zone-btn ow-fac-btn" style="left:35.8%; top:40.2%; width:98px; height:102px;" onclick="event.stopPropagation(); window.arahkanAvatarKeZona(\'tank\')" title="Tandon Air — Tampung & Ambil Air Garden/Farm">' +
-                '<div class="world-zone-tag">🛢️ Tandon</div>' +
+            '<button type="button" id="world-zone-tank" class="world-zone-btn ow-fac-btn" style="left:31.8%; top:60.4%; width:98px; height:102px;" onclick="event.stopPropagation(); window.arahkanAvatarKeZona(\'tank\')" title="Tandon Air — Tampung & Ambil Air Garden/Farm">' +
+            '<div class="world-zone-tag">🛢️ Tandon</div>' +
                 '<svg viewBox="0 0 84 86" width="68" height="70"><ellipse cx="42" cy="76" rx="28" ry="8" fill="rgba(0,0,0,0.22)"/><rect x="22" y="54" width="8" height="22" fill="#78350f"/><rect x="54" y="54" width="8" height="22" fill="#78350f"/><rect x="16" y="16" width="52" height="44" rx="14" fill="#0284c7" stroke="#0c4a6e" stroke-width="4"/><ellipse cx="42" cy="18" rx="26" ry="7" fill="#38bdf8" stroke="#0c4a6e" stroke-width="3"/><line x1="16" y1="34" x2="68" y2="34" stroke="#0369a1" stroke-width="3"/><line x1="16" y1="46" x2="68" y2="46" stroke="#0369a1" stroke-width="3"/></svg>' +
             '</button>' +
             '<!-- PETERNAKAN LEBAH (APIARY) -->' +
@@ -4490,6 +4490,8 @@ window.pasangUIStardewMinimapDanAnalog = function() {
             '<span class="ow-ml-dot d-shp" style="left:52.5%; top:24%;">🏪</span>' +
             '<span class="ow-ml-dot d-lab" style="left:77.3%; top:16%;">🧪</span>' +
             '<span class="ow-ml-dot d-frm" style="left:82.1%; top:46%;">🐄</span>' +
+            '<span class="ow-ml-dot d-well" style="left:31.8%; top:54%;">🪣</span>' +
+            '<span class="ow-ml-dot d-tank" style="left:31.8%; top:60%;">🛢️</span>' +
             '<span class="ow-ml-dot d-bee" style="left:7.2%;  top:51%;">🐝</span>' +
             '<span class="ow-ml-dot d-riv" style="left:24.0%; top:69%;">🎣</span>' +
             '<div id="ow-ml-viewport-rect" class="ow-ml-viewport-rect"></div>' +

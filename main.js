@@ -12,18 +12,66 @@ if (localStorage.getItem("statusLogin_mahardika")) {
     sessionStorage.setItem("guruTarget", localStorage.getItem("guruTarget_mahardika"));
 }
 
-// SOFT UPDATE SYSTEM (Bersihkan cache lama secara senyap tanpa logout & tanpa reload paksa)
-let currentAppVersion = "2.0.3";
-if (localStorage.getItem("app_version_mahardika") !== currentAppVersion) {
-    try {
-        Object.keys(sessionStorage).forEach(function(k) {
-            if (k.indexOf("cache_room_") === 0 || k.indexOf("rest_ttl_") === 0) {
-                sessionStorage.removeItem(k);
+// AUTO-SYNC UPDATE SYSTEM (Sinkronisasi Web & PWA + Bersihkan Cache SW Lama)
+let currentAppVersion = "2.1.0"; // Naikkan angka ini setiap kali push update besar ke GitHub
+(function sinkronisasiVersiWebDanPWA() {
+    let prevVer = localStorage.getItem("app_version_mahardika");
+    let isNewVer = (prevVer !== currentAppVersion);
+
+    if (isNewVer) {
+        try {
+            Object.keys(sessionStorage).forEach(function(k) {
+                if (k.indexOf("cache_room_") === 0 || k.indexOf("rest_ttl_") === 0) {
+                    sessionStorage.removeItem(k);
+                }
+            });
+        } catch (e) {}
+
+        // Hapus seluruh Cache Storage PWA lama agar menarik file JS/CSS terbaru
+        if ("caches" in window) {
+            caches.keys().then(function(names) {
+                return Promise.all(names.map(function(n) { return caches.delete(n); }));
+            }).catch(function() {});
+        }
+        localStorage.setItem("app_version_mahardika", currentAppVersion);
+    }
+
+    if ("serviceWorker" in navigator) {
+        let hadController = Boolean(navigator.serviceWorker.controller);
+        let isReloadingSw = false;
+
+        // Saat Service Worker baru aktif mengambil alih, muat ulang otomatis (kecuali saat ujian ketat)
+        navigator.serviceWorker.addEventListener("controllerchange", function() {
+            if (!hadController || isReloadingSw || window.isStrictUjianActive) return;
+            isReloadingSw = true;
+            window.location.reload();
+        });
+
+        let cekUpdateSW = function() {
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+                regs.forEach(function(reg) {
+                    reg.update().catch(function() {});
+                    if (reg.waiting) {
+                        reg.waiting.postMessage({ type: "SKIP_WAITING" });
+                    }
+                });
+            }).catch(function() {});
+        };
+
+        window.addEventListener("load", function() {
+            setTimeout(cekUpdateSW, 600);
+        });
+
+        // Cek update otomatis saat siswa membuka kembali PWA dari background (maks 1x per 3 menit)
+        let lastSwCheck = Date.now();
+        document.addEventListener("visibilitychange", function() {
+            if (!document.hidden && (Date.now() - lastSwCheck > 180000)) {
+                lastSwCheck = Date.now();
+                cekUpdateSW();
             }
         });
-    } catch (e) {}
-    localStorage.setItem("app_version_mahardika", currentAppVersion);
-}
+    }
+})();
 
 /* =========================================
    OVERRIDE BROWSER DIALOG (ALERT, CONFIRM, PROMPT)
@@ -12863,7 +12911,7 @@ window.pantauUpdateServiceWorker = function(reg) {
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', function() {
-        navigator.serviceWorker.register('./sw.js').then(function(reg) {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg) {
             window._lastPwaUpdateCheckMs = Date.now();
             window.perbaruiVisibilitasTombolPWA();
             window.pantauUpdateServiceWorker(reg);

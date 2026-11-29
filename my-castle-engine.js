@@ -705,6 +705,7 @@ window.pasangCssMyCastleV10 = function() {
         ".mc2-atp-plus { display:inline-flex; align-items:center; justify-content:center; width:14px; height:14px; border-radius:50%; background:#facc15; color:#451a03; font-size:10px; font-weight:900; line-height:1; }" +
         ".mc2-admin-btn { border:1.5px solid #7dd3fc; background:linear-gradient(180deg,#0284c7,#0369a1); color:#ffffff; border-radius:8px; padding:3px 7px; font-family:'Poppins',sans-serif; font-size:9.8px; font-weight:800; line-height:1.2; cursor:pointer; white-space:nowrap; }" +
         ".mc2-close-btn { width:26px; height:26px; border-radius:8px; border:1.5px solid #fca5a5; background:linear-gradient(180deg,#ef4444,#b91c1c); color:#ffffff; font-size:13px; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }" +
+        ".mc2-info-btn { width:24px; height:24px; border-radius:50%; border:1.5px solid #bae6fd; background:linear-gradient(180deg,#38bdf8,#0284c7); color:#ffffff; font-family:'Poppins',sans-serif; font-size:12px; font-weight:900; font-style:italic; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px rgba(0,0,0,0.28); }" +
 
         ".mc2-hud-bot-left { position:absolute; bottom:8px; left:8px; z-index:260; }" +
         ".mc2-hud-bot-right { position:absolute; bottom:8px; right:8px; z-index:260; display:flex; gap:6px; }" +
@@ -751,15 +752,18 @@ window.pasangCssMyCastleV10 = function() {
         ".mc2-tgt-both { background:#dbeafe; color:#1d4ed8; }" +
         ".mc2-lv-chip { background:#4c1d95; color:#fde047; font-size:8.5px; font-weight:900; padding:1px 5px; border-radius:999px; }" +
 
-        /* ARENA PERANG 50x40 */
-        ".mc2-battle-viewport { position:relative; flex:1; width:100%; height:100%; background:#1f3d13; display:flex; align-items:center; justify-content:center; overflow:hidden; }" +
-        ".mc2-battle-canvas { aspect-ratio:50 / 40; max-width:100%; max-height:100%; width:auto; height:auto; display:block; cursor:crosshair; touch-action:none; box-shadow:0 0 32px rgba(0,0,0,0.55); }" +
+        /* ARENA PERANG 50x40 (PINCH ZOOM & PAN ALA COC) */
+        ".mc2-battle-viewport { position:relative; flex:1; width:100%; height:100%; background:#1f3d13; overflow:hidden; touch-action:none; cursor:grab; }" +
+        ".mc2-battle-viewport.is-deploy-ready { cursor:crosshair; }" +
+        ".mc2-battle-stage { position:absolute; left:0; top:0; width:1000px; height:800px; transform-origin:0 0; will-change:transform; }" +
+        ".mc2-battle-canvas { width:1000px; height:800px; display:block; touch-action:none; box-shadow:0 0 32px rgba(0,0,0,0.55); }" +
         ".mc2-battle-hud-top { position:absolute; top:6px; left:8px; right:8px; z-index:25; display:flex; justify-content:space-between; align-items:flex-start; gap:6px; pointer-events:none; }" +
         ".mc2-battle-hud-top > * { pointer-events:auto; }" +
-        ".mc2-deploy-dock { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); z-index:25; display:flex; gap:5px; padding:5px 8px; border-radius:13px; background:rgba(15,23,42,0.9); border:2px solid #f59e0b; box-shadow:0 8px 20px rgba(0,0,0,0.5); max-width:96%; overflow-x:auto; touch-action:pan-x; }" +
-        ".mc2-dep-slot { position:relative; display:flex; flex-direction:column; align-items:center; min-width:60px; padding:4px 5px; border-radius:9px; border:1.5px solid #475569; background:linear-gradient(180deg,#1e293b,#0f172a); color:#ffffff; cursor:pointer; font-family:'Poppins',sans-serif; font-size:8.8px; font-weight:800; flex-shrink:0; }" +
-        ".mc2-dep-slot.active { border-color:#fde047; background:linear-gradient(180deg,#4c1d95,#1e1b4b); transform:translateY(-3px); }" +
-        ".mc2-dep-slot:disabled { opacity:0.30; cursor:not-allowed; }" +
+        ".mc2-deploy-dock { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); z-index:25; display:flex; gap:5px; padding:5px 8px; border-radius:13px; background:rgba(15,23,42,0.92); border:2px solid #f59e0b; box-shadow:0 8px 20px rgba(0,0,0,0.5); max-width:96%; overflow-x:auto; touch-action:pan-x; }" +
+        ".mc2-dep-slot { position:relative; display:flex; flex-direction:column; align-items:center; min-width:60px; padding:4px 5px; border-radius:9px; border:1.5px solid #475569; background:linear-gradient(180deg,#1e293b,#0f172a); color:#ffffff; cursor:pointer; font-family:'Poppins',sans-serif; font-size:8.8px; font-weight:800; flex-shrink:0; transition:transform 0.12s; }" +
+        ".mc2-dep-slot.active { border-color:#fde047; background:linear-gradient(180deg,#4c1d95,#1e1b4b); box-shadow:0 0 12px rgba(253,224,71,0.55); transform:translateY(-3px); }" +
+        ".mc2-dep-slot.is-empty, .mc2-dep-slot:disabled { border-color:#ef4444 !important; background:linear-gradient(180deg,#991b1b,#450a0a) !important; color:#fecaca !important; opacity:0.92; cursor:not-allowed; }" +
+        ".mc2-dep-slot.is-empty .mc2-dep-qty { color:#fca5a5 !important; }" +
         ".mc2-dep-qty { position:absolute; top:1px; right:3px; font-size:9px; font-weight:900; color:#fde047; }" +
         ".mc2-dep-lv { position:absolute; top:1px; left:3px; font-size:8px; font-weight:900; color:#7dd3fc; }" +
         ".mc2-result-overlay { position:absolute; inset:0; z-index:45; background:rgba(15,23,42,0.78); display:flex; align-items:center; justify-content:center; padding:12px; }" +
@@ -2329,6 +2333,7 @@ window.renderMyCastleUI = function(preserveCam) {
 
             '<div class="mc2-hud-top-right" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();">' +
                 '<button type="button" class="mc2-admin-btn" style="background:linear-gradient(180deg,#7c3aed,#4c1d95); border-color:#fde047;" onclick="window.bukaModalLeaderboardCastle(false)" title="Leaderboard My Castle">🏆 Rank</button>' +
+                '<button type="button" class="mc2-info-btn" onclick="window.bukaDrawerCastle(\'guide\')" title="Panduan Cara Bermain My Castle">i</button>' +
                 '<button type="button" class="mc2-pill is-photon" onclick="window.bukaDrawerCastle(\'photon_shop\')" title="Foton: ' + curFoton.toLocaleString("id-ID") + ' / ' + maxFoton.toLocaleString("id-ID") + '">' +
                     '<span>☀️<b>' + window.formatRingkasHUDCastle(curFoton) + '</b>/' + window.formatRingkasHUDCastle(maxFoton) + '</span><span class="mc2-atp-plus">+</span>' +
                 '</button>' +
@@ -3171,6 +3176,25 @@ window.bangunDrawerOverlayCastle = function(lb, wd, cd) {
         }).join('');
 
         innerHtml = activeBanner + '<div class="mc2-cards-grid">' + resCards + '</div>';
+    } else if (mode === "guide") {
+        headCls = " is-lab-head";
+        title = "ℹ️ Panduan Dasar Bermain My Castle";
+        sub = "Ringkasan aturan main untuk pemula — bangun kastil, latih pasukan, & raih trofi!";
+        let tips = [
+            { ico: "🏰", t: "1. Town Hall (TH) adalah Inti Kastil", d: "Menaikkan level TH akan membuka bangunan pertahanan baru (minimal 3 bangunan baru tiap TH) sekaligus menaikkan batas level maksimal semua bangunan lain." },
+            { ico: "☀️", t: "2. Foton, Mesin Produksi, & Gudang", d: "Semua pembangunan, upgrade, riset, dan latihan pasukan memakai Foton. Bangun Mesin Produksi Foton (jangan lupa diklaim sebelum penuh!), serang kastil lawan untuk mencuri Foton, atau tukar Coin/ATP di Shop Foton. Perbesar Penampung Foton agar hasil rampasan tidak hangus." },
+            { ico: "⛺", t: "3. Latih, Perluas Kamp, & Riset Pasukan", d: "Latih 24 jenis pasukan (darat & udara) di Barak, perbesar kuota pasukan dengan membangun/upgrade Kamp Pasukan, dan tingkatkan HP serta ATK pasukan di Lab Bio-Riset." },
+            { ico: "⚔️", t: "4. Cara Menyerang & Zoom Peta Lawan", d: "Tekan SERANG! → pilih pasukan di bawah → ketuk area luar zona merah untuk menerjunkan pasukan. Cubit 2 jari untuk zoom in/out (pilihan pasukan otomatis batal saat zoom agar tidak salah tekan) dan geser 1 jari untuk melihat sekeliling benteng lawan. Jika tombol pasukan berubah merah, artinya pasukan itu habis — pilih pasukan lain." },
+            { ico: "🏆", t: "5. Trofi, Lencana, & Pertahanan", d: "Menang menyerang (1–3★) menambah Trofi & menaikkan Lencana; kalah menyerang (0★) mengurangi Trofi. Saat kastilmu diserang pemain lain, kamu MENDAPAT Trofi jika musuh gagal (0★), dan kehilangan Trofi jika pertahananmu kalah (1–3★)." },
+            { ico: "🛡️", t: "6. Perisai (Shield) & Mengatur Tata Letak", d: "Beli Perisai (maks. 8 jam) di menu Bangun agar kastil aman dari serangan PvP (menyerang pemain lain akan langsung membatalkan perisaimu). Tahan 0,3 detik pada bangunan untuk memindahkannya, atau klik 'Pilih 1 Baris' pada tembok untuk geser/upgrade satu barisan sekaligus." }
+        ];
+        innerHtml = tips.map(function(it) {
+            return '<div class="mc2-target-row" style="align-items:flex-start; gap:10px;">' +
+                '<div style="font-size:22px; line-height:1.1; flex-shrink:0;">' + it.ico + '</div>' +
+                '<div style="flex:1;"><div style="font-size:12px; font-weight:900; color:#1e293b;">' + it.t + '</div><div style="font-size:10.5px; color:#475569; line-height:1.45; margin-top:2px;">' + it.d + '</div></div>' +
+            '</div>';
+        }).join('');
+    } else if (mode === "photon_shop") {
     } else if (mode === "photon_shop") {
         title = "☀️ Shop Foton (Energi Cahaya My Castle)";
         let curF = Math.max(0, Math.round(Number(cd.photon) || 0)), maxC = window.hitungKapasitasFotonCastle(cd), ruang = Math.max(0, maxC - curF);
@@ -3749,16 +3773,90 @@ window.mulaiPerangCastle = function(mode, targetId) {
         buildings: buildings,
         totalScoreBuildings: buildings.filter(function(b) { return b.type !== "cell_wall"; }).length || buildings.length,
         broughtUnits: broughtUnits, reserve: reserve, troopLevels: troopLvSnap,
-        selectedUnitId: broughtUnits.length > 0 ? broughtUnits[0].id : "",
+        selectedUnitId: "",
         troops: [], projectiles: [], effects: [], bolts: [], beams: [], floatTexts: [],
         timeLeft: 135, destructionPct: 0, thDestroyed: false, stars: 0,
         shakeTime: 0, redFlash: 0, lastMs: performance.now(), resultInfo: null
     };
 
+    window._castleBattleCam = { x: 0, y: 0, scale: 1, initialized: false };
+    window._mc2BattlePtrs.clear();
+    window._mc2BattlePinch.active = false;
+    window._mc2BattlePan.active = false;
     window.bangunGridNoDeployFloodFill(window._castleBattle);
     window.bangunGridTembokBattle(window._castleBattle);
     window.renderMyCastleUI(false);
+    requestAnimationFrame(function() { window.terapkanTransformKameraBattle(true); });
     window.mulaiLoopBattleCastle();
+};
+
+window._castleBattleCam = { x: 0, y: 0, scale: 1, initialized: false };
+window._mc2BattlePtrs = new Map();
+window._mc2BattlePinch = { active: false, startDist: 0, startScale: 1, worldX: 0, worldY: 0 };
+window._mc2BattlePan = { active: false, pointerId: null, startLx: 0, startLy: 0, startClientX: 0, startClientY: 0, startCamX: 0, startCamY: 0, moved: false, holdTimer: null, holdingDeploy: false };
+
+window.ambilTitikLokalViewportBattle = function(clientX, clientY) {
+    let vp = document.getElementById("mc2-battle-viewport");
+    if (!vp) return { lx: clientX, ly: clientY };
+    let rect = vp.getBoundingClientRect();
+    let isRot = document.body.classList.contains("world-force-rotated");
+    return {
+        lx: isRot ? (clientY - rect.top) : (clientX - rect.left),
+        ly: isRot ? (rect.right - clientX) : (clientY - rect.top)
+    };
+};
+
+window.terapkanTransformKameraBattle = function(resetCenter) {
+    let vp = document.getElementById("mc2-battle-viewport");
+    let stage = document.getElementById("mc2-battle-stage");
+    if (!vp || !stage) return;
+
+    let vpW = vp.clientWidth || 960;
+    let vpH = vp.clientHeight || 560;
+    let cam = window._castleBattleCam;
+    let fitScale = Math.min(vpW / 1000, vpH / 800);
+    let minScale = Math.max(0.32, fitScale * 0.94);
+    let maxScale = Math.max(2.3, fitScale * 2.7);
+
+    if (resetCenter || !cam.initialized) {
+        cam.scale = fitScale;
+        cam.x = (vpW - 1000 * cam.scale) / 2;
+        cam.y = (vpH - 800 * cam.scale) / 2;
+        cam.initialized = true;
+    }
+
+    cam.scale = Math.max(minScale, Math.min(maxScale, cam.scale));
+    let scW = 1000 * cam.scale, scH = 800 * cam.scale;
+    cam.x = scW <= vpW ? (vpW - scW) / 2 : Math.min(0, Math.max(vpW - scW, cam.x));
+    cam.y = scH <= vpH ? (vpH - scH) / 2 : Math.min(0, Math.max(vpH - scH, cam.y));
+
+    stage.style.transform = "translate3d(" + cam.x.toFixed(1) + "px, " + cam.y.toFixed(1) + "px, 0) scale(" + cam.scale.toFixed(4) + ")";
+};
+
+window.ikatWheelZoomBattleViewport = function() {
+    let vp = document.getElementById("mc2-battle-viewport");
+    if (!vp || vp.getAttribute("data-bwheel") === "1") return;
+    vp.setAttribute("data-bwheel", "1");
+    vp.addEventListener("wheel", function(e) {
+        if (!window._castleBattle || window._castleBattle.finished) return;
+        e.preventDefault();
+        let pt = window.ambilTitikLokalViewportBattle(e.clientX, e.clientY);
+        let cam = window._castleBattleCam;
+        let wx = (pt.lx - cam.x) / cam.scale, wy = (pt.ly - cam.y) / cam.scale;
+        cam.scale = cam.scale * Math.max(0.82, Math.min(1.22, Math.exp(-e.deltaY * 0.0024)));
+        cam.x = pt.lx - wx * cam.scale;
+        cam.y = pt.ly - wy * cam.scale;
+        window.terapkanTransformKameraBattle(false);
+    }, { passive: false });
+};
+
+window.tampilkanToastArenaCastle = function(msg) {
+    let el = document.getElementById("mc2-battle-toast");
+    if (!el) return;
+    el.innerHTML = msg;
+    el.style.display = "block";
+    clearTimeout(window._mc2BToastT);
+    window._mc2BToastT = setTimeout(function() { if (el) el.style.display = "none"; }, 2200);
 };
 
 window.renderArenaPerangCastleV10 = function(root) {
@@ -3767,11 +3865,13 @@ window.renderArenaPerangCastleV10 = function(root) {
 
     let depSlots = (bt.broughtUnits || []).map(function(u) {
         let qty = Number(bt.reserve[u.id]) || 0;
+        let isEmpty = qty <= 0;
         let tLv = (bt.troopLevels && bt.troopLevels[u.id]) ? bt.troopLevels[u.id] : 1;
-        let act = (bt.selectedUnitId === u.id && qty > 0) ? " active" : "";
-        return '<button type="button" id="mc2-dep-' + u.id + '" class="mc2-dep-slot' + act + '" ' + (qty <= 0 ? 'disabled' : '') + ' onclick="window.pilihUnitDeployCastle(\'' + u.id + '\')">' +
+        let act = (!isEmpty && bt.selectedUnitId === u.id) ? " active" : "";
+        let empCls = isEmpty ? " is-empty" : "";
+        return '<button type="button" id="mc2-dep-' + u.id + '" class="mc2-dep-slot' + act + empCls + '" ' + (isEmpty ? 'disabled' : '') + ' onclick="window.pilihUnitDeployCastle(\'' + u.id + '\')">' +
             '<span class="mc2-dep-lv">L' + tLv + '</span>' +
-            '<span id="mc2-dep-qty-' + u.id + '" class="mc2-dep-qty">x' + qty + '</span>' +
+            '<span id="mc2-dep-qty-' + u.id + '" class="mc2-dep-qty">' + (isEmpty ? 'HABIS' : ('x' + qty)) + '</span>' +
             '<div style="pointer-events:none; margin-top:4px;">' + window.bangunSVGPasukanCastle(u.id, 34) + '</div>' +
             '<span>' + (u.isAir ? '🦅' : '') + u.nama.split(" ")[0] + '</span>' +
         '</button>';
@@ -3784,13 +3884,17 @@ window.renderArenaPerangCastleV10 = function(root) {
         let warnHangus = r.wastedPhoton > 0
             ? '<div style="width:100%; box-sizing:border-box; background:#fef2f2; border:1.5px solid #fca5a5; color:#b91c1c; border-radius:10px; padding:6px 10px; font-size:11.5px; font-weight:800;">🔥 <b>' + r.wastedPhoton.toLocaleString("id-ID") + ' Foton hangus!</b> Penampung Foton penuh.</div>'
             : '';
+        let defNote = (bt.mode === "pvp" && typeof r.defenderTrophyDelta === "number")
+            ? ('<div style="font-size:11px; font-weight:800; color:' + (r.defenderTrophyDelta > 0 ? '#b91c1c' : '#15803d') + ';">' + (r.defenderTrophyDelta > 0 ? ('🛡️ Pertahanan lawan menang (Lawan +' + r.defenderTrophyDelta + ' 🏆)') : ('💥 Pertahanan lawan jebol (Lawan ' + r.defenderTrophyDelta + ' 🏆)')) + '</div>')
+            : '';
         resultHtml =
             '<div class="mc2-result-overlay">' +
                 '<div class="mc2-result-card">' +
                     '<div class="mc2-result-stars" style="color:' + (r.stars > 0 ? '#f59e0b' : '#94a3b8') + ';">' + starsTxt + '</div>' +
-                    '<h2 style="margin:0; font-size:22px; color:' + (r.stars > 0 ? '#15803d' : '#b91c1c') + ';">' + (r.stars > 0 ? '🏆 KEMENANGAN!' : '💥 SERANGAN GAGAL') + '</h2>' +
-                    '<div style="font-size:12.5px; font-weight:800; color:#451a03;">Kehancuran: <b>' + r.pct + '%</b> • ' + (r.pct >= 100 ? '✅ 100% Ditaklukkan!' : (r.stars > 0 ? 'Rampasan Foton' : '🎁 Hadiah Hiburan')) + '</div>' +
-                    '<div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; background:#ffffff; border:2px solid #fde68a; border-radius:12px; padding:10px 14px; width:100%; box-sizing:border-box; font-weight:900; font-size:13px;">' +
+                    '<h2 style="margin:0; font-size:20px; color:' + (r.stars > 0 ? '#15803d' : '#b91c1c') + ';">' + (r.stars > 0 ? '🏆 KEMENANGAN!' : '💥 SERANGAN GAGAL') + '</h2>' +
+                    '<div style="font-size:12px; font-weight:800; color:#451a03;">Kehancuran: <b>' + r.pct + '%</b> • ' + (r.pct >= 100 ? '✅ 100% Ditaklukkan!' : (r.stars > 0 ? 'Rampasan Foton' : '🎁 Hadiah Hiburan')) + '</div>' +
+                    defNote +
+                    '<div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; background:#ffffff; border:2px solid #fde68a; border-radius:12px; padding:9px 12px; width:100%; box-sizing:border-box; font-weight:900; font-size:12.5px;">' +
                         '<span style="color:#d97706;">☀️ +' + r.storedAdded.toLocaleString("id-ID") + ' Foton</span>' +
                         '<span style="color:#0284c7;">⭐ +' + r.xp + ' XP</span>' +
                         '<span style="color:#7c3aed;">🏆 ' + (r.trophy >= 0 ? '+' : '') + r.trophy + '</span>' +
@@ -3804,24 +3908,369 @@ window.renderArenaPerangCastleV10 = function(root) {
     }
 
     root.innerHTML =
-        '<div class="mc2-battle-viewport">' +
+        '<div id="mc2-battle-viewport" class="mc2-battle-viewport' + (bt.selectedUnitId ? ' is-deploy-ready' : '') + '" onpointerdown="window.mulaiPointerBattleViewport(event)">' +
+            '<div id="mc2-battle-toast" class="mc2-toast"></div>' +
             '<div class="mc2-battle-hud-top">' +
-                '<div style="display:flex; flex-direction:column; gap:5px;">' +
+                '<div style="display:flex; flex-direction:column; gap:4px;">' +
                     '<div class="mc2-pill is-th">⚔️ ' + bt.targetName + '</div>' +
                     '<div id="mc2-hud-pct" class="mc2-pill" style="color:#4ade80;">💥 ' + bt.destructionPct + '% • ' + '★'.repeat(bt.stars) + '☆'.repeat(3 - bt.stars) + '</div>' +
                     window.bangunHTMLBadgePerformaCastle() +
                 '</div>' +
-                '<div style="display:flex; align-items:center; gap:7px;">' +
+                '<div style="display:flex; align-items:center; gap:6px;">' +
                     '<div id="mc2-hud-time" class="mc2-pill" style="color:#fde047;">⏱️ ' + Math.ceil(bt.timeLeft) + 'd</div>' +
-                    (!bt.finished ? '<button type="button" onclick="window.akhiriPerangCastleSekarang()" style="height:36px; padding:0 14px; border-radius:12px; border:2px solid #fca5a5; background:linear-gradient(180deg,#ef4444,#b91c1c); color:#ffffff; font-weight:900; font-size:12px; cursor:pointer;">🏳️ Selesai</button>' : '') +
+                    (!bt.finished ? '<button type="button" onclick="window.akhiriPerangCastleSekarang()" style="height:30px; padding:0 11px; border-radius:10px; border:1.5px solid #fca5a5; background:linear-gradient(180deg,#ef4444,#b91c1c); color:#ffffff; font-weight:900; font-size:11px; cursor:pointer;">🏳️ Selesai</button>' : '') +
                 '</div>' +
             '</div>' +
-            '<canvas id="mc2-battle-canvas" width="1000" height="800" class="mc2-battle-canvas" onpointerdown="window.mulaiDeployCastle(event)" onpointerup="window.stopDeployCastle()" onpointercancel="window.stopDeployCastle()" onpointerleave="window.stopDeployCastle()"></canvas>' +
-            (!bt.finished ? '<div class="mc2-deploy-dock">' + depSlots + '</div>' : '') +
+            '<div id="mc2-battle-stage" class="mc2-battle-stage">' +
+                '<canvas id="mc2-battle-canvas" width="1000" height="800" class="mc2-battle-canvas"></canvas>' +
+            '</div>' +
+            (!bt.finished ? '<div class="mc2-deploy-dock" onpointerdown="event.stopPropagation();">' + depSlots + '</div>' : '') +
             resultHtml +
         '</div>';
 
+    window.terapkanTransformKameraBattle(false);
+    window.ikatWheelZoomBattleViewport();
     if (bt.finished) window.gambarKanvasPerangCastleV10(bt);
+};
+
+window.pilihUnitDeployCastle = function(unitId) {
+    let bt = window._castleBattle;
+    if (!bt || bt.finished) return;
+    if (unitId && (Number(bt.reserve[unitId]) || 0) <= 0) {
+        window.tampilkanToastArenaCastle("🔴 Pasukan ini sudah habis! Pilih pasukan lain.");
+        return;
+    }
+    bt.selectedUnitId = unitId || "";
+    let vp = document.getElementById("mc2-battle-viewport");
+    if (vp) vp.classList.toggle("is-deploy-ready", Boolean(bt.selectedUnitId));
+    document.querySelectorAll(".mc2-dep-slot").forEach(function(b) {
+        b.classList.toggle("active", Boolean(bt.selectedUnitId) && b.id === "mc2-dep-" + bt.selectedUnitId);
+    });
+};
+
+window.stopDeployCastle = function() {
+    clearTimeout(window._mc2BattlePan.holdTimer);
+    window._mc2BattlePan.holdTimer = null;
+    window._mc2BattlePan.holdingDeploy = false;
+    clearInterval(window._castleDeployHoldTimer);
+    window._castleDeployHoldTimer = null;
+};
+
+window.terjunkanSatuUnitDiKoordinat = function(clientX, clientY) {
+    let bt = window._castleBattle;
+    if (!bt || !bt.running || bt.finished) return;
+    let cvs = document.getElementById("mc2-battle-canvas");
+    if (!cvs) return;
+
+    let uId = bt.selectedUnitId;
+    if (!uId) {
+        window.tampilkanToastArenaCastle("👇 Pilih pasukan di bawah dulu sebelum tap area lawan!");
+        return;
+    }
+    if ((Number(bt.reserve[uId]) || 0) <= 0) {
+        window.stopDeployCastle();
+        window.pilihUnitDeployCastle("");
+        window.tampilkanToastArenaCastle("🔴 Pasukan habis! Pilih pasukan lain di bawah.");
+        return;
+    }
+
+    let rect = cvs.getBoundingClientRect();
+    let isRot = document.body.classList.contains("world-force-rotated");
+    let nx = isRot ? ((clientY - rect.top) / Math.max(1, rect.height)) : ((clientX - rect.left) / Math.max(1, rect.width));
+    let ny = isRot ? ((rect.right - clientX) / Math.max(1, rect.width)) : ((clientY - rect.top) / Math.max(1, rect.height));
+    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+
+    let x = Math.max(12, Math.min(988, nx * 1000));
+    let y = Math.max(12, Math.min(788, ny * 800));
+
+    let gx = Math.max(0, Math.min(49, Math.floor(x / bt.tilePx)));
+    let gy = Math.max(0, Math.min(39, Math.floor(y / bt.tilePx)));
+    if (bt.noDeployGrid && bt.noDeployGrid[gy * 50 + gx]) {
+        bt.redFlash = 0.55;
+        return;
+    }
+
+    let cfg = window.MY_CASTLE_ARMY.find(function(u) { return u.id === uId; });
+    if (!cfg) return;
+    let tLv = (bt.troopLevels && bt.troopLevels[uId]) ? bt.troopLevels[uId] : 1;
+    let st = window.hitungStatPasukanLv(cfg, tLv);
+
+    bt.reserve[uId]--;
+    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+    if (lb && lb.myWorldData && lb.myWorldData.castleData && lb.myWorldData.castleData.army) {
+        let rem = Math.max(0, (Number(lb.myWorldData.castleData.army[uId]) || 0) - 1);
+        if (rem <= 0) delete lb.myWorldData.castleData.army[uId];
+        else lb.myWorldData.castleData.army[uId] = rem;
+    }
+
+    let tPx = bt.tilePx;
+    bt.troops.push({
+        id: "trp_" + Date.now() + "_" + Math.random(),
+        unitId: uId, cfg: cfg, level: tLv,
+        sprite: window.ambilSpriteCastle("u10_" + uId, function() { return window.bangunSVGPasukanCastle(uId, 68); }),
+        x: x + (Math.random() * 8 - 4), y: y + (Math.random() * 8 - 4),
+        hp: st.hp, maxHp: st.hp, dmg: st.dmg, healAmt: st.healAmt,
+        speedPx: cfg.speed * tPx, rangePx: cfg.range * tPx, splashPx: (cfg.splash || 0) * tPx,
+        cooldown: 0, phase: Math.random() * 6, lunge: 0, slowTimer: 0, facingRight: x < 500
+    });
+    bt.effects.push({ type: "ring", x: x, y: y, r: 22, col: cfg.isAir ? "#38bdf8" : "#4ade80", life: 0.35, maxLife: 0.35 });
+
+    if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld("click");
+
+    let qtyEl = document.getElementById("mc2-dep-qty-" + uId);
+    let btnEl = document.getElementById("mc2-dep-" + uId);
+    if (bt.reserve[uId] <= 0) {
+        // Pasukan habis -> tombol berubah MERAH, pilihan dibatalkan (tidak auto-pindah ke pasukan lain!)
+        window.stopDeployCastle();
+        if (qtyEl) qtyEl.textContent = "HABIS";
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.classList.remove("active");
+            btnEl.classList.add("is-empty");
+        }
+        window.pilihUnitDeployCastle("");
+        window.tampilkanToastArenaCastle("🔴 " + cfg.nama + " habis! Pilih pasukan lain di bawah.");
+    } else if (qtyEl) {
+        qtyEl.textContent = "x" + bt.reserve[uId];
+    }
+};
+
+// Handler Multi-Touch Arena Perang: 2 Jari = Zoom & Cancel Pilihan Army | 1 Jari Geser = Pan | 1 Jari Tap/Hold = Deploy
+window.mulaiPointerBattleViewport = function(e) {
+    let bt = window._castleBattle;
+    if (!bt || !bt.running || bt.finished) return;
+    if (e.target && e.target.closest && e.target.closest(".mc2-battle-hud-top, .mc2-deploy-dock, .mc2-result-overlay")) return;
+
+    let pt = window.ambilTitikLokalViewportBattle(e.clientX, e.clientY);
+    window._mc2BattlePtrs.set(e.pointerId, { lx: pt.lx, ly: pt.ly, clientX: e.clientX, clientY: e.clientY });
+
+    // 2 Jari menyentuh layar -> PINCH ZOOM & BATALKAN PILIHAN PASUKAN SEGERA!
+    if (window._mc2BattlePtrs.size >= 2) {
+        window.stopDeployCastle();
+        window._mc2BattlePan.active = false;
+        if (bt.selectedUnitId) {
+            window.pilihUnitDeployCastle("");
+            window.tampilkanToastArenaCastle("🔍 Mode Zoom — pilih ulang pasukan untuk menerjunkan.");
+        }
+        let arr = Array.from(window._mc2BattlePtrs.values());
+        let dist = Math.max(10, Math.hypot(arr[1].lx - arr[0].lx, arr[1].ly - arr[0].ly));
+        let midX = (arr[0].lx + arr[1].lx) / 2, midY = (arr[0].ly + arr[1].ly) / 2;
+        let cam = window._castleBattleCam;
+        window._mc2BattlePinch = {
+            active: true, startDist: dist, startScale: cam.scale,
+            worldX: (midX - cam.x) / cam.scale, worldY: (midY - cam.y) / cam.scale
+        };
+        return;
+    }
+
+    // 1 Jari -> siapkan Pan & Hold-Deploy (tunggu 170ms agar tidak bocor jika sedang mau zoom 2 jari)
+    let cam = window._castleBattleCam;
+    let bPan = window._mc2BattlePan;
+    window.stopDeployCastle();
+    bPan.active = true;
+    bPan.pointerId = e.pointerId;
+    bPan.startLx = pt.lx; bPan.startLy = pt.ly;
+    bPan.startClientX = e.clientX; bPan.startClientY = e.clientY;
+    bPan.startCamX = cam.x; bPan.startCamY = cam.y;
+    bPan.moved = false;
+    bPan.holdingDeploy = false;
+
+    if (bt.selectedUnitId) {
+        let holdX = e.clientX, holdY = e.clientY;
+        bPan.holdTimer = setTimeout(function() {
+            if (!bPan.active || bPan.moved || window._mc2BattlePinch.active || window._mc2BattlePtrs.size > 1) return;
+            bPan.holdingDeploy = true;
+            window.terjunkanSatuUnitDiKoordinat(holdX, holdY);
+            clearInterval(window._castleDeployHoldTimer);
+            window._castleDeployHoldTimer = setInterval(function() {
+                if (!bPan.holdingDeploy || window._mc2BattlePtrs.size > 1) { window.stopDeployCastle(); return; }
+                let curP = window._mc2BattlePtrs.get(bPan.pointerId);
+                window.terjunkanSatuUnitDiKoordinat(curP ? curP.clientX : holdX, curP ? curP.clientY : holdY);
+            }, 195);
+        }, 180);
+    }
+};
+
+if (!window._mc2BattleInputBound) {
+    window._mc2BattleInputBound = true;
+
+    document.addEventListener("pointermove", function(e) {
+        let bt = window._castleBattle;
+        if (!window.isMyCastleModalOpen || !bt || bt.finished) return;
+
+        if (window._mc2BattlePtrs.has(e.pointerId)) {
+            let ptU = window.ambilTitikLokalViewportBattle(e.clientX, e.clientY);
+            window._mc2BattlePtrs.set(e.pointerId, { lx: ptU.lx, ly: ptU.ly, clientX: e.clientX, clientY: e.clientY });
+        }
+
+        if (window._mc2BattlePinch.active && window._mc2BattlePtrs.size >= 2) {
+            e.preventDefault();
+            let arr = Array.from(window._mc2BattlePtrs.values());
+            let dist = Math.max(10, Math.hypot(arr[1].lx - arr[0].lx, arr[1].ly - arr[0].ly));
+            let midX = (arr[0].lx + arr[1].lx) / 2, midY = (arr[0].ly + arr[1].ly) / 2;
+            let cam = window._castleBattleCam;
+            cam.scale = window._mc2BattlePinch.startScale * (dist / window._mc2BattlePinch.startDist);
+            cam.x = midX - window._mc2BattlePinch.worldX * cam.scale;
+            cam.y = midY - window._mc2BattlePinch.worldY * cam.scale;
+            window.terapkanTransformKameraBattle(false);
+            return;
+        }
+
+        let bPan = window._mc2BattlePan;
+        if (bPan.active && e.pointerId === bPan.pointerId && !bPan.holdingDeploy) {
+            let pt = window.ambilTitikLokalViewportBattle(e.clientX, e.clientY);
+            if (!bPan.moved && Math.hypot(pt.lx - bPan.startLx, pt.ly - bPan.startLy) > 9) {
+                bPan.moved = true;
+                clearTimeout(bPan.holdTimer);
+                bPan.holdTimer = null;
+            }
+            if (bPan.moved) {
+                e.preventDefault();
+                window._castleBattleCam.x = bPan.startCamX + (pt.lx - bPan.startLx);
+                window._castleBattleCam.y = bPan.startCamY + (pt.ly - bPan.startLy);
+                window.terapkanTransformKameraBattle(false);
+            }
+        }
+    }, { passive: false });
+
+    function akhiriPointerBattle(e) {
+        let bt = window._castleBattle;
+        if (e && window._mc2BattlePtrs.has(e.pointerId)) window._mc2BattlePtrs.delete(e.pointerId);
+
+        let wasPinching = window._mc2BattlePinch.active;
+        if (window._mc2BattlePtrs.size < 2) window._mc2BattlePinch.active = false;
+
+        let bPan = window._mc2BattlePan;
+        if (!bPan.active || (e && e.pointerId !== bPan.pointerId)) return;
+
+        let wasMoved = bPan.moved;
+        let wasHolding = bPan.holdingDeploy;
+        let tapX = e ? e.clientX : bPan.startClientX;
+        let tapY = e ? e.clientY : bPan.startClientY;
+
+        bPan.active = false;
+        bPan.pointerId = null;
+        window.stopDeployCastle();
+
+        // Tap singkat 1 jari tanpa pan & tanpa pinch -> terjunkan 1 pasukan (hanya jika sudah pilih army!)
+        if (!wasMoved && !wasHolding && !wasPinching && bt && bt.running && !bt.finished) {
+            window.terjunkanSatuUnitDiKoordinat(tapX, tapY);
+        }
+    }
+
+    document.addEventListener("pointerup", akhiriPointerBattle);
+    document.addEventListener("pointercancel", akhiriPointerBattle);
+}
+
+window.akhiriPerangCastleSekarang = function() {
+    let bt = window._castleBattle;
+    if (!bt || bt.finished) return;
+    bt.running = false;
+    bt.finished = true;
+    window.hentikanLoopBattleCastle();
+
+    let stars = 0;
+    if (bt.destructionPct >= 50) stars++;
+    if (bt.thDestroyed) stars++;
+    if (bt.destructionPct >= 100) stars = 3;
+
+    let maxLoot = Number(bt.maxLootPhoton) || 0;
+    let stolenPhoton = 0, xpGain = 0, trophyDelta = 0, defenderTrophyDelta = 0;
+
+    if (stars === 0) {
+        if (bt.destructionPct > 0) {
+            stolenPhoton = Math.min(Math.round(maxLoot * 0.05), Math.max(10, Math.round(maxLoot * 0.05 * (bt.destructionPct / 45))));
+            xpGain = Math.max(5, Math.round(bt.rewardXp * 0.10));
+        }
+        trophyDelta = -12;        // Penyerang kalah -> kurang trofi
+        defenderTrophyDelta = 12; // Pertahanan lawan menang (musuh 0★) -> lawan DAPAT trofi!
+    } else if (stars === 1) {
+        stolenPhoton = Math.round(maxLoot * 0.45);
+        xpGain = Math.round(bt.rewardXp * 0.50);
+        trophyDelta = Math.round(bt.trophyGain * 0.4);
+        defenderTrophyDelta = -trophyDelta; // Pertahanan lawan kalah -> lawan kurang trofi
+    } else if (stars === 2) {
+        stolenPhoton = Math.round(maxLoot * 0.75);
+        xpGain = Math.round(bt.rewardXp * 0.75);
+        trophyDelta = Math.round(bt.trophyGain * 0.75);
+        defenderTrophyDelta = -trophyDelta;
+    } else {
+        stolenPhoton = maxLoot;
+        xpGain = bt.rewardXp;
+        trophyDelta = bt.trophyGain;
+        defenderTrophyDelta = -trophyDelta;
+    }
+
+    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+    let addedPhoton = stolenPhoton, wastedPhoton = 0;
+    if (lb && lb.myWorldData && lb.myWorldData.castleData) {
+        let cd = lb.myWorldData.castleData;
+        if (stars > 0) cd.wins++; else cd.losses++;
+        cd.trophies = Math.max(0, (Number(cd.trophies) || 0) + trophyDelta);
+        if (bt.mode === "ai" && bt.destructionPct >= 100 && bt.stageKey) {
+            if (!Array.isArray(cd.clearedTargets)) cd.clearedTargets = [];
+            if (cd.clearedTargets.indexOf(bt.stageKey) === -1) cd.clearedTargets.push(bt.stageKey);
+        }
+        if (stolenPhoton > 0 && !window.apakahAdminCastle()) {
+            let maxCap = window.hitungKapasitasFotonCastle(cd);
+            let curP = Math.max(0, Math.round(Number(cd.photon) || 0));
+            let freeSp = Math.max(0, maxCap - curP);
+            addedPhoton = Math.min(stolenPhoton, freeSp);
+            wastedPhoton = Math.max(0, stolenPhoton - addedPhoton);
+            cd.photon = curP + addedPhoton;
+        }
+        if (xpGain > 0) { lb.xpTotal = (Number(lb.xpTotal) || 0) + xpGain; lb.xp = lb.xpTotal; }
+        window.simpanCastleDataAman(lb);
+        if (typeof window.perbaruiTampilanSaldoXPPet === "function") window.perbaruiTampilanSaldoXPPet();
+        if (typeof window.perbaruiUIHeaderProfilSiswa === "function") window.perbaruiUIHeaderProfilSiswa();
+        window.perbaruiBadgeMyWorld();
+    }
+
+    // Update Trofi Pertahanan (+12 jika bertahan menang 0★, atau kurangi jika kalah 1-3★), Foton, & Shield Defender di Firebase!
+    if (bt.mode === "pvp" && bt.targetUserKey && !window.apakahAdminCastle()) {
+        let defKey = bt.targetUserKey;
+        let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
+        let baseDef = "data_guru/" + guru + "/leaderboard_siswa/" + defKey + "/myWorldData/castleData";
+        let defMemCd = (window.leaderboardSiswaData && window.leaderboardSiswaData[defKey] && window.leaderboardSiswaData[defKey].myWorldData)
+            ? window.leaderboardSiswaData[defKey].myWorldData.castleData
+            : null;
+
+        if (typeof window.bacaDataRestFirebase === "function" && typeof window.tulisDataRestFirebase === "function") {
+            // 1. Update Trofi Defender (Menang Bertahan -> +Trofi | Kalah Bertahan -> -Trofi)
+            window.bacaDataRestFirebase(baseDef + "/trophies", function(curDefTr) {
+                let baseTr = (curDefTr !== null && curDefTr !== undefined) ? Number(curDefTr) : Number(defMemCd && defMemCd.trophies);
+                let nextDefTr = Math.max(0, (isNaN(baseTr) ? 0 : baseTr) + defenderTrophyDelta);
+                window.tulisDataRestFirebase(baseDef + "/trophies", nextDefTr, "PUT");
+                if (defMemCd) defMemCd.trophies = nextDefTr;
+            }, null, { forceRefresh: true, ttlMs: 0 });
+
+            // 2. Kurangi Foton Defender jika ada yang dicuri
+            if (stolenPhoton > 0) {
+                window.bacaDataRestFirebase(baseDef + "/photon", function(curDefVal) {
+                    let curD = Math.max(0, Math.round(Number(curDefVal !== null && curDefVal !== undefined ? curDefVal : bt.targetStoredPhoton) || 0));
+                    let sisaD = Math.max(0, curD - stolenPhoton);
+                    window.tulisDataRestFirebase(baseDef + "/photon", sisaD, "PUT");
+                    if (defMemCd) defMemCd.photon = sisaD;
+                }, null, { forceRefresh: true, ttlMs: 0 });
+            }
+
+            // 3. Pasang Perisai 6 jam bagi Defender jika pertahanannya kalah / rusak >= 30%
+            if (stars > 0 || bt.destructionPct >= 30) {
+                let shieldEnd = Date.now() + (6 * 3600 * 1000);
+                window.tulisDataRestFirebase(baseDef + "/shieldUntil", shieldEnd, "PUT");
+                if (defMemCd) defMemCd.shieldUntil = shieldEnd;
+            }
+        }
+    }
+
+    bt.stars = stars;
+    bt.resultInfo = {
+        stars: stars, pct: bt.destructionPct, photon: stolenPhoton,
+        storedAdded: addedPhoton, wastedPhoton: wastedPhoton,
+        xp: xpGain, trophy: trophyDelta, defenderTrophyDelta: defenderTrophyDelta
+    };
+    if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld(stars > 0 ? "levelup" : "error");
+    window.renderMyCastleUI(false);
 };
 
 window.pilihUnitDeployCastle = function(unitId) {

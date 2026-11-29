@@ -1,6 +1,6 @@
-const CACHE_NAME = 'mahardika-pwa-v34';
+const CACHE_NAME = 'mahardika-pwa-v35';
 
-// Daftar file inti aplikasi (menggunakan ./ agar cocok di GitHub Pages & Live Server)
+// Daftar file inti aplikasi (sudah mencakup seluruh modul My World & My Castle)
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -16,6 +16,13 @@ const CORE_ASSETS = [
     './ruang-latihan.js',
     './fitur-afektif-games.js',
     './my-pet-engine.js',
+    './my-garden-engine.js',
+    './my-farm-engine.js',
+    './my-lab-engine.js',
+    './my-arcade-engine.js',
+    './my-world-hub.js',
+    './my-world-expansion.js',
+    './my-castle-engine.js',
     './a4-layout-engine.js',
     './page-cakupan-engine.js',
     './modul-ajar-engine.js',
@@ -23,13 +30,14 @@ const CORE_ASSETS = [
     './firebase-db.js'
 ];
 
-// 1. Saat versi baru diinstal: simpan file kerangka lalu tunggu dengan tenang (TIDAK memutus sesi siswa)
+// 1. Saat versi baru diinstal: simpan aset inti lalu langsung aktifkan
 self.addEventListener('install', function(event) {
+    self.skipWaiting();
     event.waitUntil(
         caches.open(CACHE_NAME).then(function(cache) {
             return Promise.allSettled(
                 CORE_ASSETS.map(function(url) {
-                    return cache.add(url);
+                    return cache.add(new Request(url, { cache: 'no-cache' }));
                 })
             );
         })
@@ -43,7 +51,7 @@ self.addEventListener('message', function(event) {
     }
 });
 
-// 2. Saat versi baru aktif: bersihkan cache versi lama secara otomatis
+// 2. Saat versi baru aktif: bersihkan semua cache versi lama secara otomatis
 self.addEventListener('activate', function(event) {
     event.waitUntil(
         caches.keys().then(function(keyList) {
@@ -60,29 +68,26 @@ self.addEventListener('activate', function(event) {
     );
 });
 
-// 3. Pengaturan Lalu Lintas Data (Bypass Firebase & Network-First untuk Kode Web)
+// 3. Pengaturan Lalu Lintas Data (Bypass Domain Luar & Network-First Tanpa HTTP Cache Basi)
 self.addEventListener('fetch', function(event) {
     let req = event.request;
-    let url = req.url || '';
-
-    // Jangan pernah mengintervensi metode selain GET
     if (req.method !== 'GET') return;
 
-    // WAJIB BYPASS: Jangan cache koneksi Firebase, Google Auth, Cloudinary, atau ekstensi browser
-    if (
-        url.indexOf('firebaseio.com') !== -1 ||
-        url.indexOf('googleapis.com') !== -1 ||
-        url.indexOf('firebasestorage.app') !== -1 ||
-        url.indexOf('gstatic.com/firebasejs') !== -1 ||
-        url.indexOf('cloudinary.com') !== -1 ||
-        url.indexOf('chrome-extension') !== -1
-    ) {
+    let urlObj;
+    try {
+        urlObj = new URL(req.url);
+    } catch (e) {
         return;
     }
 
-    // Strategi Network-First: Utamakan ambil versi terbaru dari server, jika offline baru ambil dari cache HP
+    // WAJIB BYPASS: Semua koneksi ke luar domain sendiri (Firebase, Cloudinary, Google Drive Script, Ping, Font, CDN)
+    if (urlObj.origin !== self.location.origin) {
+        return;
+    }
+
+    // Strategi Network-First: Paksa cek file terbaru ke GitHub Pages (cache: 'no-cache'), offline baru ambil dari cache HP
     event.respondWith(
-        fetch(req).then(function(networkResponse) {
+        fetch(new Request(req, { cache: 'no-cache' })).then(function(networkResponse) {
             if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
                 let responseClone = networkResponse.clone();
                 caches.open(CACHE_NAME).then(function(cache) {

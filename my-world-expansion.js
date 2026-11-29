@@ -1234,7 +1234,7 @@ window.jalankanSprinklerOtomatisKebun = function(uName) {
         }
 
         // Overlays baru
-        ["myworld-biodex-overlay", "myworld-stamina-overlay", "myworld-museum-overlay", "myworld-npc-overlay", "myworld-forage-overlay"].forEach(function(oid) {
+        ["myworld-biodex-overlay", "myworld-stamina-overlay", "myworld-museum-overlay", "myworld-npc-overlay", "myworld-forage-overlay", "myworld-info-overlay"].forEach(function(oid) {
             if (!document.getElementById(oid)) {
                 let ov = document.createElement("div");
                 ov.id = oid;
@@ -1254,7 +1254,7 @@ window.jalankanSprinklerOtomatisKebun = function(uName) {
     let origCekOv = window.apakahOverlayDalamWorldTerbuka;
     window.apakahOverlayDalamWorldTerbuka = function() {
         if (typeof origCekOv === "function" && origCekOv()) return true;
-        let ids = ["myworld-biodex-overlay", "myworld-stamina-overlay", "myworld-museum-overlay", "myworld-npc-overlay", "myworld-forage-overlay"];
+        let ids = ["myworld-biodex-overlay", "myworld-stamina-overlay", "myworld-museum-overlay", "myworld-npc-overlay", "myworld-forage-overlay", "myworld-info-overlay"];
         return ids.some(function(id) {
             let el = document.getElementById(id);
             return Boolean(el && el.style.display && el.style.display !== "none");
@@ -1314,7 +1314,7 @@ window.jalankanSprinklerOtomatisKebun = function(uName) {
 
     let origTutupWorldV8 = window.tutupModalMyWorld;
     window.tutupModalMyWorld = function() {
-        ["myworld-biodex-overlay", "myworld-stamina-overlay", "myworld-museum-overlay", "myworld-npc-overlay", "myworld-forage-overlay"].forEach(function(id) {
+        ["myworld-biodex-overlay", "myworld-stamina-overlay", "myworld-museum-overlay", "myworld-npc-overlay", "myworld-forage-overlay", "myworld-info-overlay"].forEach(function(id) {
             let el = document.getElementById(id);
             if (el) el.style.display = "none";
         });
@@ -2002,6 +2002,25 @@ window._activeFishingSpot = "normal"; // 'normal' (0.5% Legendary) | 'island' (5
                 fac.appendChild(signBtn);
             }
 
+            // Papan Informasi Panduan My World di dekat titik spawn avatar (x:24, y:35)
+            if (!document.getElementById("world-sign-spawn-info")) {
+                let spawnSign = document.createElement("button");
+                spawnSign.type = "button";
+                spawnSign.id = "world-sign-spawn-info";
+                spawnSign.className = "ow-npc-actor";
+                spawnSign.style.cssText = "left:26.8%; top:34.2%; background:linear-gradient(180deg,#fef3c7,#f59e0b); border:2.5px solid #78350f; border-radius:10px; padding:4px 9px; box-shadow:0 4px 10px rgba(0,0,0,0.22); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:1px;";
+                spawnSign.title = "Klik untuk membaca Panduan My World";
+                spawnSign.onclick = function(e) {
+                    e.stopPropagation();
+                    window.bukaPapanInfoSpawnWorld();
+                };
+                spawnSign.innerHTML =
+                    '<span style="font-size:15px; line-height:1;">🪧</span>' +
+                    '<span style="font-size:9.5px; font-weight:900; color:#451a03; white-space:nowrap;">Papan Informasi</span>' +
+                    '<span style="font-size:8.5px; font-weight:800; color:#9a3412; white-space:nowrap;">Panduan My World</span>';
+                fac.appendChild(spawnSign);
+            }
+
             // Dermaga Mancing Pulau Kecil (Pulau Teratai)
             if (!document.getElementById("world-zone-river_island")) {
                 let btnIsl = document.createElement("button");
@@ -2060,6 +2079,50 @@ window._activeFishingSpot = "normal"; // 'normal' (0.5% Legendary) | 'island' (5
                 window.pulihkanGerakSetelahOverlayWorld();
             }
         );
+    };
+
+    window.tutupPapanInfoSpawnWorld = function() {
+        let ov = document.getElementById("myworld-info-overlay");
+        if (ov) ov.style.display = "none";
+        window.pulihkanGerakSetelahOverlayWorld();
+    };
+
+    window.bukaPapanInfoSpawnWorld = function() {
+        window.resetTotalInputGerakWorld(false);
+        let ov = document.getElementById("myworld-info-overlay");
+        if (!ov) return;
+
+        ov.innerHTML =
+            '<div class="ws-modal-card" style="max-width:540px; max-height:82%; display:flex; flex-direction:column;">' +
+                '<div class="ws-modal-head">' +
+                    '<div><strong>🪧 Papan Informasi My World</strong><small>Panduan ringkas navigasi, air, stamina, &amp; eksplorasi lahan.</small></div>' +
+                    '<button type="button" class="mypet-hud-close-btn" onclick="window.tutupPapanInfoSpawnWorld()">✕</button>' +
+                '</div>' +
+                '<div class="world-shop-body" style="overflow-y:auto; flex:1; min-height:0; -webkit-overflow-scrolling:touch; display:flex; flex-direction:column; gap:10px; font-size:12.5px; line-height:1.55; color:#334155;">' +
+                    '<div class="exp-card-box">' +
+                        '<div style="font-weight:900; color:#0b3954; margin-bottom:4px;">🕹️ Kontrol &amp; Navigasi</div>' +
+                        '<div>• Gerakkan avatar dengan Analog, WASD/Panah, atau klik langsung pada peta.<br>' +
+                        '• Klik <b>🗺️ Peta</b> (kiri atas) untuk melihat seluruh wilayah. Tekan <b>B</b> (atau ikon <b>🚲</b>) jika sudah memiliki Sepeda (kecepatan 2×).</div>' +
+                    '</div>' +
+                    '<div class="exp-card-box">' +
+                        '<div style="font-weight:900; color:#0284c7; margin-bottom:4px;">💧 Sistem Air (My Garden &amp; My Farm)</div>' +
+                        '<div>• Timba air di <b>🪣 Sumur</b> ➔ tuang ke <b>🛢️ Tandon Air</b> (di kanan jalan dekat Kebun) ➔ ambil stok air untuk menyiram <b>🌱 My Garden</b> &amp; minum ternak <b>🐄 My Farm</b>.</div>' +
+                    '</div>' +
+                    '<div class="exp-card-box">' +
+                        '<div style="font-weight:900; color:#b45309; margin-bottom:4px;">⚡ Stamina &amp; Gizi (Maks. 200)</div>' +
+                        '<div>• Menebang pohon, memancing, menimba air, &amp; bermain di <b>🕹️ My Arcade</b> memakai Stamina.<br>' +
+                        '• Masak hasil panen di <b>🍳 My Kitchen</b> atau beli jajanan di <b>🏪 Shop</b>, lalu klik bilah <b>⚡ Stamina</b> (kanan atas) untuk makan.</div>' +
+                    '</div>' +
+                    '<div class="exp-card-box">' +
+                        '<div style="font-weight:900; color:#15803d; margin-bottom:4px;">🏛️ Eksplorasi &amp; Koleksi</div>' +
+                        '<div>• Beli <b>🪓 Kapak</b>, <b>🕸️ Jaring</b>, <b>🎣 Pancing</b>, &amp; <b>🪱 Umpan</b> di <b>🏪 Toko Lahan</b>.<br>' +
+                        '• Donasikan ikan, serangga, flora, &amp; jamur ke <b>🏛️ Museum Biologi</b> dan lengkapi <b>📖 Bio-Dex</b> untuk bonus Coin &amp; XP!</div>' +
+                    '</div>' +
+                    '<button type="button" class="mypet-green-cta sm" onclick="window.tutupPapanInfoSpawnWorld()">✅ Mengerti</button>' +
+                '</div>' +
+            '</div>';
+
+        ov.style.display = "flex";
     };
 
     // 4. Route masuk zona memancing (Sungai Biasa vs Pulau Kecil)
@@ -2301,8 +2364,8 @@ window.MY_WORLD_OPEN_DIM = { w: 4200, h: 2600 };
     let obsUpdates = {
         gedung_museum: { x1: 40.9, x2: 45.5, y1: 43.8, y2: 50.2 },
         gedung_arcade: { x1: 62.6, x2: 67.4, y1: 29.8, y2: 36.6 },
-        sumur_batu:    { x1: 26.9, x2: 29.1, y1: 31.8, y2: 35.1 },
-        tandon_air:    { x1: 34.6, x2: 37.0, y1: 38.3, y2: 42.0 },
+        sumur_batu:    { x1: 30.8, x2: 32.8, y1: 52.8, y2: 56.0 },
+        tandon_air:    { x1: 30.7, x2: 32.9, y1: 58.6, y2: 62.1 },
         kotak_lebah:   { x1: 5.7,  x2: 8.7,  y1: 48.8, y2: 52.2 }
     };
     (window.MY_WORLD_OBSTACLES || []).forEach(function(ob) {
@@ -2312,8 +2375,8 @@ window.MY_WORLD_OPEN_DIM = { w: 4200, h: 2600 };
     let zoneUpdates = {
         museum:  { doorX: 43.2, doorY: 50.8, exitX: 43.2, exitY: 53.6 },
         arcade:  { doorX: 65.0, doorY: 37.2, exitX: 65.0, exitY: 40.4 },
-        well:    { doorX: 28.0, doorY: 35.6, exitX: 28.0, exitY: 38.2 },
-        tank:    { doorX: 35.8, doorY: 42.6, exitX: 35.8, exitY: 45.2 },
+        well:    { doorX: 30.0, doorY: 54.8, exitX: 28.2, exitY: 54.8 },
+        tank:    { doorX: 30.0, doorY: 60.6, exitX: 28.2, exitY: 60.6 },
         beehive: { doorX: 7.2,  doorY: 52.8, exitX: 8.4,  exitY: 55.4 }
     };
     (window.MY_WORLD_ZONES || []).forEach(function(z) {
@@ -2323,7 +2386,7 @@ window.MY_WORLD_OPEN_DIM = { w: 4200, h: 2600 };
 
 // Perbanyak Pohon Jadi 32 Pohon di Peta 3x Luas (Tumbuh Kembali Otomatis Tiap Ganti Hari)
 window.MY_WORLD_TREES = [
-    { id: "tr_1",  x: 6.5,  y: 22.0, tipe: "pine", wood: 2 },
+    { id: "tr_1",  x: 4.0,  y: 14.0, tipe: "pine", wood: 2 },
     { id: "tr_2",  x: 6.0,  y: 44.0, tipe: "oak",  wood: 2 },
     { id: "tr_3",  x: 26.0, y: 46.0, tipe: "oak",  wood: 2 },
     { id: "tr_4",  x: 42.0, y: 18.0, tipe: "pine", wood: 2 },
@@ -2342,7 +2405,7 @@ window.MY_WORLD_TREES = [
     // 16 Pohon Tambahan untuk Ekspansi Hutan 3x Luas
     { id: "tr_17", x: 5.5,  y: 34.0, tipe: "pine", wood: 2 },
     { id: "tr_18", x: 6.5,  y: 60.0, tipe: "oak",  wood: 2 },
-    { id: "tr_19", x: 32.0, y: 60.0, tipe: "pine", wood: 2 },
+    { id: "tr_19", x: 36.2, y: 69.5, tipe: "pine", wood: 2 },
     { id: "tr_20", x: 34.0, y: 75.0, tipe: "oak",  wood: 2 },
     { id: "tr_21", x: 35.0, y: 89.0, tipe: "pine", wood: 2 },
     { id: "tr_22", x: 46.5, y: 92.0, tipe: "oak",  wood: 2 },
