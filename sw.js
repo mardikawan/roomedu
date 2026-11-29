@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mahardika-pwa-v31';
+const CACHE_NAME = 'mahardika-pwa-v32';
 
 // Daftar file inti aplikasi (menggunakan ./ agar cocok di GitHub Pages & Live Server)
 const CORE_ASSETS = [
