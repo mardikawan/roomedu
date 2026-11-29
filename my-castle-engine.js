@@ -779,7 +779,22 @@ window.pasangCssMyCastleV10 = function() {
         "body.world-force-rotated .mc2-attack-fab, body.world-mobile-landscape .mc2-attack-fab { width:56px; height:52px; font-size:9px; border-radius:12px; }" +
         "body.world-force-rotated .mc2-tool-fab, body.world-mobile-landscape .mc2-tool-fab { width:48px; height:48px; font-size:8.5px; border-radius:11px; }" +
         "body.world-force-rotated .mc2-cards-grid, body.world-mobile-landscape .mc2-cards-grid { grid-template-columns:repeat(auto-fill, minmax(126px, 1fr)); gap:6px; }" +
-        "body.world-force-rotated .mc2-action-bar, body.world-mobile-landscape .mc2-action-bar { max-width:calc(100% - 170px); bottom:6px; padding:4px 8px; }";
+        "body.world-force-rotated .mc2-action-bar, body.world-mobile-landscape .mc2-action-bar { max-width:calc(100% - 170px); bottom:6px; padding:4px 8px; }" +
+
+        /* LOG AKTIVITAS 2 KOLOM (MENYERANG & BERTAHAN) */
+        ".mc2-log-cols { display:grid; grid-template-columns:1fr 1fr; gap:9px; align-items:start; }" +
+        ".mc2-log-col { background:#ffffff; border:1.5px solid #e2c799; border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:7px; min-width:0; }" +
+        ".mc2-log-col-head { font-size:11.5px; font-weight:900; padding:5px 9px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; }" +
+        ".mc2-log-col-head.is-atk { background:#fff7ed; color:#9a3412; border:1.5px solid #fdba74; }" +
+        ".mc2-log-col-head.is-def { background:#eff6ff; color:#1e40af; border:1.5px solid #93c5fd; }" +
+        ".mc2-log-item { background:#fffbeb; border:1.5px solid #fde68a; border-radius:10px; padding:7px 8px; display:flex; flex-direction:column; gap:4px; }" +
+        ".mc2-log-item.is-win { border-color:#86efac; background:#f0fdf4; }" +
+        ".mc2-log-item.is-lose { border-color:#fca5a5; background:#fef2f2; }" +
+        ".mc2-log-top { display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; }" +
+        ".mc2-log-who { font-size:11.5px; font-weight:900; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:65%; }" +
+        ".mc2-log-time { font-size:9.2px; font-weight:700; color:#64748b; white-space:nowrap; }" +
+        ".mc2-log-stats { display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:10px; font-weight:800; }" +
+        ".mc2-log-empty { text-align:center; padding:18px 8px; font-size:10.8px; color:#64748b; font-weight:700; }";
     document.head.appendChild(st);
 };
 // =========================================================================
@@ -948,6 +963,8 @@ window.normalisasiObjekCastleAman = function(rawCd) {
     if (!copy.troopLevels || typeof copy.troopLevels !== "object") copy.troopLevels = {};
     if (!Array.isArray(copy.ownedThemes)) copy.ownedThemes = copy.ownedThemes ? Object.values(copy.ownedThemes) : ["default"];
     if (!Array.isArray(copy.clearedTargets)) copy.clearedTargets = copy.clearedTargets ? Object.values(copy.clearedTargets) : [];
+    if (!Array.isArray(copy.attackLogs)) copy.attackLogs = copy.attackLogs ? Object.values(copy.attackLogs).filter(Boolean) : [];
+    if (!Array.isArray(copy.defenseLogs)) copy.defenseLogs = copy.defenseLogs ? Object.values(copy.defenseLogs).filter(Boolean) : [];
     return copy;
 };
 
@@ -1003,6 +1020,8 @@ window.pastikanStrukturCastleData = function(wd) {
             trophies: 0,
             wins: 0,
             losses: 0,
+            attackLogs: [],
+            defenseLogs: [],
             army: { fungi_brawler: 5, cactus_archer: 5 },
             buildings: [
                 { uid: "th",  type: "town_hall",      gx: 23, gy: 18, level: 1 },
@@ -1027,6 +1046,8 @@ window.pastikanStrukturCastleData = function(wd) {
         if (!Array.isArray(cd.ownedThemes)) cd.ownedThemes = cd.ownedThemes ? Object.values(cd.ownedThemes) : ["default"];
         if (cd.ownedThemes.indexOf("default") === -1) cd.ownedThemes.push("default");
         if (!Array.isArray(cd.clearedTargets)) cd.clearedTargets = cd.clearedTargets ? Object.values(cd.clearedTargets) : [];
+        if (!Array.isArray(cd.attackLogs)) cd.attackLogs = cd.attackLogs ? Object.values(cd.attackLogs).filter(Boolean) : [];
+        if (!Array.isArray(cd.defenseLogs)) cd.defenseLogs = cd.defenseLogs ? Object.values(cd.defenseLogs).filter(Boolean) : [];
         if (typeof cd.shieldUntil !== "number") cd.shieldUntil = 0;
 
         if (isAdm) {
@@ -2333,6 +2354,7 @@ window.renderMyCastleUI = function(preserveCam) {
 
             '<div class="mc2-hud-top-right" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();">' +
                 '<button type="button" class="mc2-admin-btn" style="background:linear-gradient(180deg,#7c3aed,#4c1d95); border-color:#fde047;" onclick="window.bukaModalLeaderboardCastle(false)" title="Leaderboard My Castle">🏆 Rank</button>' +
+                '<button type="button" class="mc2-admin-btn" style="background:linear-gradient(180deg,#d97706,#92400e); border-color:#fde68a;" onclick="window.bukaLogAktivitasCastle()" title="Log Aktivitas Menyerang &amp; Bertahan">📜 Log</button>' +
                 '<button type="button" class="mc2-info-btn" onclick="window.bukaDrawerCastle(\'guide\')" title="Panduan Cara Bermain My Castle">i</button>' +
                 '<button type="button" class="mc2-pill is-photon" onclick="window.bukaDrawerCastle(\'photon_shop\')" title="Foton: ' + curFoton.toLocaleString("id-ID") + ' / ' + maxFoton.toLocaleString("id-ID") + '">' +
                     '<span>☀️<b>' + window.formatRingkasHUDCastle(curFoton) + '</b>/' + window.formatRingkasHUDCastle(maxFoton) + '</span><span class="mc2-atp-plus">+</span>' +
@@ -3035,7 +3057,65 @@ window.hapusPasukanCastle = function(unitId) {
     window.renderMyCastleUI(true);
 };
 
-// --- BUILDER SEMUA DRAWER (BUILD/SHIELD/THEMES, BARAK 24, LAB RISET, PHOTON SHOP, ATTACK, GOPAY, ADMIN) ---
+window.formatWaktuLogCastle = function(ts) {
+    let d = new Date(Number(ts) || Date.now());
+    let pad = function(n) { return String(n).padStart(2, "0"); };
+    return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+};
+
+window.bukaLogAktivitasCastle = function() {
+    window.bukaDrawerCastle("logs");
+    let rawU = String(sessionStorage.getItem("username") || "").trim();
+    let cleanKey = (typeof window.normalisasiKeySiswaPet === "function") ? window.normalisasiKeySiswaPet(rawU) : rawU.toLowerCase();
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
+
+    if (typeof window.muatLeaderboardPenuhSekali === "function") {
+        window.muatLeaderboardPenuhSekali(function() {
+            if (window.castleDrawerMode === "logs") window.renderMyCastleUI(true);
+        }, false);
+    }
+
+    if (!window.apakahAdminCastle() && cleanKey && typeof window.bacaDataRestFirebase === "function") {
+        window.bacaDataRestFirebase("data_guru/" + guru + "/leaderboard_siswa/" + cleanKey + "/myWorldData/castleData/defenseLogs", function(cloudDef) {
+            let lbNow = window.pastikanDataV9Expansion(rawU);
+            if (!lbNow || !lbNow.myWorldData || !lbNow.myWorldData.castleData) return;
+            let arr = Array.isArray(cloudDef) ? cloudDef : (cloudDef ? Object.values(cloudDef).filter(Boolean) : []);
+            arr.sort(function(a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+            if (arr.length > 0) {
+                lbNow.myWorldData.castleData.defenseLogs = arr.slice(0, 25);
+                if (window.castleDrawerMode === "logs") window.renderMyCastleUI(true);
+            }
+        }, null, { forceRefresh: true, ttlMs: 0 });
+    }
+};
+
+window.serangBalikDariLogCastle = function(attackerKey) {
+    let key = String(attackerKey || "").trim();
+    if (!key) return alert("⚠️ Data penyerang tidak ditemukan.");
+    let targetData = window.leaderboardSiswaData && window.leaderboardSiswaData[key];
+
+    if (targetData && targetData.myWorldData && targetData.myWorldData.castleData) {
+        window.mulaiPerangCastle("pvp", key);
+        return;
+    }
+
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
+    if (typeof window.bacaDataRestFirebase === "function") {
+        window.tampilkanToastCastle("⏳ Memuat kastil lawan untuk serangan balik...");
+        window.bacaDataRestFirebase("data_guru/" + guru + "/leaderboard_siswa/" + key, function(val) {
+            if (!val || !val.myWorldData || !val.myWorldData.castleData) {
+                return alert("⚠️ Kastil pemain ini belum tersedia untuk diserang balik.");
+            }
+            if (!window.leaderboardSiswaData) window.leaderboardSiswaData = {};
+            window.leaderboardSiswaData[key] = val;
+            window.mulaiPerangCastle("pvp", key);
+        }, null, { forceRefresh: true, ttlMs: 0 });
+    } else {
+        alert("⚠️ Data kastil lawan belum termuat. Coba buka Rank lalu segarkan terlebih dahulu.");
+    }
+};
+
+// --- BUILDER SEMUA DRAWER (BUILD/SHIELD/THEMES, BARAK 24, LAB RISET, LOG, PHOTON SHOP, ATTACK, GOPAY, ADMIN) ---
 window.bangunDrawerOverlayCastle = function(lb, wd, cd) {
     let mode = window.castleDrawerMode;
     let title = "", sub = "", innerHtml = "", subTabsHtml = "", headCls = "";
@@ -3194,7 +3274,81 @@ window.bangunDrawerOverlayCastle = function(lb, wd, cd) {
                 '<div style="flex:1;"><div style="font-size:12px; font-weight:900; color:#1e293b;">' + it.t + '</div><div style="font-size:10.5px; color:#475569; line-height:1.45; margin-top:2px;">' + it.d + '</div></div>' +
             '</div>';
         }).join('');
-    } else if (mode === "photon_shop") {
+    } else if (mode === "logs") {
+        title = "📜 Log Aktivitas My Castle";
+        sub = "Riwayat pertempuran Menyerang & Bertahan (Maks. 25 catatan terakhir masing-masing).";
+        let now = Date.now();
+        let atkLogs = (Array.isArray(cd.attackLogs) ? cd.attackLogs : []).slice().sort(function(a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+        let defLogs = (Array.isArray(cd.defenseLogs) ? cd.defenseLogs : []).slice().sort(function(a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+
+        let atkHtml = atkLogs.length === 0
+            ? '<div class="mc2-log-empty">Belum ada riwayat serangan.<br>Klik <b>⚔️ SERANG!</b> untuk mulai menyerang.</div>'
+            : atkLogs.map(function(item) {
+                let st = Math.max(0, Math.min(3, Number(item.stars) || 0));
+                let won = st > 0;
+                let tr = Number(item.trophy) || 0;
+                let ph = Math.max(0, Math.round(Number(item.photon) || 0));
+                let modeTag = item.mode === "pvp" ? '<span class="cozy-tag amber" style="font-size:8.5px; padding:1px 5px;">PvP</span>' : '<span class="cozy-tag neutral" style="font-size:8.5px; padding:1px 5px;">AI</span>';
+                return '<div class="mc2-log-item ' + (won ? 'is-win' : 'is-lose') + '">' +
+                    '<div class="mc2-log-top">' +
+                        '<div class="mc2-log-who">' + modeTag + ' ' + (item.who || 'Lawan') + '</div>' +
+                        '<div class="mc2-log-time">🕒 ' + window.formatWaktuLogCastle(item.ts) + '</div>' +
+                    '</div>' +
+                    '<div style="font-size:10.5px; font-weight:900; color:' + (won ? '#15803d' : '#b91c1c') + ';">' +
+                        (won ? '🏆 MENANG' : '💥 KALAH') + ' • <span style="color:#d97706;">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</span> (' + (Number(item.pct) || 0) + '%)' +
+                    '</div>' +
+                    '<div class="mc2-log-stats">' +
+                        '<span style="color:' + (tr >= 0 ? '#15803d' : '#dc2626') + ';">🏆 ' + (tr >= 0 ? '+' : '') + tr + '</span>' +
+                        '<span style="color:#b45309;">☀️ +' + ph.toLocaleString("id-ID") + '</span>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+
+        let defHtml = defLogs.length === 0
+            ? '<div class="mc2-log-empty">Belum ada serangan masuk ke kastilmu.<br>Pertahananmu masih aman!</div>'
+            : defLogs.map(function(item) {
+                let st = Math.max(0, Math.min(3, Number(item.stars) || 0));
+                let defWon = (st === 0);
+                let tr = Number(item.trophy) || 0;
+                let phLoss = Math.abs(Math.round(Number(item.photon) || 0));
+                let aKey = String(item.attackerKey || "").trim();
+                let safeKey = aKey.replace(/'/g, "\\'");
+                let aData = aKey && window.leaderboardSiswaData && window.leaderboardSiswaData[aKey] && window.leaderboardSiswaData[aKey].myWorldData && window.leaderboardSiswaData[aKey].myWorldData.castleData;
+                let shRem = aData ? Math.max(0, (Number(aData.shieldUntil) || 0) - now) : 0;
+
+                let revengeBtn = !aKey
+                    ? ''
+                    : (shRem > 0
+                        ? '<button type="button" class="mypet-gray-cta sm" style="margin-top:3px; padding:4px 8px; font-size:9.8px;" disabled>🛡️ Perisai (' + window.formatTimerCastle(shRem) + ')</button>'
+                        : '<button type="button" class="mypet-green-cta sm" style="margin-top:3px; padding:4px 8px; font-size:9.8px; background:linear-gradient(180deg,#fb923c,#dc2626); border-color:#7f1d1d;" onclick="window.serangBalikDariLogCastle(\'' + safeKey + '\')">⚔️ Serang Balik (⚡15)</button>');
+
+                return '<div class="mc2-log-item ' + (defWon ? 'is-win' : 'is-lose') + '">' +
+                    '<div class="mc2-log-top">' +
+                        '<div class="mc2-log-who">⚔️ ' + (item.who || aKey || 'Penyerang') + '</div>' +
+                        '<div class="mc2-log-time">🕒 ' + window.formatWaktuLogCastle(item.ts) + '</div>' +
+                    '</div>' +
+                    '<div style="font-size:10.5px; font-weight:900; color:' + (defWon ? '#15803d' : '#b91c1c') + ';">' +
+                        (defWon ? '🛡️ BERTAHAN' : '💥 JEBOL') + ' • <span style="color:#d97706;">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</span> (' + (Number(item.pct) || 0) + '%)' +
+                    '</div>' +
+                    '<div class="mc2-log-stats">' +
+                        '<span style="color:' + (tr >= 0 ? '#15803d' : '#dc2626') + ';">🏆 ' + (tr >= 0 ? '+' : '') + tr + '</span>' +
+                        '<span style="color:' + (phLoss > 0 ? '#dc2626' : '#15803d') + ';">☀️ ' + (phLoss > 0 ? ('−' + phLoss.toLocaleString("id-ID")) : '0') + '</span>' +
+                    '</div>' +
+                    revengeBtn +
+                '</div>';
+            }).join('');
+
+        innerHtml =
+            '<div class="mc2-log-cols">' +
+                '<div class="mc2-log-col">' +
+                    '<div class="mc2-log-col-head is-atk"><span>⚔️ Menyerang</span><span>' + atkLogs.length + '</span></div>' +
+                    atkHtml +
+                '</div>' +
+                '<div class="mc2-log-col">' +
+                    '<div class="mc2-log-col-head is-def"><span>🛡️ Bertahan</span><span>' + defLogs.length + '</span></div>' +
+                    defHtml +
+                '</div>' +
+            '</div>';
     } else if (mode === "photon_shop") {
         title = "☀️ Shop Foton (Energi Cahaya My Castle)";
         let curF = Math.max(0, Math.round(Number(cd.photon) || 0)), maxC = window.hitungKapasitasFotonCastle(cd), ruang = Math.max(0, maxC - curF);
@@ -4182,13 +4336,13 @@ window.akhiriPerangCastleSekarang = function() {
             stolenPhoton = Math.min(Math.round(maxLoot * 0.05), Math.max(10, Math.round(maxLoot * 0.05 * (bt.destructionPct / 45))));
             xpGain = Math.max(5, Math.round(bt.rewardXp * 0.10));
         }
-        trophyDelta = -12;        // Penyerang kalah -> kurang trofi
-        defenderTrophyDelta = 12; // Pertahanan lawan menang (musuh 0★) -> lawan DAPAT trofi!
+        trophyDelta = -12;
+        defenderTrophyDelta = 12;
     } else if (stars === 1) {
         stolenPhoton = Math.round(maxLoot * 0.45);
         xpGain = Math.round(bt.rewardXp * 0.50);
         trophyDelta = Math.round(bt.trophyGain * 0.4);
-        defenderTrophyDelta = -trophyDelta; // Pertahanan lawan kalah -> lawan kurang trofi
+        defenderTrophyDelta = -trophyDelta;
     } else if (stars === 2) {
         stolenPhoton = Math.round(maxLoot * 0.75);
         xpGain = Math.round(bt.rewardXp * 0.75);
@@ -4201,7 +4355,12 @@ window.akhiriPerangCastleSekarang = function() {
         defenderTrophyDelta = -trophyDelta;
     }
 
-    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+    let rawU = String(sessionStorage.getItem("username") || "").trim();
+    let myCleanKey = (typeof window.normalisasiKeySiswaPet === "function") ? window.normalisasiKeySiswaPet(rawU) : rawU.toLowerCase();
+    let lb = window.pastikanDataV9Expansion(rawU);
+    let myDisplayName = (lb && (lb.namaPanggilan || lb.namaLengkap)) ? String(lb.namaPanggilan || lb.namaLengkap).trim() : rawU;
+    let nowTs = Date.now();
+
     let addedPhoton = stolenPhoton, wastedPhoton = 0;
     if (lb && lb.myWorldData && lb.myWorldData.castleData) {
         let cd = lb.myWorldData.castleData;
@@ -4220,13 +4379,29 @@ window.akhiriPerangCastleSekarang = function() {
             cd.photon = curP + addedPhoton;
         }
         if (xpGain > 0) { lb.xpTotal = (Number(lb.xpTotal) || 0) + xpGain; lb.xp = lb.xpTotal; }
+
+        // Catat ke Log Menyerang milik sendiri
+        if (!Array.isArray(cd.attackLogs)) cd.attackLogs = [];
+        cd.attackLogs.unshift({
+            id: "atk_" + nowTs + "_" + Math.floor(Math.random() * 999),
+            mode: bt.mode,
+            targetKey: bt.targetUserKey || bt.stageKey || "",
+            who: bt.targetName,
+            stars: stars,
+            pct: bt.destructionPct,
+            trophy: trophyDelta,
+            photon: addedPhoton,
+            ts: nowTs
+        });
+        if (cd.attackLogs.length > 25) cd.attackLogs = cd.attackLogs.slice(0, 25);
+
         window.simpanCastleDataAman(lb);
         if (typeof window.perbaruiTampilanSaldoXPPet === "function") window.perbaruiTampilanSaldoXPPet();
         if (typeof window.perbaruiUIHeaderProfilSiswa === "function") window.perbaruiUIHeaderProfilSiswa();
         window.perbaruiBadgeMyWorld();
     }
 
-    // Update Trofi Pertahanan (+12 jika bertahan menang 0★, atau kurangi jika kalah 1-3★), Foton, & Shield Defender di Firebase!
+    // Update Trofi, Foton, Shield, & Log Bertahan milik Defender di Firebase (PvP)
     if (bt.mode === "pvp" && bt.targetUserKey && !window.apakahAdminCastle()) {
         let defKey = bt.targetUserKey;
         let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
@@ -4236,7 +4411,7 @@ window.akhiriPerangCastleSekarang = function() {
             : null;
 
         if (typeof window.bacaDataRestFirebase === "function" && typeof window.tulisDataRestFirebase === "function") {
-            // 1. Update Trofi Defender (Menang Bertahan -> +Trofi | Kalah Bertahan -> -Trofi)
+            // 1. Update Trofi Defender
             window.bacaDataRestFirebase(baseDef + "/trophies", function(curDefTr) {
                 let baseTr = (curDefTr !== null && curDefTr !== undefined) ? Number(curDefTr) : Number(defMemCd && defMemCd.trophies);
                 let nextDefTr = Math.max(0, (isNaN(baseTr) ? 0 : baseTr) + defenderTrophyDelta);
@@ -4254,12 +4429,31 @@ window.akhiriPerangCastleSekarang = function() {
                 }, null, { forceRefresh: true, ttlMs: 0 });
             }
 
-            // 3. Pasang Perisai 6 jam bagi Defender jika pertahanannya kalah / rusak >= 30%
+            // 3. Pasang Perisai 6 jam jika pertahanan kalah / rusak >= 30%
             if (stars > 0 || bt.destructionPct >= 30) {
-                let shieldEnd = Date.now() + (6 * 3600 * 1000);
+                let shieldEnd = nowTs + (6 * 3600 * 1000);
                 window.tulisDataRestFirebase(baseDef + "/shieldUntil", shieldEnd, "PUT");
                 if (defMemCd) defMemCd.shieldUntil = shieldEnd;
             }
+
+            // 4. Catat ke Log Bertahan Defender
+            let defEntry = {
+                id: "def_" + nowTs + "_" + Math.floor(Math.random() * 999),
+                attackerKey: myCleanKey,
+                who: myDisplayName,
+                stars: stars,
+                pct: bt.destructionPct,
+                trophy: defenderTrophyDelta,
+                photon: -stolenPhoton,
+                ts: nowTs
+            };
+            window.bacaDataRestFirebase(baseDef + "/defenseLogs", function(curLogs) {
+                let arr = Array.isArray(curLogs) ? curLogs : (curLogs ? Object.values(curLogs).filter(Boolean) : []);
+                arr.unshift(defEntry);
+                if (arr.length > 25) arr = arr.slice(0, 25);
+                window.tulisDataRestFirebase(baseDef + "/defenseLogs", arr, "PUT");
+                if (defMemCd) defMemCd.defenseLogs = arr;
+            }, null, { forceRefresh: true, ttlMs: 0 });
         }
     }
 
@@ -4269,164 +4463,6 @@ window.akhiriPerangCastleSekarang = function() {
         storedAdded: addedPhoton, wastedPhoton: wastedPhoton,
         xp: xpGain, trophy: trophyDelta, defenderTrophyDelta: defenderTrophyDelta
     };
-    if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld(stars > 0 ? "levelup" : "error");
-    window.renderMyCastleUI(false);
-};
-
-window.pilihUnitDeployCastle = function(unitId) {
-    let bt = window._castleBattle;
-    if (!bt || bt.finished) return;
-    bt.selectedUnitId = unitId;
-    document.querySelectorAll(".mc2-dep-slot").forEach(function(b) { b.classList.toggle("active", b.id === "mc2-dep-" + unitId); });
-};
-
-window.terjunkanSatuUnitDiKoordinat = function(clientX, clientY) {
-    let bt = window._castleBattle;
-    if (!bt || !bt.running || bt.finished) return;
-    let cvs = document.getElementById("mc2-battle-canvas");
-    if (!cvs) return;
-
-    let uId = bt.selectedUnitId;
-    if (!uId || (Number(bt.reserve[uId]) || 0) <= 0) {
-        let next = (bt.broughtUnits || []).find(function(x) { return (Number(bt.reserve[x.id]) || 0) > 0; });
-        if (!next) { window.stopDeployCastle(); return; }
-        uId = next.id;
-        window.pilihUnitDeployCastle(uId);
-    }
-
-    let rect = cvs.getBoundingClientRect();
-    let isRot = document.body.classList.contains("world-force-rotated");
-    let nx = isRot ? ((clientY - rect.top) / Math.max(1, rect.height)) : ((clientX - rect.left) / Math.max(1, rect.width));
-    let ny = isRot ? ((rect.right - clientX) / Math.max(1, rect.width)) : ((clientY - rect.top) / Math.max(1, rect.height));
-    let x = Math.max(12, Math.min(988, nx * 1000));
-    let y = Math.max(12, Math.min(788, ny * 800));
-
-    let gx = Math.max(0, Math.min(49, Math.floor(x / bt.tilePx)));
-    let gy = Math.max(0, Math.min(39, Math.floor(y / bt.tilePx)));
-    if (bt.noDeployGrid && bt.noDeployGrid[gy * 50 + gx]) {
-        bt.redFlash = 0.55;
-        return;
-    }
-
-    let cfg = window.MY_CASTLE_ARMY.find(function(u) { return u.id === uId; });
-    if (!cfg) return;
-    let tLv = (bt.troopLevels && bt.troopLevels[uId]) ? bt.troopLevels[uId] : 1;
-    let st = window.hitungStatPasukanLv(cfg, tLv);
-
-    bt.reserve[uId]--;
-    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
-    if (lb && lb.myWorldData && lb.myWorldData.castleData && lb.myWorldData.castleData.army) {
-        let rem = Math.max(0, (Number(lb.myWorldData.castleData.army[uId]) || 0) - 1);
-        if (rem <= 0) delete lb.myWorldData.castleData.army[uId];
-        else lb.myWorldData.castleData.army[uId] = rem;
-    }
-
-    let tPx = bt.tilePx;
-    bt.troops.push({
-        id: "trp_" + Date.now() + "_" + Math.random(),
-        unitId: uId, cfg: cfg, level: tLv,
-        sprite: window.ambilSpriteCastle("u10_" + uId, function() { return window.bangunSVGPasukanCastle(uId, 68); }),
-        x: x + (Math.random() * 8 - 4), y: y + (Math.random() * 8 - 4),
-        hp: st.hp, maxHp: st.hp, dmg: st.dmg, healAmt: st.healAmt,
-        speedPx: cfg.speed * tPx, rangePx: cfg.range * tPx, splashPx: (cfg.splash || 0) * tPx,
-        cooldown: 0, phase: Math.random() * 6, lunge: 0, slowTimer: 0, facingRight: x < 500
-    });
-    bt.effects.push({ type: "ring", x: x, y: y, r: 22, col: cfg.isAir ? "#38bdf8" : "#4ade80", life: 0.35, maxLife: 0.35 });
-
-    if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld("click");
-    let qtyEl = document.getElementById("mc2-dep-qty-" + uId);
-    let btnEl = document.getElementById("mc2-dep-" + uId);
-    if (qtyEl) qtyEl.textContent = "x" + bt.reserve[uId];
-    if (btnEl && bt.reserve[uId] <= 0) {
-        btnEl.disabled = true; btnEl.classList.remove("active");
-        let nxt = (bt.broughtUnits || []).find(function(item) { return (Number(bt.reserve[item.id]) || 0) > 0; });
-        if (nxt) window.pilihUnitDeployCastle(nxt.id);
-    }
-};
-
-window.mulaiDeployCastle = function(e) {
-    if (e) e.preventDefault();
-    let cx = e.clientX, cy = e.clientY;
-    window.terjunkanSatuUnitDiKoordinat(cx, cy);
-    clearInterval(window._castleDeployHoldTimer);
-    window._castleDeployHoldTimer = setInterval(function() { window.terjunkanSatuUnitDiKoordinat(cx, cy); }, 210);
-};
-
-window.stopDeployCastle = function() {
-    clearInterval(window._castleDeployHoldTimer);
-    window._castleDeployHoldTimer = null;
-};
-
-window.akhiriPerangCastleSekarang = function() {
-    let bt = window._castleBattle;
-    if (!bt || bt.finished) return;
-    bt.running = false;
-    bt.finished = true;
-    window.hentikanLoopBattleCastle();
-
-    let stars = 0;
-    if (bt.destructionPct >= 50) stars++;
-    if (bt.thDestroyed) stars++;
-    if (bt.destructionPct >= 100) stars = 3;
-
-    let maxLoot = Number(bt.maxLootPhoton) || 0;
-    let stolenPhoton = 0, xpGain = 0, trophyDelta = 0;
-    if (stars === 0) {
-        if (bt.destructionPct > 0) {
-            stolenPhoton = Math.min(Math.round(maxLoot * 0.05), Math.max(10, Math.round(maxLoot * 0.05 * (bt.destructionPct / 45))));
-            xpGain = Math.max(5, Math.round(bt.rewardXp * 0.10));
-        }
-        trophyDelta = -8;
-    } else if (stars === 1) { stolenPhoton = Math.round(maxLoot * 0.45); xpGain = Math.round(bt.rewardXp * 0.50); trophyDelta = Math.round(bt.trophyGain * 0.4); }
-    else if (stars === 2) { stolenPhoton = Math.round(maxLoot * 0.75); xpGain = Math.round(bt.rewardXp * 0.75); trophyDelta = Math.round(bt.trophyGain * 0.75); }
-    else { stolenPhoton = maxLoot; xpGain = bt.rewardXp; trophyDelta = bt.trophyGain; }
-
-    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
-    let addedPhoton = stolenPhoton, wastedPhoton = 0;
-    if (lb && lb.myWorldData && lb.myWorldData.castleData) {
-        let cd = lb.myWorldData.castleData;
-        if (stars > 0) cd.wins++; else cd.losses++;
-        cd.trophies = Math.max(0, (Number(cd.trophies) || 0) + trophyDelta);
-        if (bt.mode === "ai" && bt.destructionPct >= 100 && bt.stageKey) {
-            if (!Array.isArray(cd.clearedTargets)) cd.clearedTargets = [];
-            if (cd.clearedTargets.indexOf(bt.stageKey) === -1) cd.clearedTargets.push(bt.stageKey);
-        }
-        if (stolenPhoton > 0 && !window.apakahAdminCastle()) {
-            let maxCap = window.hitungKapasitasFotonCastle(cd);
-            let curP = Math.max(0, Math.round(Number(cd.photon) || 0));
-            let freeSp = Math.max(0, maxCap - curP);
-            addedPhoton = Math.min(stolenPhoton, freeSp);
-            wastedPhoton = Math.max(0, stolenPhoton - addedPhoton);
-            cd.photon = curP + addedPhoton;
-        }
-        if (xpGain > 0) { lb.xpTotal = (Number(lb.xpTotal) || 0) + xpGain; lb.xp = lb.xpTotal; }
-        window.simpanCastleDataAman(lb);
-        if (typeof window.perbaruiTampilanSaldoXPPet === "function") window.perbaruiTampilanSaldoXPPet();
-        if (typeof window.perbaruiUIHeaderProfilSiswa === "function") window.perbaruiUIHeaderProfilSiswa();
-        window.perbaruiBadgeMyWorld();
-    }
-
-    if (bt.mode === "pvp" && bt.targetUserKey && stolenPhoton > 0 && !window.apakahAdminCastle()) {
-        let defKey = bt.targetUserKey;
-        let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
-        let baseDef = "data_guru/" + guru + "/leaderboard_siswa/" + defKey + "/myWorldData/castleData";
-        let shieldEnd = Date.now() + (6 * 3600 * 1000);
-        if (typeof window.bacaDataRestFirebase === "function" && typeof window.tulisDataRestFirebase === "function") {
-            window.bacaDataRestFirebase(baseDef + "/photon", function(curDefVal) {
-                let curD = Math.max(0, Math.round(Number(curDefVal !== null && curDefVal !== undefined ? curDefVal : bt.targetStoredPhoton) || 0));
-                let sisaD = Math.max(0, curD - stolenPhoton);
-                window.tulisDataRestFirebase(baseDef + "/photon", sisaD, "PUT");
-                window.tulisDataRestFirebase(baseDef + "/shieldUntil", shieldEnd, "PUT");
-                if (window.leaderboardSiswaData && window.leaderboardSiswaData[defKey] && window.leaderboardSiswaData[defKey].myWorldData && window.leaderboardSiswaData[defKey].myWorldData.castleData) {
-                    window.leaderboardSiswaData[defKey].myWorldData.castleData.photon = sisaD;
-                    window.leaderboardSiswaData[defKey].myWorldData.castleData.shieldUntil = shieldEnd;
-                }
-            }, null, { forceRefresh: true, ttlMs: 0 });
-        }
-    }
-
-    bt.stars = stars;
-    bt.resultInfo = { stars: stars, pct: bt.destructionPct, photon: stolenPhoton, storedAdded: addedPhoton, wastedPhoton: wastedPhoton, xp: xpGain, trophy: trophyDelta };
     if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld(stars > 0 ? "levelup" : "error");
     window.renderMyCastleUI(false);
 };
