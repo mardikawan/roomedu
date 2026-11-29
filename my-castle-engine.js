@@ -121,6 +121,16 @@ window.MY_CASTLE_THEMES = [
             upAtp:     [0, 40,    85,    150,   240,    350,    480,    640,    820,     1050],
             ket: "Tabung penyimpan Foton (3×3). Maksimal 8 tabung di TH 10 (Total kapasitas hingga 22.000.000 Foton!)."
         },
+        photon_collector: {
+            id: "photon_collector", nama: "Mesin Produksi Foton", tipe: "collector", targetMode: "none", w: 2, h: 2, minTh: 1, maxLv: 10,
+            baseHp: 280, hpStep: 95, dmg: 0, range: 0, rate: 0, buildPhoton: 500,
+            prodByLv:  [0, 1,   2,   3,   4,   5,   10,  15,   20,   25,   30],
+            capByLv:   [0, 100, 200, 300, 400, 500, 700, 900,  1100, 1300, 1500],
+            upPhotons: [0, 800, 2000, 5000, 12000, 28000, 65000, 140000, 280000, 520000],
+            upSecs:    [0, 900, 2700, 7200, 14400, 28800, 43200, 64800,  86400,  129600],
+            upAtp:     [0, 25,  55,   100,  160,   240,   340,   460,    600,    780],
+            ket: "Penghasil Foton otomatis (2×2). Lv.1–5 (+1/m, +100 kap), Lv.6–10 (+5/m, +200 kap). Berhenti jika penuh sebelum diklaim!"
+        },
         army_camp: {
             id: "army_camp", nama: "Kamp Pasukan", tipe: "camp", targetMode: "none", w: 4, h: 4, minTh: 1, maxLv: 10,
             baseHp: 350, hpStep: 90, dmg: 0, range: 0, rate: 0, buildPhoton: 1250,
@@ -202,6 +212,7 @@ window.MY_CASTLE_MAX_BY_TH = {
     barracks:          [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     bio_lab:           [0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     photon_storage:    [2, 2, 3, 4, 4, 5, 6, 6, 7, 8],
+    photon_collector:  [2, 2, 2, 2, 3, 3, 3, 4, 6, 8],
     army_camp:         [1, 1, 2, 2, 2, 3, 3, 3, 4, 4],
     cell_wall:         [25, 50, 75, 100, 130, 165, 200, 235, 270, 300],
     root_cannon:       [1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
@@ -677,6 +688,9 @@ window.pasangCssMyCastleV10 = function() {
         ".mc2-upg-hammer { position:absolute; top:-9px; right:-6px; font-size:15px; z-index:15; pointer-events:none; animation:mc2HammerHit 0.55s ease-in-out infinite; transform-origin:bottom right; }" +
         "@keyframes mc2HammerHit { 0%, 100% { transform:rotate(12deg); } 50% { transform:rotate(-38deg); } }" +
         ".mc2-upg-timer-pill { position:absolute; top:-14px; left:50%; transform:translateX(-50%); z-index:16; background:#0f172a; color:#4ade80; border:1.5px solid #4ade80; border-radius:999px; padding:0 6px; font-size:8px; font-weight:900; white-space:nowrap; pointer-events:none; }" +
+        ".mc2-col-bubble { position:absolute; top:-16px; left:50%; transform:translateX(-50%); z-index:26; background:linear-gradient(180deg,#fef08a,#f59e0b); color:#451a03; border:1.5px solid #78350f; border-radius:999px; padding:1px 6px; font-family:'Poppins',sans-serif; font-size:8.5px; font-weight:900; white-space:nowrap; cursor:pointer; box-shadow:0 3px 8px rgba(0,0,0,0.35); animation:mc2ColFloat 1.5s ease-in-out infinite alternate; }" +
+        ".mc2-col-bubble.is-full { background:linear-gradient(180deg,#fde047,#ea580c); color:#ffffff; border-color:#fef9c3; }" +
+        "@keyframes mc2ColFloat { from { transform:translateX(-50%) translateY(0); } to { transform:translateX(-50%) translateY(-3px); } }" +
 
         /* HUD FIXED RINGKAS & PROPORSIONAL (TIDAK SALING TIMPA DI HP) */
         ".mc2-hud-top-left { position:absolute; top:6px; left:6px; z-index:260; display:flex; flex-direction:column; gap:3px; max-width:48%; }" +
@@ -1080,6 +1094,7 @@ window.prosesSelesaiUpgradeCastle = function(lb) {
             delete b.upgrading;
             if (b.type === "town_hall") cd.thLevel = b.level;
             if (b.type === "barracks") cd.barracksLevel = b.level;
+            if (b.type === "photon_collector") b.lastCollectAt = now;
             changed = true;
         }
     });
@@ -1101,6 +1116,81 @@ window.prosesSelesaiUpgradeCastle = function(lb) {
     return changed;
 };
 
+window.hitungFotonSiapKolektor = function(b) {
+    if (!b || b.type !== "photon_collector" || b.upgrading) return { ready: 0, cap: 100, rate: 1, full: false };
+    let cfg = window.MY_CASTLE_BUILDINGS.photon_collector;
+    let lv = Math.max(1, Math.min(10, Number(b.level) || 1));
+    let rate = (cfg && cfg.prodByLv && cfg.prodByLv[lv]) ? cfg.prodByLv[lv] : 1;
+    let cap = (cfg && cfg.capByLv && cfg.capByLv[lv]) ? cfg.capByLv[lv] : 100;
+    if (!b.lastCollectAt || isNaN(Number(b.lastCollectAt))) {
+        b.lastCollectAt = Date.now();
+        return { ready: 0, cap: cap, rate: rate, full: false };
+    }
+    let elapsedMin = Math.max(0, (Date.now() - Number(b.lastCollectAt)) / 60000);
+    let produced = Math.floor(elapsedMin * rate);
+    let ready = Math.min(cap, produced);
+    return { ready: ready, cap: cap, rate: rate, full: ready >= cap };
+};
+
+window.klaimFotonKolektor = function(uid, silentMode) {
+    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+    if (!lb) return 0;
+    let cd = lb.myWorldData.castleData;
+    let b = (cd.buildings || []).find(function(x) { return x && x.uid === uid && x.type === "photon_collector"; });
+    if (!b || b.upgrading) return 0;
+
+    let info = window.hitungFotonSiapKolektor(b);
+    if (info.ready <= 0) {
+        if (!silentMode) window.tampilkanToastCastle("☀️ Belum ada Foton yang siap diklaim.");
+        return 0;
+    }
+
+    let maxCap = window.hitungKapasitasFotonCastle(cd);
+    let curF = Math.max(0, Math.round(Number(cd.photon) || 0));
+    let freeSpace = window.apakahAdminCastle() ? info.ready : Math.max(0, maxCap - curF);
+
+    if (freeSpace <= 0) {
+        if (!silentMode) window.tampilkanToastCastle("⚠️ Penampung Foton penuh! Upgrade Penampung Foton dulu.");
+        return 0;
+    }
+
+    let taken = Math.min(info.ready, freeSpace);
+    let sisaDiMesin = info.ready - taken;
+    if (!window.apakahAdminCastle()) cd.photon = curF + taken;
+
+    // Jika hanya sebagian yang muat, pertahankan sisa foton di mesin; jika semua terambil, reset ke sekarang
+    b.lastCollectAt = sisaDiMesin > 0
+        ? (Date.now() - Math.floor((sisaDiMesin / Math.max(1, info.rate)) * 60000))
+        : Date.now();
+
+    if (!silentMode) {
+        window.simpanCastleDataAman(lb);
+        if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld("coin");
+        window.renderMyCastleUI(true);
+        window.tampilkanToastCastle("☀️ +" + taken.toLocaleString("id-ID") + " Foton berhasil diklaim!" + (sisaDiMesin > 0 ? (" (Sisa " + sisaDiMesin + " di mesin — gudang penuh)") : ""));
+    }
+    return taken;
+};
+
+window.klaimSemuaFotonKolektor = function() {
+    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+    if (!lb) return;
+    let cd = lb.myWorldData.castleData;
+    let totalTaken = 0;
+    (cd.buildings || []).forEach(function(b) {
+        if (b && b.type === "photon_collector" && !b.upgrading) {
+            totalTaken += window.klaimFotonKolektor(b.uid, true);
+        }
+    });
+    if (totalTaken > 0) {
+        window.simpanCastleDataAman(lb);
+        if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld("coin");
+        window.renderMyCastleUI(true);
+        window.tampilkanToastCastle("☀️ Total +" + totalTaken.toLocaleString("id-ID") + " Foton diklaim dari semua mesin!");
+    } else {
+        window.tampilkanToastCastle("⚠️ Belum ada Foton siap klaim atau Penampung Foton sudah penuh.");
+    }
+};
 // Pengaman Global agar Pet / Garden / Farm tidak pernah mereset castleData
 (function pasangPengamanGlobalSimpanLBCastle() {
     if (typeof window.simpanLeaderboardSiswaKeDB === "function" && !window.simpanLeaderboardSiswaKeDB._castleV10Safe) {
@@ -1233,6 +1323,21 @@ window.bangunSVGBangunanCastle = function(type, level, sizePx, conn) {
         let liq1 = lv >= 9 ? "#67e8f9" : (lv >= 7 ? "#e879f9" : "#fef08a");
         let liq2 = lv >= 9 ? "#0284c7" : (lv >= 7 ? "#7e22ce" : "#f59e0b");
         inner = ped + aura + '<ellipse cx="50" cy="78" rx="34" ry="11" fill="url(#mt_' + uid + ')" stroke="' + P.dark + '" stroke-width="2.8"/><rect x="20" y="24" width="60" height="52" rx="22" fill="rgba(255,255,255,0.28)" stroke="' + P.trim + '" stroke-width="3.2"/><rect x="24" y="' + fillY.toFixed(1) + '" width="52" height="' + fillH.toFixed(1) + '" rx="14" fill="' + liq2 + '" opacity="0.72"/><ellipse cx="50" cy="48" rx="20" ry="14" fill="' + liq1 + '"/><circle cx="42" cy="44" r="5" fill="#ffffff" opacity="0.85"/><line x1="33" y1="24" x2="33" y2="75" stroke="' + P.dark + '" stroke-width="2.8"/><line x1="67" y1="24" x2="67" y2="75" stroke="' + P.dark + '" stroke-width="2.8"/><rect x="24" y="21" width="52" height="8" rx="4" fill="url(#mt_' + uid + ')" stroke="' + P.dark + '" stroke-width="2.2"/><polygon points="50,4 40,21 60,21" fill="' + liq1 + '" stroke="' + P.dark + '" stroke-width="2"/>';
+    } else if (type === "photon_collector") {
+        let lensCol = lv >= 9 ? "#22d3ee" : (lv >= 6 ? "#fde047" : "#facc15");
+        inner = ped + aura +
+            '<rect x="18" y="66" width="64" height="18" rx="6" fill="url(#mt_' + uid + ')" stroke="' + P.dark + '" stroke-width="2.8"/>' +
+            '<rect x="30" y="72" width="40" height="6" rx="3" fill="' + lensCol + '" opacity="0.85"/>' +
+            '<!-- Panel Surya & Lensa Penangkap Cahaya 2.5D -->' +
+            '<polygon points="14,50 30,22 86,26 70,56" fill="#0f172a" stroke="' + P.trim + '" stroke-width="3" stroke-linejoin="round"/>' +
+            '<polygon points="20,47 33,26 80,29 67,52" fill="#0369a1"/>' +
+            '<line x1="27" y1="36" x2="74" y2="40" stroke="#38bdf8" stroke-width="1.8"/>' +
+            '<line x1="48" y1="27" x2="38" y2="50" stroke="#38bdf8" stroke-width="1.8"/>' +
+            '<line x1="64" y1="28" x2="54" y2="51" stroke="#38bdf8" stroke-width="1.8"/>' +
+            '<!-- Tabung Inti Foton di Tengah -->' +
+            '<circle cx="50" cy="40" r="11" fill="' + lensCol + '" stroke="#ffffff" stroke-width="2.4"/>' +
+            '<circle cx="47" cy="37" r="3.2" fill="#ffffff" opacity="0.9"/>' +
+            '<rect x="44" y="53" width="12" height="16" fill="url(#mt_' + uid + ')" stroke="' + P.dark + '" stroke-width="2"/>';
     } else if (type === "root_cannon") {
         inner = ped + aura + '<path d="M16,82 Q30,72 42,82 M58,82 Q70,72 84,82" fill="none" stroke="#15803d" stroke-width="5" stroke-linecap="round"/><circle cx="28" cy="73" r="12" fill="url(#mt_' + uid + ')" stroke="' + P.dark + '" stroke-width="3"/><circle cx="70" cy="73" r="12" fill="url(#mt_' + uid + ')" stroke="' + P.dark + '" stroke-width="3"/><path d="M16,44 C16,32 24,28 34,28 L78,32 C84,32 88,40 88,48 C88,56 84,64 78,64 L34,64 C24,64 16,58 16,44 Z" fill="url(#rf_' + uid + ')" stroke="' + P.dark + '" stroke-width="3"/><rect x="38" y="29" width="11" height="35" fill="url(#mt_' + uid + ')" stroke="' + P.dark + '" stroke-width="2"/><ellipse cx="81" cy="48" rx="7" ry="15" fill="#0f172a" stroke="' + P.trim + '" stroke-width="2.8"/>';
     } else if (type === "cactus_tower") {
@@ -1852,6 +1957,21 @@ window.tickTimerUpgradeDesaCastle = function() {
         if (rAtp) rAtp.textContent = window.hitungBiayaATPBypassRiset(cd.activeResearch).toLocaleString("id-ID");
         if (mapPill) mapPill.textContent = "🧪 " + window.formatTimerCastle(remR);
     }
+
+    (cd.buildings || []).forEach(function(b) {
+        if (!b || b.type !== "photon_collector" || b.upgrading) return;
+        let info = window.hitungFotonSiapKolektor(b);
+        let bub = document.querySelector('[data-mc2-col-uid="' + b.uid + '"]');
+        if (bub) {
+            bub.textContent = info.full ? ("☀️ PENUH (" + info.ready + ")") : ("☀️ +" + info.ready);
+            bub.classList.toggle("is-full", info.full);
+            bub.style.display = info.ready > 0 ? "block" : "none";
+        }
+        if (window.selectedCastleBldgUid === b.uid) {
+            let actClaim = document.getElementById("mc2-act-claim-val");
+            if (actClaim) actClaim.textContent = info.ready + "/" + info.cap;
+        }
+    });
 };
 
 window.bukaModalMyCastle = function(initialDrawer) {
@@ -2090,6 +2210,10 @@ window.renderMyCastleUI = function(preserveCam) {
         } else if (b.type === "bio_lab" && cd.activeResearch) {
             let remR = Math.max(0, Number(cd.activeResearch.endAt) - now);
             upgOverlay = '<div class="mc2-upg-timer-pill" data-mc2-lab-timer="1" style="border-color:#c084fc; color:#e9d5ff;">🧪 ' + window.formatTimerCastle(remR) + '</div>';
+        } else if (b.type === "photon_collector") {
+            let colInfo = window.hitungFotonSiapKolektor(b);
+            let safeColUid = String(b.uid).replace(/'/g, "\\'");
+            upgOverlay = '<button type="button" class="mc2-col-bubble' + (colInfo.full ? ' is-full' : '') + '" data-mc2-col-uid="' + b.uid + '" style="display:' + (colInfo.ready > 0 ? 'block' : 'none') + ';" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation(); window.klaimFotonKolektor(\'' + safeColUid + '\');">' + (colInfo.full ? ('☀️ PENUH (' + colInfo.ready + ')') : ('☀️ +' + colInfo.ready)) + '</button>';
         }
 
         let campTroopsHtml = "";
@@ -2153,12 +2277,14 @@ window.renderMyCastleUI = function(preserveCam) {
                 let canUp = selB.level < maxAllowed;
                 let upP = (cfg.upPhotons && cfg.upPhotons[selB.level]) ? cfg.upPhotons[selB.level] : 1000;
                 let upSec = (cfg.upSecs && cfg.upSecs[selB.level]) ? cfg.upSecs[selB.level] : 0;
+                let colSelInfo = selB.type === "photon_collector" ? window.hitungFotonSiapKolektor(selB) : null;
                 let extraStat = selB.type === "army_camp"
                     ? (' • ⛺ +' + (cfg.campCapBase + (selB.level - 1) * cfg.campCapStep) + ' Slot')
                     : (selB.type === "photon_storage"
                         ? (' • ☀️ Kap: ' + (cfg.capByLv[selB.level] || 10000).toLocaleString("id-ID"))
-                        : (dmgNow ? (' • 💥' + dmgNow) : (cfg.healAmt ? (' • 💚+' + (cfg.healAmt + (selB.level - 1) * (cfg.healStep || 0))) : '')));
-
+                        : (colSelInfo
+                            ? (' • ⚡' + colSelInfo.rate + '/m • ☀️ <b id="mc2-act-claim-val">' + colSelInfo.ready + '/' + colSelInfo.cap + '</b>')
+                            : (dmgNow ? (' • 💥' + dmgNow) : (cfg.healAmt ? (' • 💚+' + (cfg.healAmt + (selB.level - 1) * (cfg.healStep || 0))) : ''))));
                 let rowBtn = "";
                 if (selB.type === "cell_wall") {
                     let rowUids = window.cariBarisPagarTerhubung(cd.buildings, selB.uid);
@@ -2172,6 +2298,7 @@ window.renderMyCastleUI = function(preserveCam) {
                             ? '<button type="button" class="mc2-act-btn is-up" onclick="window.upgradeBangunanCastle(\'' + selB.uid + '\')">⬆️ Lv.' + (selB.level + 1) + ' (☀️' + upP.toLocaleString("id-ID") + (upSec > 0 ? (' • ⏱️' + window.formatTimerCastle(upSec * 1000)) : ' • Instan') + ')</button>'
                             : '<button type="button" class="mc2-act-btn is-disabled" disabled>' + (selB.level >= cfg.maxLv ? '★ MAX Lv.10' : '🔒 TH Lv.' + (selB.level + 1)) + '</button>') +
                         rowBtn +
+                        (selB.type === "photon_collector" ? '<button type="button" class="mc2-act-btn is-up" style="background:linear-gradient(180deg,#fde047,#f59e0b); color:#451a03;" onclick="window.klaimFotonKolektor(\'' + selB.uid + '\')">☀️ Klaim</button><button type="button" class="mc2-act-btn is-row" onclick="window.klaimSemuaFotonKolektor()">☀️ Semua</button>' : '') +
                         (selB.type === "barracks" ? '<button type="button" class="mc2-act-btn is-row" onclick="window.bukaDrawerCastle(\'army\')">⚔️ Latih</button>' : '') +
                         (selB.type === "bio_lab" ? '<button type="button" class="mc2-act-btn is-row" style="background:linear-gradient(180deg,#a855f7,#6b21a8);" onclick="window.bukaDrawerCastle(\'lab\')">🧪 Riset Pasukan</button>' : '') +
                     '</div>';
@@ -2717,7 +2844,9 @@ window.bangunPertahananCastle = function(type, qtyReq) {
     let lastUid = "";
     slots.forEach(function(s, idx) {
         let uid = "b_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 999);
-        cd.buildings.push({ uid: uid, type: type, gx: s.gx, gy: s.gy, level: 1 });
+        let objNew = { uid: uid, type: type, gx: s.gx, gy: s.gy, level: 1 };
+        if (type === "photon_collector") objNew.lastCollectAt = Date.now();
+        cd.buildings.push(objNew);
         lastUid = uid;
     });
     window.selectedCastleBldgUid = lastUid;
@@ -2755,6 +2884,10 @@ window.upgradeBangunanCastle = function(uid) {
         window.tampilkanToastCastle("⬆️ " + cfg.nama + " naik ke Lv." + b.level + "!");
     } else {
         let now = Date.now();
+        if (b.type === "photon_collector") {
+            window.klaimFotonKolektor(b.uid, true);
+            b.lastCollectAt = now;
+        }
         b.upgrading = { startAt: now, endAt: now + (upSec * 1000), targetLv: b.level + 1 };
         if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld("click");
         window.tampilkanToastCastle("🔨 Upgrade " + cfg.nama + " ke Lv." + (b.level + 1) + " dimulai!");
@@ -2936,7 +3069,7 @@ window.bangunDrawerOverlayCastle = function(lb, wd, cd) {
             let bBanner = nxtB ? '<div class="mc2-target-row" style="background:#ecfdf5; border-color:#34d399;"><div><strong style="color:#065f46; font-size:12.5px;">🔨 Tukang Tambahan (Ke-' + (curB + 1) + ')</strong><div style="font-size:10.5px; color:#047857;">Bisa meng-upgrade ' + (curB + 1) + ' bangunan sekaligus!</div></div><button type="button" class="mypet-green-cta sm" style="width:auto; padding:6px 14px;" onclick="window.beliTukangTambahanCastle()">🧬 ' + nxtB.toLocaleString("id-ID") + ' ATP</button></div>' : '';
 
             let groups = [
-                { th: 1,  ids: ["photon_storage", "army_camp", "cell_wall", "root_cannon", "cactus_tower", "spore_mortar"] },
+                { th: 1,  ids: ["photon_collector", "photon_storage", "army_camp", "cell_wall", "root_cannon", "cactus_tower", "spore_mortar"] },
                 { th: 2,  ids: ["bio_lab", "spore_aa", "venus_trap", "thorn_spike"] },
                 { th: 3,  ids: ["eel_tesla", "acid_sprayer", "web_turret"] },
                 { th: 4,  ids: ["pollen_air", "jelly_shock", "sap_catapult"] },
@@ -3094,7 +3227,9 @@ window.bangunDrawerOverlayCastle = function(lb, wd, cd) {
         sub = "Saldo ATP kamu: " + (Number(cd.atp) || 0).toLocaleString("id-ID") + " ATP • Transfer GoPay lalu upload bukti ke Google Drive!";
         let payCfg = window.MY_CASTLE_PAYMENT_CONFIG;
         let selPkg = payCfg.paket.find(function(p) { return p.id === window._castleTopupSelectedPkg; }) || payCfg.paket[0];
+        let eventTopupBanner = (typeof window.bangunHTMLKartuEventPGRuangLatihan === "function") ? window.bangunHTMLKartuEventPGRuangLatihan(true) : "";
         innerHtml =
+            eventTopupBanner +
             '<div class="mc2-cards-grid">' + payCfg.paket.map(function(p) {
                 return '<button type="button" class="mc2-item-card' + (p.id === selPkg.id ? ' is-picked-pkg' : '') + '" style="cursor:pointer; padding:8px;" onclick="window._castleTopupSelectedPkg=\'' + p.id + '\'; window.renderMyCastleUI(true);">' +
                     '<span class="cozy-tag ' + (p.tag ? 'green' : 'neutral') + '">' + (p.tag || p.label) + '</span><div style="font-size:24px;">🧬</div><div style="font-size:15px; font-weight:900; color:#065f46;">' + p.atp.toLocaleString("id-ID") + ' ATP</div><div style="font-size:12.5px; font-weight:900; color:#b45309;">Rp ' + p.hargaRp.toLocaleString("id-ID") + '</div></button>';
@@ -3521,19 +3656,34 @@ window.mulaiPerangCastle = function(mode, targetId) {
         return alert("✅ Benteng ini sudah kamu hancurkan 100% dan tidak dapat diserang lagi!");
     }
 
+    let totalTroops = Object.values(cd.army || {}).reduce(function(a, b) { return a + (Number(b) || 0); }, 0);
+    if (totalTroops <= 0) return alert("⚠️ Belum punya pasukan! Latih pasukan dulu di ⛺ Barak.");
+
+    let mustDropShield = false;
     if (mode === "pvp") {
         let defCd = window.leaderboardSiswaData && window.leaderboardSiswaData[targetId] && window.leaderboardSiswaData[targetId].myWorldData && window.leaderboardSiswaData[targetId].myWorldData.castleData;
         if (defCd && Number(defCd.shieldUntil) > Date.now()) return alert("🛡️ Kastil teman sedang dilindungi Perisai!");
         if (Number(cd.shieldUntil) > Date.now()) {
-            if (!confirm("🛡️ Menyerang kastil pemain lain akan membatalkan perisaimu. Lanjutkan?")) return;
-            cd.shieldUntil = 0;
-            window.simpanCastleDataAman(lb);
+            if (!confirm("🛡️ Konsekuensi menyerang pemain lain: Perisaimu yang sedang aktif (" + window.formatTimerCastle(cd.shieldUntil - Date.now()) + ") akan langsung HILANG!\n\nTetap lanjut menyerang?")) return;
+            mustDropShield = true;
         }
     }
 
-    let totalTroops = Object.values(cd.army || {}).reduce(function(a, b) { return a + (Number(b) || 0); }, 0);
-    if (totalTroops <= 0) return alert("⚠️ Belum punya pasukan! Latih pasukan dulu di ⛺ Barak.");
     if (!window.pakaiStaminaWorld(15, "menyerang kastil")) return;
+
+    if (mustDropShield) {
+        cd.shieldUntil = 0;
+        let rawU = String(sessionStorage.getItem("username") || "").trim();
+        let myKey = (typeof window.normalisasiKeySiswaPet === "function") ? window.normalisasiKeySiswaPet(rawU) : rawU.toLowerCase();
+        if (window.leaderboardSiswaData && window.leaderboardSiswaData[myKey] && window.leaderboardSiswaData[myKey].myWorldData && window.leaderboardSiswaData[myKey].myWorldData.castleData) {
+            window.leaderboardSiswaData[myKey].myWorldData.castleData.shieldUntil = 0;
+        }
+        window.simpanCastleDataAman(lb);
+        if (!window.apakahAdminCastle() && myKey && typeof window.tulisDataRestFirebase === "function") {
+            let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
+            window.tulisDataRestFirebase("data_guru/" + guru + "/leaderboard_siswa/" + myKey + "/myWorldData/castleData/shieldUntil", 0, "PUT");
+        }
+    }
 
     let targetName = "", storedPhoton = 2400, rewardXp = 65, trophyGain = 15, targetTheme = "default", srcBuildings = [];
     if (mode === "pvp" && window.leaderboardSiswaData && window.leaderboardSiswaData[targetId]) {
@@ -4349,4 +4499,318 @@ window.gambarKanvasPerangCastleV10 = function(bt) {
         setTimeout(window.sisipkanTombolATPDiModalPengaturanSiswa, 1000);
     });
     document.addEventListener("click", function() { setTimeout(window.sisipkanTombolATPDiModalPengaturanSiswa, 120); });
+})();
+
+// =========================================================================
+// 16. EVENT RUANG LATIHAN -> HADIAH ATP MY CASTLE
+//     - Periode: 29 Nov 2026 12:00 WIB s.d. 3 Des 2026 08:00 WIB
+//     - 200 PG Benar = +100 ATP | 500 PG Benar = +200 ATP
+// =========================================================================
+window.MY_CASTLE_PG_EVENT_CONFIG = {
+    id: "eventPgNov2026",
+    judul: "Event Latihan PG -> ATP My Castle",
+    startMs: new Date("2026-11-29T12:00:00+07:00").getTime(),
+    endMs:   new Date("2026-12-03T08:00:00+07:00").getTime(),
+    milestones: [
+        { key: "claimed200", target: 200, atp: 300, label: "200 PG Benar" },
+        { key: "claimed500", target: 500, atp: 400, label: "500 PG Benar" } // Ubah ke 200 jika ingin total 500 ATP
+    ]
+};
+
+window._mcPgEventState = {
+    lastDirectAt: 0,
+    cloudSyncedKey: "",
+    lastObservedPg: null
+};
+
+window.statusWaktuEventPGCastle = function() {
+    let cfg = window.MY_CASTLE_PG_EVENT_CONFIG;
+    let now = Date.now();
+    if (now < cfg.startMs) return { phase: "upcoming", remMs: cfg.startMs - now };
+    if (now <= cfg.endMs)  return { phase: "active",   remMs: cfg.endMs - now };
+    return { phase: "ended", remMs: 0 };
+};
+
+window.ambilKeyBackupEventPGCastle = function(cleanKey) {
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
+    return "mc_evt_pg_nov26_" + guru + "_" + cleanKey;
+};
+
+window.ambilDataEventPGCastleSiswa = function(rawU) {
+    let uName = String(rawU || sessionStorage.getItem("username") || "").trim();
+    if (!uName) return null;
+    let cleanKey = (typeof window.normalisasiKeySiswaPet === "function") ? window.normalisasiKeySiswaPet(uName) : uName.toLowerCase();
+    let lb = (typeof window.pastikanDataV9Expansion === "function") ? window.pastikanDataV9Expansion(uName) : (window.leaderboardSiswaData ? window.leaderboardSiswaData[cleanKey] : null);
+    if (!lb) return null;
+
+    if (!lb.myWorldData) lb.myWorldData = {};
+    if (!lb.myWorldData.castleData) window.pastikanStrukturCastleData(lb.myWorldData);
+    let cd = lb.myWorldData.castleData;
+    let evKey = window.MY_CASTLE_PG_EVENT_CONFIG.id;
+
+    let memEv = (cd[evKey] && typeof cd[evKey] === "object") ? cd[evKey] : null;
+    let locEv = null;
+    try {
+        let rawL = localStorage.getItem(window.ambilKeyBackupEventPGCastle(cleanKey));
+        if (rawL) locEv = JSON.parse(rawL);
+    } catch (e) {}
+
+    let merged = {
+        pgBenar: Math.max(0, Number(memEv && memEv.pgBenar) || 0, Number(locEv && locEv.pgBenar) || 0),
+        claimed200: Boolean((memEv && memEv.claimed200) || (locEv && locEv.claimed200)),
+        claimed500: Boolean((memEv && memEv.claimed500) || (locEv && locEv.claimed500)),
+        updatedAt: Math.max(Number(memEv && memEv.updatedAt) || 0, Number(locEv && locEv.updatedAt) || 0)
+    };
+    cd[evKey] = merged;
+    return { lb: lb, cd: cd, ev: merged, cleanKey: cleanKey };
+};
+
+window.simpanProgresEventPGCastleKeServer = function(pack) {
+    if (!pack || !pack.ev || !pack.cleanKey) return;
+    pack.ev.updatedAt = Date.now();
+    try { localStorage.setItem(window.ambilKeyBackupEventPGCastle(pack.cleanKey), JSON.stringify(pack.ev)); } catch (e) {}
+
+    if (window.apakahAdminCastle()) return;
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
+    let evKey = window.MY_CASTLE_PG_EVENT_CONFIG.id;
+    if (typeof window.tulisDataRestFirebase === "function") {
+        window.tulisDataRestFirebase("data_guru/" + guru + "/leaderboard_siswa/" + pack.cleanKey + "/myWorldData/castleData/" + evKey, pack.ev, "PUT");
+    }
+};
+
+window.prosesKlaimHadiahEventPGCastle = function(pack, silent) {
+    if (!pack || !pack.ev) return 0;
+    let cfg = window.MY_CASTLE_PG_EVENT_CONFIG;
+    let totalAtpBaru = 0;
+    let rincian = [];
+
+    cfg.milestones.forEach(function(ms) {
+        if (pack.ev.pgBenar >= ms.target && !pack.ev[ms.key]) {
+            pack.ev[ms.key] = true;
+            totalAtpBaru += ms.atp;
+            rincian.push(ms.label + " (+" + ms.atp + " ATP)");
+        }
+    });
+
+    if (totalAtpBaru <= 0) return 0;
+
+    window.simpanProgresEventPGCastleKeServer(pack);
+
+    if (!window.apakahAdminCastle()) {
+        if (typeof window.kirimATPPermanenKeSiswaDB === "function") {
+            window.kirimATPPermanenKeSiswaDB(pack.cleanKey, totalAtpBaru, function(nextAtp) {
+                pack.cd.atp = nextAtp;
+                if (window._mcCastleGoodCache && window._mcCastleGoodCache[pack.cleanKey]) {
+                    window._mcCastleGoodCache[pack.cleanKey].atp = nextAtp;
+                }
+                try { localStorage.setItem(window.ambilKeyBackupCastle(pack.cleanKey), JSON.stringify(pack.cd)); } catch (e) {}
+                if (window.isMyCastleModalOpen && !window._castleBattle) window.renderMyCastleUI(true);
+            });
+        } else {
+            pack.cd.atp = (Number(pack.cd.atp) || 0) + totalAtpBaru;
+            window.simpanCastleDataAman(pack.lb);
+        }
+    }
+
+    if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld("levelup");
+    if (!silent) {
+        let pesan = "🎉 Selamat! Target Event Ruang Latihan tercapai: " + rincian.join(" & ") + " sudah masuk ke My Castle!";
+        if (window.isMyCastleModalOpen && typeof window.tampilkanToastCastle === "function") {
+            window.tampilkanToastCastle(pesan);
+        } else {
+            alert(pesan);
+        }
+    }
+    window.segarkanBannerEventPGCastle();
+    return totalAtpBaru;
+};
+
+// FUNGSI UTAMA: Panggil window.catatPGBenarEventCastle(1) saat siswa menjawab PG dengan BENAR di Ruang Latihan
+window.catatPGBenarEventCastle = function(jumlahBenar) {
+    let stat = sessionStorage.getItem("statusLogin");
+    if (stat !== "siswa" && stat !== "admin") return false;
+    let stW = window.statusWaktuEventPGCastle();
+    if (stW.phase !== "active") return false;
+
+    let add = Math.max(1, parseInt(jumlahBenar, 10) || 1);
+    let pack = window.ambilDataEventPGCastleSiswa();
+    if (!pack) return false;
+
+    window._mcPgEventState.lastDirectAt = Date.now();
+    pack.ev.pgBenar = (Number(pack.ev.pgBenar) || 0) + add;
+    window.simpanProgresEventPGCastleKeServer(pack);
+    window.prosesKlaimHadiahEventPGCastle(pack, false);
+    window.segarkanBannerEventPGCastle();
+    return true;
+};
+
+window.sinkronEventPGCastleDariCloud = function() {
+    let rawU = String(sessionStorage.getItem("username") || "").trim();
+    if (!rawU || window.apakahAdminCastle()) return;
+    let cleanKey = (typeof window.normalisasiKeySiswaPet === "function") ? window.normalisasiKeySiswaPet(rawU) : rawU.toLowerCase();
+    if (window._mcPgEventState.cloudSyncedKey === cleanKey) return;
+    window._mcPgEventState.cloudSyncedKey = cleanKey;
+
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
+    let evKey = window.MY_CASTLE_PG_EVENT_CONFIG.id;
+    if (typeof window.bacaDataRestFirebase !== "function") return;
+
+    window.bacaDataRestFirebase("data_guru/" + guru + "/leaderboard_siswa/" + cleanKey + "/myWorldData/castleData/" + evKey, function(cloudEv) {
+        if (!cloudEv || typeof cloudEv !== "object") return;
+        let pack = window.ambilDataEventPGCastleSiswa(rawU);
+        if (!pack) return;
+        pack.ev.pgBenar = Math.max(pack.ev.pgBenar, Number(cloudEv.pgBenar) || 0);
+        pack.ev.claimed200 = Boolean(pack.ev.claimed200 || cloudEv.claimed200);
+        pack.ev.claimed500 = Boolean(pack.ev.claimed500 || cloudEv.claimed500);
+        try { localStorage.setItem(window.ambilKeyBackupEventPGCastle(cleanKey), JSON.stringify(pack.ev)); } catch (e) {}
+        window.prosesKlaimHadiahEventPGCastle(pack, true);
+        window.segarkanBannerEventPGCastle();
+    }, null, { forceRefresh: true, ttlMs: 0 });
+};
+
+window.bangunHTMLKartuEventPGRuangLatihan = function(isInsideCastle) {
+    let cfg = window.MY_CASTLE_PG_EVENT_CONFIG;
+    let stW = window.statusWaktuEventPGCastle();
+    let pack = window.ambilDataEventPGCastleSiswa();
+    let pg = pack ? (Number(pack.ev.pgBenar) || 0) : 0;
+    let c200 = Boolean(pack && pack.ev.claimed200);
+    let c500 = Boolean(pack && pack.ev.claimed500);
+    let pct = Math.min(100, Math.round((pg / 500) * 100));
+
+    let badgeWaktu = "";
+    if (stW.phase === "upcoming") {
+        badgeWaktu = '<span style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:999px; font-size:10px; font-weight:800;">⏳ Mulai dalam ' + window.formatTimerCastle(stW.remMs) + '</span>';
+    } else if (stW.phase === "active") {
+        badgeWaktu = '<span style="background:#dcfce7; color:#166534; padding:2px 8px; border-radius:999px; font-size:10px; font-weight:800;">🔥 Aktif • Sisa ' + window.formatTimerCastle(stW.remMs) + '</span>';
+    } else {
+        badgeWaktu = '<span style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:999px; font-size:10px; font-weight:800;">⏹️ Event Berakhir</span>';
+    }
+
+    let atp200 = cfg.milestones[0].atp;
+    let atp500 = cfg.milestones[1].atp;
+
+    let pill200 = c200
+        ? '<span style="background:#16a34a; color:#ffffff; padding:3px 9px; border-radius:8px; font-size:10.5px; font-weight:800;">✅ 200 PG -> +' + atp200 + ' ATP Diterima</span>'
+        : (pg >= 200
+            ? '<button type="button" onclick="window.prosesKlaimHadiahEventPGCastle(window.ambilDataEventPGCastleSiswa(), false)" style="border:none; background:#f59e0b; color:#451a03; padding:3px 9px; border-radius:8px; font-size:10.5px; font-weight:900; cursor:pointer;">🎁 Klaim +' + atp200 + ' ATP</button>'
+            : '<span style="background:#ffffff; color:#065f46; border:1px solid #86efac; padding:3px 9px; border-radius:8px; font-size:10.5px; font-weight:800;">🎯 200 PG -> +' + atp200 + ' ATP</span>');
+
+    let pill500 = c500
+        ? '<span style="background:#16a34a; color:#ffffff; padding:3px 9px; border-radius:8px; font-size:10.5px; font-weight:800;">✅ 500 PG -> +' + atp500 + ' ATP Diterima</span>'
+        : (pg >= 500
+            ? '<button type="button" onclick="window.prosesKlaimHadiahEventPGCastle(window.ambilDataEventPGCastleSiswa(), false)" style="border:none; background:#f59e0b; color:#451a03; padding:3px 9px; border-radius:8px; font-size:10.5px; font-weight:900; cursor:pointer;">🎁 Klaim +' + atp500 + ' ATP</button>'
+            : '<span style="background:#ffffff; color:#581c87; border:1px solid #d8b4fe; padding:3px 9px; border-radius:8px; font-size:10.5px; font-weight:800;">🏆 500 PG -> +' + atp500 + ' ATP</span>');
+
+    return '<div class="mc2-pg-event-card" style="background:linear-gradient(135deg,#ecfdf5,#fefce8,#f3e8ff); border:2px solid #10b981; border-radius:12px; padding:10px 12px; margin:' + (isInsideCastle ? '0 0 6px 0' : '10px 0') + '; font-family:\'Poppins\',sans-serif; box-shadow:0 4px 12px rgba(6,95,70,0.12);">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">' +
+            '<div style="font-size:12.5px; font-weight:900; color:#065f46;">🧬 ' + cfg.judul + '</div>' +
+            badgeWaktu +
+        '</div>' +
+        '<div style="font-size:10.5px; color:#475569; margin:3px 0 6px 0; font-weight:700;">Berlaku: 29 Nov 2026 (12.00 WIB) – 3 Des 2026 (08.00 WIB) • Progres kamu: <b style="color:#0f172a;">' + pg.toLocaleString("id-ID") + ' / 500 PG Benar</b></div>' +
+        '<div style="width:100%; height:9px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-bottom:7px; border:1px solid #cbd5e1;">' +
+            '<div style="width:' + pct + '%; height:100%; background:linear-gradient(90deg,#10b981,#f59e0b,#8b5cf6); transition:width 0.3s;"></div>' +
+        '</div>' +
+        '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' + pill200 + pill500 + '</div>' +
+    '</div>';
+};
+
+window.segarkanBannerEventPGCastle = function() {
+    let host = document.getElementById("mc2-event-pg-latihan-slot");
+    if (host) {
+        let stW = window.statusWaktuEventPGCastle();
+        // Sembunyikan otomatis 24 jam setelah event berakhir jika sudah diklaim semua
+        let pack = window.ambilDataEventPGCastleSiswa();
+        let allClaimed = Boolean(pack && pack.ev.claimed200 && pack.ev.claimed500);
+        if (stW.phase === "ended" && allClaimed && Date.now() > window.MY_CASTLE_PG_EVENT_CONFIG.endMs + 86400000) {
+            host.innerHTML = "";
+        } else {
+            host.innerHTML = window.bangunHTMLKartuEventPGRuangLatihan(false);
+        }
+    }
+};
+
+window.sisipkanBannerEventKeRuangLatihan = function() {
+    let stat = sessionStorage.getItem("statusLogin");
+    if (stat !== "siswa" && stat !== "admin") return;
+    window.sinkronEventPGCastleDariCloud();
+
+    if (document.getElementById("mc2-event-pg-latihan-slot")) {
+        window.segarkanBannerEventPGCastle();
+        return;
+    }
+
+    // Cari wadah Ruang Latihan secara otomatis
+    let targetEl = document.getElementById("ruang-latihan") ||
+                   document.getElementById("panel-latihan") ||
+                   document.getElementById("halaman-latihan") ||
+                   document.getElementById("section-latihan") ||
+                   document.getElementById("latihan-soal-section") ||
+                   document.getElementById("container-latihan");
+
+    if (!targetEl) {
+        let headings = document.querySelectorAll("h1, h2, h3, .card-title, .section-title");
+        for (let i = 0; i < headings.length; i++) {
+            let txt = (headings[i].textContent || "").toLowerCase();
+            if (txt.indexOf("ruang latihan") !== -1 || txt.indexOf("latihan soal") !== -1) {
+                targetEl = headings[i].parentElement;
+                break;
+            }
+        }
+    }
+
+    if (!targetEl) return;
+    let slot = document.createElement("div");
+    slot.id = "mc2-event-pg-latihan-slot";
+    targetEl.insertBefore(slot, targetEl.firstChild);
+    window.segarkanBannerEventPGCastle();
+};
+
+// Deteksi otomatis penambahan PG Benar via simpanLeaderboardSiswaKeDB (cadangan bila lupa pasang 1 baris hook)
+(function pasangHookOtomatisEventPGCastle() {
+    function ekstrakNilaiPG(obj) {
+        if (!obj || typeof obj !== "object") return null;
+        let kandidat = ["pgBenar", "soalPG", "jumlahPG", "pg", "totalPG", "latihanPG"];
+        for (let i = 0; i < kandidat.length; i++) {
+            if (typeof obj[kandidat[i]] === "number" && !isNaN(obj[kandidat[i]])) return obj[kandidat[i]];
+        }
+        if (obj.eventSAS && typeof obj.eventSAS.pg === "number") return obj.eventSAS.pg;
+        return null;
+    }
+
+    if (typeof window.simpanLeaderboardSiswaKeDB === "function" && !window.simpanLeaderboardSiswaKeDB._v10PgEvent) {
+        let origSave = window.simpanLeaderboardSiswaKeDB;
+        window.simpanLeaderboardSiswaKeDB = function(userKey, lbObj) {
+            try {
+                let stW = window.statusWaktuEventPGCastle();
+                let curU = String(sessionStorage.getItem("username") || "").trim().toLowerCase();
+                let ck = (typeof window.normalisasiKeySiswaPet === "function") ? window.normalisasiKeySiswaPet(userKey) : String(userKey || "").trim().toLowerCase();
+                if (stW.phase === "active" && curU && ck === curU && lbObj) {
+                    let curPg = ekstrakNilaiPG(lbObj);
+                    if (curPg !== null) {
+                        let prevPg = window._mcPgEventState.lastObservedPg;
+                        window._mcPgEventState.lastObservedPg = curPg;
+                        let baruSajaCatatManual = (Date.now() - (window._mcPgEventState.lastDirectAt || 0)) < 2500;
+                        if (prevPg !== null && curPg > prevPg && !baruSajaCatatManual) {
+                            let delta = curPg - prevPg;
+                            if (delta > 0 && delta <= 20) window.catatPGBenarEventCastle(delta);
+                        }
+                    }
+                }
+            } catch (e) {}
+            return origSave.apply(this, arguments);
+        };
+        window.simpanLeaderboardSiswaKeDB._v10PgEvent = true;
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        setTimeout(window.sisipkanBannerEventKeRuangLatihan, 800);
+    });
+    document.addEventListener("click", function() {
+        setTimeout(window.sisipkanBannerEventKeRuangLatihan, 160);
+    });
+    setInterval(function() {
+        if (!document.hidden && document.getElementById("mc2-event-pg-latihan-slot")) {
+            window.segarkanBannerEventPGCastle();
+        }
+    }, 30000);
 })();

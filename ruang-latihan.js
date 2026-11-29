@@ -1069,6 +1069,9 @@ window.pilihJawabanLatihanPG = function(soalIdx, labelPilihan, btnEl) {
     if (isCorrect) {
         window.sesiLatihanSiswa.skorTotal += 1;
         window.berikanHadiahLangsungPerSoalLatihan('PG', btnEl);
+        if (typeof window.catatPGBenarEventCastle === "function") {
+            window.catatPGBenarEventCastle(1);
+        }
     }
 
     document.querySelectorAll('.opsi-latihan-' + soalIdx).forEach(function(btn) {
@@ -1217,6 +1220,20 @@ window.pastikanBannerEventSASLatihanAda = function() {
 
     if (typeof window.bangunHtmlWidgetEventSAS === "function") {
         banner.innerHTML = window.bangunHtmlWidgetEventSAS();
+    }
+
+    let slotAtp = document.getElementById("mc2-event-pg-latihan-slot");
+    if (!slotAtp) {
+        slotAtp = document.createElement("div");
+        slotAtp.id = "mc2-event-pg-latihan-slot";
+        slotAtp.style.marginTop = "6px";
+        banner.after(slotAtp);
+    }
+    if (typeof window.sinkronEventPGCastleDariCloud === "function") {
+        window.sinkronEventPGCastleDariCloud();
+    }
+    if (typeof window.segarkanBannerEventPGCastle === "function") {
+        window.segarkanBannerEventPGCastle();
     }
 };
 

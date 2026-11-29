@@ -2344,7 +2344,95 @@ window.toggleDuaKolomBlok = function(idx) {
     if (window.simpanKeDB) window.simpanKeDB();
 };
 
+window.pasangCssResponsifContentBlockHP = function() {
+    if (document.getElementById('css-mobile-content-block-fix')) return;
+    let st = document.createElement('style');
+    st.id = 'css-mobile-content-block-fix';
+    st.textContent =
+        '@media (max-width: 768px) {' +
+            '#main-editor-wrapper {' +
+                'width: 100% !important; max-width: 100vw !important;' +
+                'padding-left: 8px !important; padding-right: 8px !important;' +
+                'box-sizing: border-box !important; overflow-x: hidden !important;' +
+            '}' +
+            '#home-three-col-layout, #home-three-col-layout.is-home-active {' +
+                'display: flex !important; flex-direction: column !important;' +
+                'width: 100% !important; max-width: 100% !important; min-width: 0 !important;' +
+                'gap: 12px !important; margin: 0 !important; padding: 0 !important;' +
+                'box-sizing: border-box !important;' +
+            '}' +
+            '#home-left-sidebar, #home-right-sidebar, #blocks-container {' +
+                'width: 100% !important; max-width: 100% !important; min-width: 0 !important;' +
+                'flex: 0 0 auto !important; margin: 0 !important; padding: 0 !important;' +
+                'box-sizing: border-box !important;' +
+            '}' +
+            '#blocks-container > .block-wrapper {' +
+                'width: 100% !important; max-width: 100% !important; min-width: 0 !important;' +
+                'margin-left: 0 !important; margin-right: 0 !important;' +
+                'box-sizing: border-box !important;' +
+            '}' +
+            '#blocks-container .a4-paper-wrapper,' +
+            '#blocks-container .dynamic-block-shell,' +
+            '#blocks-container .pdf-landscape-block,' +
+            '.home-side-card-wrap {' +
+                'width: 100% !important; max-width: 100% !important; min-width: 0 !important;' +
+                'height: auto !important; min-height: 0 !important; max-height: none !important;' +
+                'margin-left: 0 !important; margin-right: 0 !important;' +
+                'transform: none !important; box-sizing: border-box !important;' +
+            '}' +
+            '#blocks-container .block-collapse-bar {' +
+                'padding: 10px 12px !important; gap: 8px !important;' +
+                'width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;' +
+            '}' +
+            '#blocks-container .block-collapse-bar > button { flex-shrink: 0 !important; }' +
+            '#blocks-container .block-collapse-bar > div {' +
+                'min-width: 0 !important; font-size: 14px !important;' +
+                'overflow-wrap: anywhere !important; word-break: break-word !important;' +
+            '}' +
+            '#blocks-container .block-collapsible-area {' +
+                'width: 100% !important; max-width: 100% !important; min-width: 0 !important;' +
+                'height: auto !important; max-height: none !important; box-sizing: border-box !important;' +
+            '}' +
+            '#blocks-container .content-block,' +
+            '#blocks-container .a4-portrait-block,' +
+            '#blocks-container .dynamic-content-block,' +
+            '.home-side-editable {' +
+                'width: 100% !important; max-width: 100% !important; min-width: 0 !important;' +
+                'height: auto !important; min-height: 0 !important; max-height: none !important;' +
+                'margin-left: 0 !important; margin-right: 0 !important;' +
+                'box-sizing: border-box !important;' +
+                'overflow-wrap: anywhere !important; word-break: break-word !important;' +
+            '}' +
+            '#blocks-container .content-block[data-block-type="text"], .home-side-editable {' +
+                'padding: 14px 12px !important;' +
+            '}' +
+            '#blocks-container .content-block.two-columns-block { column-count: 1 !important; }' +
+            '#blocks-container .content-block table, .home-side-editable table {' +
+                'display: block !important; width: 100% !important; max-width: 100% !important;' +
+                'overflow-x: auto !important; -webkit-overflow-scrolling: touch !important;' +
+                'box-sizing: border-box !important;' +
+            '}' +
+            '#blocks-container .content-block img:not(.pdf-slide-bg),' +
+            '#blocks-container .content-block iframe,' +
+            '#blocks-container .content-block video,' +
+            '.home-side-editable img {' +
+                'max-width: 100% !important; height: auto !important;' +
+            '}' +
+            '#blocks-container .content-block mjx-container {' +
+                'max-width: 100% !important; overflow-x: auto !important; overflow-y: hidden !important;' +
+            '}' +
+            '#blocks-container .quiz-container, #blocks-container .quiz-question-card {' +
+                'width: 100% !important; max-width: 100% !important; padding: 12px !important;' +
+                'box-sizing: border-box !important;' +
+            '}' +
+        '}';
+    document.head.appendChild(st);
+};
+
+document.addEventListener('DOMContentLoaded', window.pasangCssResponsifContentBlockHP);
+
 window.renderBlocks = function() {
+    window.pasangCssResponsifContentBlockHP();
     // Jika Media (PDF Slide) atau Modul Interaktif baru ditambahkan ke akhir array, pindahkan tepat ke bawah blok aktif
     if (typeof window._pendingInsertAfterIdx === 'number' && window._pendingInsertAfterIdx >= 0 && window.contentBlocksData.length > 1) {
         let lastIdx = window.contentBlocksData.length - 1;
