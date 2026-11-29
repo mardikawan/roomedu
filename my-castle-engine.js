@@ -678,78 +678,90 @@ window.pasangCssMyCastleV10 = function() {
         "@keyframes mc2HammerHit { 0%, 100% { transform:rotate(12deg); } 50% { transform:rotate(-38deg); } }" +
         ".mc2-upg-timer-pill { position:absolute; top:-14px; left:50%; transform:translateX(-50%); z-index:16; background:#0f172a; color:#4ade80; border:1.5px solid #4ade80; border-radius:999px; padding:0 6px; font-size:8px; font-weight:900; white-space:nowrap; pointer-events:none; }" +
 
-        /* HUD FIXED TEPI LAYAR */
-        ".mc2-hud-top-left { position:absolute; top:10px; left:10px; z-index:260; display:flex; flex-direction:column; gap:5px; }" +
-        ".mc2-hud-top-right { position:absolute; top:10px; right:10px; z-index:260; display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end; }" +
-        ".mc2-pill { display:inline-flex; align-items:center; gap:5px; background:rgba(15,23,42,0.9); color:#ffffff; border:2px solid rgba(254,240,138,0.65); border-radius:11px; padding:4px 10px; font-size:11.5px; font-weight:800; box-shadow:0 3px 8px rgba(0,0,0,0.28); }" +
-        ".mc2-perf-pill { display:inline-flex; align-items:center; gap:7px; width:fit-content; background:rgba(2,6,23,0.84); color:#e2e8f0; border:1.5px solid rgba(148,163,184,0.65); border-radius:10px; padding:3px 9px; font-family:'Poppins',sans-serif; font-size:10px; font-weight:800; cursor:pointer; box-shadow:0 3px 8px rgba(0,0,0,0.3); }" +
+        /* HUD FIXED RINGKAS & PROPORSIONAL (TIDAK SALING TIMPA DI HP) */
+        ".mc2-hud-top-left { position:absolute; top:6px; left:6px; z-index:260; display:flex; flex-direction:column; gap:3px; max-width:48%; }" +
+        ".mc2-hud-top-right { position:absolute; top:6px; right:6px; z-index:260; display:flex; align-items:center; gap:4px; flex-wrap:wrap; justify-content:flex-end; max-width:50%; }" +
+        ".mc2-pill { display:inline-flex; align-items:center; gap:4px; background:rgba(15,23,42,0.88); color:#ffffff; border:1.5px solid rgba(254,240,138,0.6); border-radius:8px; padding:2px 7px; font-size:10px; font-weight:800; line-height:1.25; box-shadow:0 2px 6px rgba(0,0,0,0.28); white-space:nowrap; }" +
+        ".mc2-perf-pill { display:inline-flex; align-items:center; gap:5px; width:fit-content; background:rgba(2,6,23,0.82); color:#e2e8f0; border:1px solid rgba(148,163,184,0.55); border-radius:7px; padding:1.5px 6px; font-family:'Poppins',sans-serif; font-size:8.8px; font-weight:800; line-height:1.2; cursor:pointer; }" +
         ".mc2-perf-pill:hover { border-color:#38bdf8; }" +
-        ".mc2-pill.is-th { background:linear-gradient(135deg,#4c1d95,#1e1b4b); border-color:#facc15; font-size:12.5px; padding:5px 12px; }" +
+        ".mc2-pill.is-th { background:linear-gradient(135deg,#4c1d95,#1e1b4b); border-color:#facc15; font-size:10.5px; padding:3px 8px; width:fit-content; }" +
         ".mc2-pill.is-btn { cursor:pointer; }" +
-        ".mc2-pill.is-photon { background:linear-gradient(135deg,#b45309,#d97706); border-color:#fef08a; cursor:pointer; padding:4px 10px; gap:6px; }" +
-        ".mc2-pill.is-atp { background:linear-gradient(135deg,#047857,#065f46); border-color:#6ee7b7; cursor:pointer; padding:4px 10px; gap:6px; }" +
-        ".mc2-atp-plus { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; background:#facc15; color:#451a03; font-size:12px; font-weight:900; }" +
-        ".mc2-admin-btn { border:2px solid #7dd3fc; background:linear-gradient(180deg,#0284c7,#0369a1); color:#ffffff; border-radius:11px; padding:5px 10px; font-family:'Poppins',sans-serif; font-size:11px; font-weight:800; cursor:pointer; }" +
-        ".mc2-close-btn { width:34px; height:34px; border-radius:11px; border:2px solid #fca5a5; background:linear-gradient(180deg,#ef4444,#b91c1c); color:#ffffff; font-size:15px; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center; }" +
+        ".mc2-pill.is-photon { background:linear-gradient(135deg,#b45309,#d97706); border-color:#fef08a; cursor:pointer; padding:2px 7px; gap:4px; }" +
+        ".mc2-pill.is-atp { background:linear-gradient(135deg,#047857,#065f46); border-color:#6ee7b7; cursor:pointer; padding:2px 7px; gap:4px; }" +
+        ".mc2-atp-plus { display:inline-flex; align-items:center; justify-content:center; width:14px; height:14px; border-radius:50%; background:#facc15; color:#451a03; font-size:10px; font-weight:900; line-height:1; }" +
+        ".mc2-admin-btn { border:1.5px solid #7dd3fc; background:linear-gradient(180deg,#0284c7,#0369a1); color:#ffffff; border-radius:8px; padding:3px 7px; font-family:'Poppins',sans-serif; font-size:9.8px; font-weight:800; line-height:1.2; cursor:pointer; white-space:nowrap; }" +
+        ".mc2-close-btn { width:26px; height:26px; border-radius:8px; border:1.5px solid #fca5a5; background:linear-gradient(180deg,#ef4444,#b91c1c); color:#ffffff; font-size:13px; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }" +
 
-        ".mc2-hud-bot-left { position:absolute; bottom:12px; left:12px; z-index:260; }" +
-        ".mc2-hud-bot-right { position:absolute; bottom:12px; right:12px; z-index:260; display:flex; gap:8px; }" +
-        ".mc2-attack-fab { display:flex; flex-direction:column; align-items:center; justify-content:center; width:82px; height:78px; border-radius:18px; border:3px solid #fef08a; background:linear-gradient(180deg,#fb923c 0%, #ea580c 48%, #b91c1c 100%); color:#ffffff; font-family:'Poppins',sans-serif; font-weight:900; font-size:12px; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,0.45); transition:transform 0.14s; }" +
-        ".mc2-tool-fab { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; width:70px; height:70px; border-radius:16px; border:3px solid #fde68a; background:linear-gradient(180deg,#38bdf8 0%, #0284c7 100%); color:#ffffff; font-family:'Poppins',sans-serif; font-weight:900; font-size:10.5px; cursor:pointer; box-shadow:0 7px 18px rgba(0,0,0,0.38); transition:transform 0.14s; }" +
+        ".mc2-hud-bot-left { position:absolute; bottom:8px; left:8px; z-index:260; }" +
+        ".mc2-hud-bot-right { position:absolute; bottom:8px; right:8px; z-index:260; display:flex; gap:6px; }" +
+        ".mc2-attack-fab { display:flex; flex-direction:column; align-items:center; justify-content:center; width:68px; height:64px; border-radius:14px; border:2.5px solid #fef08a; background:linear-gradient(180deg,#fb923c 0%, #ea580c 48%, #b91c1c 100%); color:#ffffff; font-family:'Poppins',sans-serif; font-weight:900; font-size:10.5px; cursor:pointer; box-shadow:0 6px 16px rgba(0,0,0,0.42); }" +
+        ".mc2-tool-fab { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; width:58px; height:58px; border-radius:13px; border:2.5px solid #fde68a; background:linear-gradient(180deg,#38bdf8 0%, #0284c7 100%); color:#ffffff; font-family:'Poppins',sans-serif; font-weight:900; font-size:9.5px; cursor:pointer; box-shadow:0 5px 14px rgba(0,0,0,0.36); }" +
         ".mc2-tool-fab.is-lab { background:linear-gradient(180deg,#a855f7 0%, #6b21a8 100%); }" +
         ".mc2-tool-fab.is-build { background:linear-gradient(180deg,#facc15 0%, #d97706 100%); color:#451a03; }" +
-        ".mc2-fab-badge { position:absolute; top:-7px; right:-7px; background:#dc2626; color:#ffffff; border:2px solid #ffffff; border-radius:999px; padding:1px 6px; font-size:9.5px; font-weight:900; }" +
+        ".mc2-fab-badge { position:absolute; top:-6px; right:-6px; background:#dc2626; color:#ffffff; border:1.5px solid #ffffff; border-radius:999px; padding:0 5px; font-size:8.8px; font-weight:900; }" +
 
-        ".mc2-action-bar { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); z-index:270; background:linear-gradient(180deg,#1e293b,#0f172a); color:#ffffff; border:2.5px solid #facc15; border-radius:16px; padding:7px 13px; display:flex; align-items:center; gap:8px; box-shadow:0 12px 30px rgba(0,0,0,0.5); max-width:calc(100% - 260px); flex-wrap:wrap; justify-content:center; }" +
-        ".mc2-act-title { font-size:12px; font-weight:900; color:#fef08a; line-height:1.15; }" +
-        ".mc2-act-sub { font-size:9.8px; color:#cbd5e1; font-weight:700; }" +
-        ".mc2-act-btn { border:none; border-radius:10px; padding:6px 11px; font-family:'Poppins',sans-serif; font-size:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }" +
+        ".mc2-action-bar { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); z-index:270; background:linear-gradient(180deg,#1e293b,#0f172a); color:#ffffff; border:2px solid #facc15; border-radius:12px; padding:5px 10px; display:flex; align-items:center; gap:6px; box-shadow:0 10px 24px rgba(0,0,0,0.48); max-width:calc(100% - 210px); flex-wrap:wrap; justify-content:center; }" +
+        ".mc2-act-title { font-size:11px; font-weight:900; color:#fef08a; line-height:1.15; }" +
+        ".mc2-act-sub { font-size:9px; color:#cbd5e1; font-weight:700; }" +
+        ".mc2-act-btn { border:none; border-radius:8px; padding:5px 9px; font-family:'Poppins',sans-serif; font-size:10px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }" +
         ".mc2-act-btn.is-up { background:linear-gradient(180deg,#4ade80,#16a34a); color:#052e16; }" +
         ".mc2-act-btn.is-atp { background:linear-gradient(180deg,#34d399,#059669); color:#ffffff; border:1.5px solid #fef08a; }" +
         ".mc2-act-btn.is-row { background:linear-gradient(180deg,#38bdf8,#0284c7); color:#ffffff; }" +
         ".mc2-act-btn.is-disabled { background:#475569; color:#cbd5e1; cursor:not-allowed; }" +
 
-        ".mc2-toast { position:absolute; top:62px; left:50%; transform:translateX(-50%); z-index:400; background:#0f172a; color:#fef08a; border:2px solid #38bdf8; border-radius:999px; padding:7px 18px; font-size:12px; font-weight:800; box-shadow:0 8px 22px rgba(0,0,0,0.45); display:none; white-space:nowrap; max-width:92%; overflow:hidden; text-overflow:ellipsis; }" +
+        ".mc2-toast { position:absolute; top:48px; left:50%; transform:translateX(-50%); z-index:400; background:#0f172a; color:#fef08a; border:1.5px solid #38bdf8; border-radius:999px; padding:5px 14px; font-size:11px; font-weight:800; box-shadow:0 6px 18px rgba(0,0,0,0.42); display:none; white-space:nowrap; max-width:92%; overflow:hidden; text-overflow:ellipsis; }" +
 
-        /* DRAWERS */
-        ".mc2-drawer-backdrop { position:absolute; inset:0; z-index:360; background:rgba(15,23,42,0.66); backdrop-filter:blur(3px); display:none; align-items:center; justify-content:center; padding:14px; }" +
+        /* DRAWERS RINGKAS & SCROLLABLE DI HP/ROTASI */
+        ".mc2-drawer-backdrop { position:absolute; inset:0; z-index:360; background:rgba(15,23,42,0.68); display:none; align-items:center; justify-content:center; padding:8px; touch-action:auto; }" +
         ".mc2-drawer-backdrop.is-open { display:flex; }" +
-        ".mc2-sheet { width:840px; max-width:100%; max-height:100%; background:#fffbeb; border:3px solid #78350f; border-radius:18px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.55); }" +
-        ".mc2-sheet-head { background:linear-gradient(135deg,#78350f,#b45309); color:#ffffff; padding:11px 16px; display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:3px solid #facc15; }" +
+        ".mc2-sheet { width:840px; max-width:100%; height:100%; max-height:100%; background:#fffbeb; border:2.5px solid #78350f; border-radius:14px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 16px 40px rgba(0,0,0,0.55); }" +
+        ".mc2-sheet-head { background:linear-gradient(135deg,#78350f,#b45309); color:#ffffff; padding:7px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:2.5px solid #facc15; flex-shrink:0; }" +
+        ".mc2-sheet-head strong { font-size:13.5px !important; }" +
+        ".mc2-sheet-head div { font-size:10px !important; }" +
         ".mc2-sheet-head.is-atp-head { background:linear-gradient(135deg,#065f46,#047857); }" +
         ".mc2-sheet-head.is-lab-head { background:linear-gradient(135deg,#4c1d95,#7c3aed); }" +
-        ".mc2-subtabs { display:flex; gap:6px; padding:8px 14px; background:#fef3c7; border-bottom:1.5px solid #e2c799; flex-wrap:wrap; }" +
-        ".mc2-subtab-btn { border:1.5px solid #b45309; background:#ffffff; color:#78350f; padding:6px 14px; border-radius:999px; font-family:'Poppins',sans-serif; font-size:11.5px; font-weight:800; cursor:pointer; }" +
+        ".mc2-subtabs { display:flex; gap:5px; padding:5px 10px; background:#fef3c7; border-bottom:1.5px solid #e2c799; flex-wrap:wrap; flex-shrink:0; }" +
+        ".mc2-subtab-btn { border:1.5px solid #b45309; background:#ffffff; color:#78350f; padding:3px 10px; border-radius:999px; font-family:'Poppins',sans-serif; font-size:10.5px; font-weight:800; cursor:pointer; }" +
         ".mc2-subtab-btn.active { background:#78350f; color:#fef08a; }" +
-        ".mc2-sheet-body { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; background:linear-gradient(180deg,#fefce8,#fef3c7); }" +
-        ".mc2-th-group-title { font-size:11.5px; font-weight:900; color:#78350f; background:#fde68a; border:1.5px solid #d97706; border-radius:8px; padding:4px 10px; margin-top:4px; display:flex; justify-content:space-between; align-items:center; }" +
-        ".mc2-cards-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(176px, 1fr)); gap:10px; }" +
-        ".mc2-item-card { background:#ffffff; border:2px solid #e2c799; border-radius:14px; padding:10px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px; box-shadow:0 4px 10px rgba(120,53,15,0.08); }" +
+        ".mc2-sheet-body { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; padding:9px; display:flex; flex-direction:column; gap:7px; background:linear-gradient(180deg,#fefce8,#fef3c7); }" +
+        ".mc2-th-group-title { font-size:10.5px; font-weight:900; color:#78350f; background:#fde68a; border:1.5px solid #d97706; border-radius:7px; padding:3px 9px; margin-top:2px; display:flex; justify-content:space-between; align-items:center; }" +
+        ".mc2-cards-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(146px, 1fr)); gap:7px; }" +
+        ".mc2-item-card { background:#ffffff; border:1.5px solid #e2c799; border-radius:11px; padding:7px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:3px; box-shadow:0 2px 6px rgba(120,53,15,0.08); }" +
         ".mc2-item-card.is-locked { opacity:0.62; background:#f8fafc; }" +
         ".mc2-item-card.is-picked-pkg { border-color:#059669; background:#ecfdf5; box-shadow:0 0 0 2px #34d399; }" +
-        ".mc2-target-row { background:#ffffff; border:2px solid #e2c799; border-radius:14px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }" +
+        ".mc2-target-row { background:#ffffff; border:1.5px solid #e2c799; border-radius:11px; padding:7px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }" +
         ".mc2-target-row.is-cleared-stage { background:#f0fdf4; border-color:#86efac; opacity:0.86; }" +
-        ".mc2-tgt-pill { font-size:9px; font-weight:900; padding:1px 6px; border-radius:999px; }" +
+        ".mc2-tgt-pill { font-size:8.5px; font-weight:900; padding:1px 5px; border-radius:999px; }" +
         ".mc2-tgt-ground { background:#fef3c7; color:#92400e; }" +
         ".mc2-tgt-air { background:#fee2e2; color:#b91c1c; }" +
         ".mc2-tgt-both { background:#dbeafe; color:#1d4ed8; }" +
-        ".mc2-lv-chip { background:#4c1d95; color:#fde047; font-size:9px; font-weight:900; padding:1px 6px; border-radius:999px; }" +
+        ".mc2-lv-chip { background:#4c1d95; color:#fde047; font-size:8.5px; font-weight:900; padding:1px 5px; border-radius:999px; }" +
 
         /* ARENA PERANG 50x40 */
         ".mc2-battle-viewport { position:relative; flex:1; width:100%; height:100%; background:#1f3d13; display:flex; align-items:center; justify-content:center; overflow:hidden; }" +
         ".mc2-battle-canvas { aspect-ratio:50 / 40; max-width:100%; max-height:100%; width:auto; height:auto; display:block; cursor:crosshair; touch-action:none; box-shadow:0 0 32px rgba(0,0,0,0.55); }" +
-        ".mc2-battle-hud-top { position:absolute; top:10px; left:12px; right:12px; z-index:25; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; pointer-events:none; }" +
+        ".mc2-battle-hud-top { position:absolute; top:6px; left:8px; right:8px; z-index:25; display:flex; justify-content:space-between; align-items:flex-start; gap:6px; pointer-events:none; }" +
         ".mc2-battle-hud-top > * { pointer-events:auto; }" +
-        ".mc2-deploy-dock { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); z-index:25; display:flex; gap:6px; padding:7px 10px; border-radius:16px; background:rgba(15,23,42,0.9); border:2.5px solid #f59e0b; box-shadow:0 10px 26px rgba(0,0,0,0.5); max-width:95%; overflow-x:auto; }" +
-        ".mc2-dep-slot { position:relative; display:flex; flex-direction:column; align-items:center; min-width:70px; padding:5px 6px; border-radius:11px; border:2px solid #475569; background:linear-gradient(180deg,#1e293b,#0f172a); color:#ffffff; cursor:pointer; font-family:'Poppins',sans-serif; font-size:9.2px; font-weight:800; flex-shrink:0; transition:transform 0.12s; }" +
-        ".mc2-dep-slot.active { border-color:#fde047; background:linear-gradient(180deg,#4c1d95,#1e1b4b); transform:translateY(-4px); }" +
+        ".mc2-deploy-dock { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); z-index:25; display:flex; gap:5px; padding:5px 8px; border-radius:13px; background:rgba(15,23,42,0.9); border:2px solid #f59e0b; box-shadow:0 8px 20px rgba(0,0,0,0.5); max-width:96%; overflow-x:auto; touch-action:pan-x; }" +
+        ".mc2-dep-slot { position:relative; display:flex; flex-direction:column; align-items:center; min-width:60px; padding:4px 5px; border-radius:9px; border:1.5px solid #475569; background:linear-gradient(180deg,#1e293b,#0f172a); color:#ffffff; cursor:pointer; font-family:'Poppins',sans-serif; font-size:8.8px; font-weight:800; flex-shrink:0; }" +
+        ".mc2-dep-slot.active { border-color:#fde047; background:linear-gradient(180deg,#4c1d95,#1e1b4b); transform:translateY(-3px); }" +
         ".mc2-dep-slot:disabled { opacity:0.30; cursor:not-allowed; }" +
-        ".mc2-dep-qty { position:absolute; top:2px; right:4px; font-size:10px; font-weight:900; color:#fde047; }" +
-        ".mc2-dep-lv { position:absolute; top:2px; left:4px; font-size:8.5px; font-weight:900; color:#7dd3fc; }" +
-        ".mc2-result-overlay { position:absolute; inset:0; z-index:45; background:rgba(15,23,42,0.78); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:16px; }" +
-        ".mc2-result-card { width:440px; max-width:94%; background:linear-gradient(180deg,#fffbeb,#fef3c7); border:4px solid #f59e0b; border-radius:22px; padding:20px; text-align:center; box-shadow:0 20px 55px rgba(0,0,0,0.6); display:flex; flex-direction:column; gap:10px; align-items:center; }" +
-        ".mc2-result-stars { font-size:44px; letter-spacing:8px; line-height:1; }" +
-        "@media (max-width: 720px) { .mc2-attack-fab { width:66px; height:62px; font-size:10px; } .mc2-tool-fab { width:56px; height:56px; font-size:8.8px; } .mc2-action-bar { max-width:94%; bottom:80px; } }";
+        ".mc2-dep-qty { position:absolute; top:1px; right:3px; font-size:9px; font-weight:900; color:#fde047; }" +
+        ".mc2-dep-lv { position:absolute; top:1px; left:3px; font-size:8px; font-weight:900; color:#7dd3fc; }" +
+        ".mc2-result-overlay { position:absolute; inset:0; z-index:45; background:rgba(15,23,42,0.78); display:flex; align-items:center; justify-content:center; padding:12px; }" +
+        ".mc2-result-card { width:400px; max-width:94%; background:linear-gradient(180deg,#fffbeb,#fef3c7); border:3.5px solid #f59e0b; border-radius:18px; padding:14px; text-align:center; box-shadow:0 18px 46px rgba(0,0,0,0.6); display:flex; flex-direction:column; gap:8px; align-items:center; }" +
+        ".mc2-result-stars { font-size:38px; letter-spacing:6px; line-height:1; }" +
+
+        /* EXTRA RINGKAS UNTUK LAYAR HP (PORTRAIT ROTASI 90° & LANDSCAPE) */
+        "body.world-force-rotated .mc2-pill, body.world-mobile-landscape .mc2-pill { font-size:9px; padding:2px 5.5px; gap:3px; border-radius:7px; }" +
+        "body.world-force-rotated .mc2-pill.is-th, body.world-mobile-landscape .mc2-pill.is-th { font-size:9.5px; padding:2px 6.5px; }" +
+        "body.world-force-rotated .mc2-perf-pill, body.world-mobile-landscape .mc2-perf-pill { font-size:8px; padding:1px 5px; gap:4px; }" +
+        "body.world-force-rotated .mc2-admin-btn, body.world-mobile-landscape .mc2-admin-btn { font-size:8.8px; padding:2px 6px; }" +
+        "body.world-force-rotated .mc2-close-btn, body.world-mobile-landscape .mc2-close-btn { width:24px; height:24px; font-size:12px; }" +
+        "body.world-force-rotated .mc2-attack-fab, body.world-mobile-landscape .mc2-attack-fab { width:56px; height:52px; font-size:9px; border-radius:12px; }" +
+        "body.world-force-rotated .mc2-tool-fab, body.world-mobile-landscape .mc2-tool-fab { width:48px; height:48px; font-size:8.5px; border-radius:11px; }" +
+        "body.world-force-rotated .mc2-cards-grid, body.world-mobile-landscape .mc2-cards-grid { grid-template-columns:repeat(auto-fill, minmax(126px, 1fr)); gap:6px; }" +
+        "body.world-force-rotated .mc2-action-bar, body.world-mobile-landscape .mc2-action-bar { max-width:calc(100% - 170px); bottom:6px; padding:4px 8px; }";
     document.head.appendChild(st);
 };
 // =========================================================================
@@ -2178,25 +2190,25 @@ window.renderMyCastleUI = function(preserveCam) {
             '</div>' +
 
             '<div class="mc2-hud-top-left" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();">' +
-                '<div class="mc2-pill is-th">🏰 TH Lv.' + cd.thLevel + '/10 • ' + lg.ikon + ' ' + lg.nama + ' <span style="color:#fde047;">(🏆 ' + (cd.trophies || 0) + ')</span></div>' +
-                '<div style="display:flex; gap:5px; flex-wrap:wrap;">' +
-                    '<button type="button" class="mc2-pill is-btn" onclick="window.beliTukangTambahanCastle()" title="Rekrut Tukang tambahan (ATP)">🔨 <b>' + (maxBuilders - busyBuilders) + '/' + maxBuilders + '</b>' + (maxBuilders < 5 ? ' <span style="color:#4ade80;">+</span>' : '') + '</button>' +
-                    '<div class="mc2-pill">⛺ <b>' + usedCap + '/' + maxCap + '</b></div>' +
-                    '<div class="mc2-pill">⚡ <b>' + Math.round(wd.stamina) + '/' + maxSt + '</b></div>' +
-                    '<button type="button" class="mc2-pill is-btn" style="border-color:' + (remShield > 0 ? '#4ade80' : '#94a3b8') + ';" onclick="window.bukaDrawerCastle(\'build\', \'shield\')" title="Beli Perisai (Maks 8 Jam)">🛡️ <b>' + (remShield > 0 ? window.formatTimerCastle(remShield) : 'Off') + '</b></button>' +
+                '<div class="mc2-pill is-th">🏰 TH ' + cd.thLevel + ' • ' + lg.ikon + ' ' + lg.nama + ' <span style="color:#fde047;">🏆' + (cd.trophies || 0) + '</span></div>' +
+                '<div style="display:flex; gap:3px; flex-wrap:wrap;">' +
+                    '<button type="button" class="mc2-pill is-btn" onclick="window.beliTukangTambahanCastle()" title="Rekrut Tukang tambahan (ATP)">🔨<b>' + (maxBuilders - busyBuilders) + '/' + maxBuilders + '</b>' + (maxBuilders < 5 ? '<span style="color:#4ade80;">+</span>' : '') + '</button>' +
+                    '<div class="mc2-pill">⛺<b>' + usedCap + '/' + maxCap + '</b></div>' +
+                    '<div class="mc2-pill">⚡<b>' + Math.round(wd.stamina) + '/' + maxSt + '</b></div>' +
+                    '<button type="button" class="mc2-pill is-btn" style="border-color:' + (remShield > 0 ? '#4ade80' : '#94a3b8') + ';" onclick="window.bukaDrawerCastle(\'build\', \'shield\')" title="Perisai Kastil">🛡️<b>' + (remShield > 0 ? window.formatTimerCastle(remShield) : 'Off') + '</b></button>' +
                 '</div>' +
                 window.bangunHTMLBadgePerformaCastle() +
             '</div>' +
 
             '<div class="mc2-hud-top-right" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();">' +
-                '<button type="button" class="mc2-admin-btn" style="background:linear-gradient(180deg,#7c3aed,#4c1d95); border-color:#fde047;" onclick="window.bukaModalLeaderboardCastle(false)">🏆 Leaderboard</button>' +
-                '<button type="button" class="mc2-pill is-photon" onclick="window.bukaDrawerCastle(\'photon_shop\')" title="Shop Foton — Beli Foton dengan Coin atau ATP">' +
-                    '<span>☀️ <b>' + curFoton.toLocaleString("id-ID") + '</b> / ' + maxFoton.toLocaleString("id-ID") + '</span><span class="mc2-atp-plus">+</span>' +
+                '<button type="button" class="mc2-admin-btn" style="background:linear-gradient(180deg,#7c3aed,#4c1d95); border-color:#fde047;" onclick="window.bukaModalLeaderboardCastle(false)" title="Leaderboard My Castle">🏆 Rank</button>' +
+                '<button type="button" class="mc2-pill is-photon" onclick="window.bukaDrawerCastle(\'photon_shop\')" title="Foton: ' + curFoton.toLocaleString("id-ID") + ' / ' + maxFoton.toLocaleString("id-ID") + '">' +
+                    '<span>☀️<b>' + window.formatRingkasHUDCastle(curFoton) + '</b>/' + window.formatRingkasHUDCastle(maxFoton) + '</span><span class="mc2-atp-plus">+</span>' +
                 '</button>' +
-                '<button type="button" class="mc2-pill is-atp" onclick="window.bukaDrawerCastle(\'topup\')" title="Top-Up ATP via GoPay">' +
-                    '<span>🧬 <b>' + (Number(cd.atp) || 0).toLocaleString("id-ID") + ' ATP</b></span><span class="mc2-atp-plus">+</span>' +
+                '<button type="button" class="mc2-pill is-atp" onclick="window.bukaDrawerCastle(\'topup\')" title="ATP: ' + (Number(cd.atp) || 0).toLocaleString("id-ID") + '">' +
+                    '<span>🧬<b>' + window.formatRingkasHUDCastle(Number(cd.atp) || 0) + '</b></span><span class="mc2-atp-plus">+</span>' +
                 '</button>' +
-                (isAdmin ? '<button type="button" class="mc2-admin-btn" onclick="window.bukaPanelAdminTopupATP()">💳 Kelola ATP</button>' : '') +
+                (isAdmin ? '<button type="button" class="mc2-admin-btn" onclick="window.bukaPanelAdminTopupATP()" title="Kelola & Tambah ATP">💳 ATP</button>' : '') +
                 '<button type="button" class="mc2-close-btn" onclick="window.tutupModalMyCastle()" title="Kembali ke My World">✕</button>' +
             '</div>' +
 
@@ -2488,7 +2500,57 @@ if (!window._mc2V10InputBound) {
 
     document.addEventListener("pointerup", stopPtrV10);
     document.addEventListener("pointercancel", stopPtrV10);
+
+    // Mesin Scroll Sentuh Khusus HP Rotasi 90° (untuk seluruh Drawer, Leaderboard, & Dock Pasukan)
+    let rotScroll = { el: null, axis: "", startX: 0, startY: 0, startVal: 0, active: false };
+    document.addEventListener("touchstart", function(e) {
+        if (!document.body.classList.contains("world-force-rotated") || !e.touches || e.touches.length !== 1) {
+            rotScroll.el = null; return;
+        }
+        let t = e.touches[0];
+        let bodyEl = e.target && e.target.closest ? e.target.closest(".mc2-sheet-body") : null;
+        if (bodyEl) {
+            rotScroll = { el: bodyEl, axis: "y", startX: t.clientX, startY: t.clientY, startVal: bodyEl.scrollTop, active: false };
+            return;
+        }
+        let dockEl = e.target && e.target.closest ? e.target.closest(".mc2-deploy-dock") : null;
+        if (dockEl) {
+            rotScroll = { el: dockEl, axis: "x", startX: t.clientX, startY: t.clientY, startVal: dockEl.scrollLeft, active: false };
+            return;
+        }
+        rotScroll.el = null;
+    }, { passive: true });
+
+    document.addEventListener("touchmove", function(e) {
+        if (!rotScroll.el || !e.touches || e.touches.length !== 1) return;
+        let t = e.touches[0];
+        let dx = t.clientX - rotScroll.startX;
+        let dy = t.clientY - rotScroll.startY;
+        if (rotScroll.axis === "y") {
+            if (!rotScroll.active && Math.abs(dx) > 6) rotScroll.active = true;
+            if (rotScroll.active) {
+                e.preventDefault();
+                rotScroll.el.scrollTop = rotScroll.startVal + dx;
+            }
+        } else {
+            if (!rotScroll.active && Math.abs(dy) > 6) rotScroll.active = true;
+            if (rotScroll.active) {
+                e.preventDefault();
+                rotScroll.el.scrollLeft = rotScroll.startVal - dy;
+            }
+        }
+    }, { passive: false });
+
+    document.addEventListener("touchend", function() { rotScroll.el = null; rotScroll.active = false; }, { passive: true });
+    document.addEventListener("touchcancel", function() { rotScroll.el = null; rotScroll.active = false; }, { passive: true });
 }
+
+window.formatRingkasHUDCastle = function(num) {
+    let n = Math.max(0, Math.round(Number(num) || 0));
+    if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1).replace(".", ",") + "Jt";
+    if (n >= 10000) return (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1).replace(".", ",") + "K";
+    return n.toLocaleString("id-ID");
+};
 
 // =========================================================================
 // 12. AKSI EKONOMI FOTON, LAB BIO-RISET, SHIELD, TEMA, & SEMUA DRAWER
