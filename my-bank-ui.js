@@ -6,6 +6,7 @@
    ========================================================================= */
 
 window._mbUiState = {
+    hideBalance: true,
     exp: {
         date: '', time: '', accountId: 'acc_cash',
         categoryId: 'cat_makan', subChoice: '', subCustom: '',
@@ -59,21 +60,52 @@ window.mbPilihBulan = function(ym) {
     window.pgRenderActiveView();
 };
 
+window.mbToggleSaldo = function() {
+    window._mbUiState.hideBalance = !window._mbUiState.hideBalance;
+    window.pgRenderActiveView();
+};
+
+window.mbTampilRp = function(num, besar) {
+    if (window._mbUiState.hideBalance) {
+        return besar ? 'Rp ●●●●●●●●' : 'Rp ●●●●●●';
+    }
+    return window.mbFormatRp(num);
+};
+
+window.mbIkonMataSvg = function(isHidden) {
+    if (isHidden) {
+        return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path>' +
+            '<circle cx="12" cy="12" r="3"></circle>' +
+        '</svg>';
+    }
+    return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"></path>' +
+        '<path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c7 0 11 7 11 7a21.77 21.77 0 0 1-2.16 3.19"></path>' +
+        '<path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>' +
+        '<line x1="1" y1="1" x2="23" y2="23"></line>' +
+    '</svg>';
+};
+
 window.mbBangunBarPeriodeHtml = function() {
     window.mbInitDefaultState();
     let ym = window.MB_STATE.selectedMonth || window.pgTodayISO().slice(0, 7);
     let thisYm = window.pgTodayISO().slice(0, 7);
     let sum = window.mbHitungRingkasanBulan(ym);
-    let netBadge = sum.netCashflow >= 0
-        ? '<span class="pg-pill teal">Surplus +' + window.mbFormatRp(sum.netCashflow) + '</span>'
-        : '<span class="pg-pill red">Defisit ' + window.mbFormatRp(sum.netCashflow) + '</span>';
+    let isHide = Boolean(window._mbUiState.hideBalance);
+    let netBadge = isHide
+        ? '<span class="pg-pill teal">Saldo Tersembunyi</span>'
+        : (sum.netCashflow >= 0
+            ? '<span class="pg-pill teal">Surplus +' + window.mbFormatRp(sum.netCashflow) + '</span>'
+            : '<span class="pg-pill red">Defisit ' + window.mbFormatRp(sum.netCashflow) + '</span>');
 
     return '<div class="pg-date-bar">' +
         '<div>' +
             '<div style="font-size:15px;font-weight:800;text-transform:capitalize;">🏦 Periode ' + window.pgEsc(window.mbNamaBulanID(ym)) + ' ' + netBadge + '</div>' +
-            '<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">Masuk: <b>' + window.mbFormatRp(sum.totalIncome) + '</b> • Keluar: <b>' + window.mbFormatRp(sum.totalExpense) + '</b> • Transfer: <b>' + window.mbFormatRp(sum.totalTransfer) + '</b></div>' +
+            '<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">Masuk: <b>' + window.mbTampilRp(sum.totalIncome) + '</b> • Keluar: <b>' + window.mbTampilRp(sum.totalExpense) + '</b> • Transfer: <b>' + window.mbTampilRp(sum.totalTransfer) + '</b></div>' +
         '</div>' +
         '<div class="pg-date-controls">' +
+            '<button type="button" class="pg-date-btn is-progres" onclick="window.mbToggleSaldo()" title="' + (isHide ? 'Tampilkan Saldo' : 'Sembunyikan Saldo') + '">' + (isHide ? '👁️ Lihat Saldo' : '🙈 Sembunyikan') + '</button>' +
             '<button type="button" class="pg-date-btn" onclick="window.mbGeserBulan(-1)">‹ Bulan Lalu</button>' +
             '<button type="button" class="pg-date-btn" onclick="window.mbPilihBulan(\'' + thisYm + '\')">Bulan Ini</button>' +
             '<button type="button" class="pg-date-btn" onclick="window.mbGeserBulan(1)">Bulan Depan ›</button>' +
@@ -95,7 +127,7 @@ window.mbBangunOpsiAkunHtml = function(selectedId, includeAllOption) {
         list.forEach(function(a) {
             let bal = balMap[a.id] ? balMap[a.id].balance : 0;
             html += '<option value="' + window.pgEsc(a.id) + '"' + (selectedId === a.id ? ' selected' : '') + '>' +
-                window.pgEsc((a.icon || '💳') + ' ' + a.name + ' (' + window.mbFormatRp(bal) + ')') +
+                window.pgEsc((a.icon || '💳') + ' ' + a.name + ' (' + window.mbTampilRp(bal) + ')') +
             '</option>';
         });
         html += '</optgroup>';
@@ -172,14 +204,16 @@ window.mbRenderRingkasan = function(stage) {
         let gMeta = window.MB_ACCOUNT_GROUPS[gKey];
         let accs = window.MB_STATE.accounts.filter(function(a) { return a && a.group === gKey; });
         if (accs.length === 0) return '';
+        let isHide = Boolean(window._mbUiState.hideBalance);
         let cards = accs.map(function(a) {
             let bal = balMap[a.id] ? balMap[a.id].balance : 0;
             let safeId = window.pgEsc(a.id).replace(/'/g, "\\'");
+            let balCol = isHide ? '#334155' : (bal < 0 ? '#dc2626' : '#0f766e');
             return '<div class="mb-wallet-card" style="border-top-color:' + window.pgEsc(a.color || '#0284c7') + ';">' +
                 '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
                     '<span style="font-size:12.5px;font-weight:800;color:#0f172a;">' + (a.icon || '💳') + ' ' + window.pgEsc(a.name) + '</span>' +
                 '</div>' +
-                '<div style="font-size:16px;font-weight:900;color:' + (bal < 0 ? '#dc2626' : '#0f766e') + ';margin-top:6px;">' + window.mbFormatRp(bal) + '</div>' +
+                '<div style="font-size:16px;font-weight:900;color:' + balCol + ';margin-top:6px;">' + window.mbTampilRp(bal) + '</div>' +
                 '<div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap;">' +
                     '<button type="button" class="pg-chip-btn" onclick="window._mbUiState.ledger.accountFilter=\'' + safeId + '\'; window.pgPindahMenu(\'mb_bukubesar\');">📖 Mutasi</button>' +
                     '<button type="button" class="pg-chip-btn is-teal" onclick="window._mbUiState.exp.accountId=\'' + safeId + '\'; window.pgPindahMenu(\'mb_pengeluaran\');">💸 Pakai</button>' +
@@ -190,7 +224,7 @@ window.mbRenderRingkasan = function(stage) {
         return '<div style="margin-bottom:12px;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
                 '<span style="font-size:11.5px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.4px;">' + gMeta.ico + ' ' + gMeta.label + '</span>' +
-                '<span class="pg-pill blue">' + window.mbFormatRp(groupTotals[gKey]) + '</span>' +
+                '<span class="pg-pill blue">' + window.mbTampilRp(groupTotals[gKey]) + '</span>' +
             '</div>' +
             '<div class="mb-wallet-grid">' + cards + '</div>' +
         '</div>';
@@ -241,8 +275,11 @@ window.mbRenderRingkasan = function(stage) {
         '<div class="mb-hero-banner">' +
             '<div>' +
                 '<div style="font-size:11px;font-weight:700;color:#93c5fd;text-transform:uppercase;letter-spacing:0.6px;">Total Saldo Semua Platform (s.d. ' + window.pgFormatTglID(endISO, true) + ')</div>' +
-                '<div style="font-size:28px;font-weight:900;line-height:1.15;margin-top:4px;">' + window.mbFormatRp(totalAll) + '</div>' +
-                '<div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">Bank <b>' + window.mbFormatRp(groupTotals.bank) + '</b> • E-Wallet <b>' + window.mbFormatRp(groupTotals.ewallet) + '</b> • Investasi <b>' + window.mbFormatRp(groupTotals.investasi) + '</b> • Cash <b>' + window.mbFormatRp(groupTotals.cash) + '</b></div>' +
+                '<div class="mb-hero-bal-row">' +
+                    '<span class="mb-hero-bal-val">' + window.mbTampilRp(totalAll, true) + '</span>' +
+                    '<button type="button" class="mb-eye-toggle-btn" onclick="window.mbToggleSaldo()" title="' + (window._mbUiState.hideBalance ? 'Tampilkan Saldo' : 'Sembunyikan Saldo') + '">' + window.mbIkonMataSvg(window._mbUiState.hideBalance) + '</button>' +
+                '</div>' +
+                '<div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">Bank <b>' + window.mbTampilRp(groupTotals.bank) + '</b> • E-Wallet <b>' + window.mbTampilRp(groupTotals.ewallet) + '</b> • Investasi <b>' + window.mbTampilRp(groupTotals.investasi) + '</b> • Cash <b>' + window.mbTampilRp(groupTotals.cash) + '</b></div>' +
             '</div>' +
             '<div style="display:flex;gap:7px;flex-wrap:wrap;">' +
                 '<button type="button" class="pg-btn is-primary" style="background:#ef4444;border-color:#fca5a5;" onclick="window.pgPindahMenu(\'mb_pengeluaran\')">💸 + Pengeluaran</button>' +
@@ -252,10 +289,10 @@ window.mbRenderRingkasan = function(stage) {
         '</div>' +
 
         '<div class="pg-kpi-grid">' +
-            '<div class="pg-kpi-box is-teal"><div class="pg-kpi-lbl">💰 Pemasukan Bulan Ini</div><div class="pg-kpi-val" style="font-size:17px;color:#047857;">' + window.mbFormatRp(sum.totalIncome) + '</div><div class="pg-kpi-sub">Total dana masuk</div></div>' +
-            '<div class="pg-kpi-box is-red"><div class="pg-kpi-lbl">💸 Pengeluaran Bulan Ini</div><div class="pg-kpi-val" style="font-size:17px;color:#b91c1c;">' + window.mbFormatRp(sum.totalExpense) + '</div><div class="pg-kpi-sub">' + (sum.totalAdminFee > 0 ? ('Termasuk admin ' + window.mbFormatRp(sum.totalAdminFee)) : 'Semua kategori belanja') + '</div></div>' +
-            '<div class="pg-kpi-box"><div class="pg-kpi-lbl">📈 Aset Investasi</div><div class="pg-kpi-val" style="font-size:17px;color:#4f46e5;">' + window.mbFormatRp(groupTotals.investasi) + '</div><div class="pg-kpi-sub">Bibit &amp; Nanovest</div></div>' +
-            '<div class="pg-kpi-box is-amber"><div class="pg-kpi-lbl">💵 Likuid (Bank+App+Cash)</div><div class="pg-kpi-val" style="font-size:17px;">' + window.mbFormatRp(groupTotals.bank + groupTotals.ewallet + groupTotals.cash) + '</div><div class="pg-kpi-sub">Siap pakai harian</div></div>' +
+            '<div class="pg-kpi-box is-teal"><div class="pg-kpi-lbl">💰 Pemasukan Bulan Ini</div><div class="pg-kpi-val" style="font-size:17px;color:#047857;">' + window.mbTampilRp(sum.totalIncome) + '</div><div class="pg-kpi-sub">Total dana masuk</div></div>' +
+            '<div class="pg-kpi-box is-red"><div class="pg-kpi-lbl">💸 Pengeluaran Bulan Ini</div><div class="pg-kpi-val" style="font-size:17px;color:#b91c1c;">' + window.mbTampilRp(sum.totalExpense) + '</div><div class="pg-kpi-sub">' + (sum.totalAdminFee > 0 ? ('Termasuk admin ' + window.mbTampilRp(sum.totalAdminFee)) : 'Semua kategori belanja') + '</div></div>' +
+            '<div class="pg-kpi-box"><div class="pg-kpi-lbl">📈 Aset Investasi</div><div class="pg-kpi-val" style="font-size:17px;color:#4f46e5;">' + window.mbTampilRp(groupTotals.investasi) + '</div><div class="pg-kpi-sub">Bibit &amp; Nanovest</div></div>' +
+            '<div class="pg-kpi-box is-amber"><div class="pg-kpi-lbl">💵 Likuid (Bank+App+Cash)</div><div class="pg-kpi-val" style="font-size:17px;">' + window.mbTampilRp(groupTotals.bank + groupTotals.ewallet + groupTotals.cash) + '</div><div class="pg-kpi-sub">Siap pakai harian</div></div>' +
         '</div>' +
 
         '<section class="pg-card">' +
@@ -672,7 +709,7 @@ window.mbBangunTabelBukuBesarHtml = function() {
     let bodyHtml =
         '<tr style="background:#f8fafc;font-weight:800;">' +
             '<td>' + ym + '-01</td><td>—</td><td>Saldo Awal Periode</td><td>Saldo bawaan s.d. akhir bulan lalu</td>' +
-            '<td class="r">—</td><td class="r">—</td><td class="r" style="color:#0f172a;">' + window.mbFormatRp(gl.openingBalance) + '</td><td></td>' +
+            '<td class="r">—</td><td class="r">—</td><td class="r" style="color:#0f172a;">' + window.mbTampilRp(gl.openingBalance) + '</td><td></td>' +
         '</tr>' +
         (rowsFiltered.length > 0
             ? rowsFiltered.map(function(r) {
@@ -684,7 +721,7 @@ window.mbBangunTabelBukuBesarHtml = function() {
                     '<td>' + window.pgEsc(r.desc) + '</td>' +
                     '<td class="r" style="color:#047857;font-weight:800;">' + (r.debit > 0 ? window.mbFormatRp(r.debit) : '') + '</td>' +
                     '<td class="r" style="color:#b91c1c;font-weight:800;">' + (r.kredit > 0 ? window.mbFormatRp(r.kredit) : '') + '</td>' +
-                    '<td class="r" style="font-weight:900;color:' + (r.saldo < 0 ? '#dc2626' : '#0f172a') + ';">' + window.mbFormatRp(r.saldo) + '</td>' +
+                    '<td class="r" style="font-weight:900;color:' + (window._mbUiState.hideBalance ? '#334155' : (r.saldo < 0 ? '#dc2626' : '#0f172a')) + ';">' + window.mbTampilRp(r.saldo) + '</td>' +
                     '<td style="text-align:right;white-space:nowrap;">' + eatBtn + '</td>' +
                 '</tr>';
             }).join('')
@@ -700,7 +737,7 @@ window.mbBangunTabelBukuBesarHtml = function() {
             '<td colspan="4">TOTAL MUTASI &amp; SALDO AKHIR (' + window.pgEsc(window.mbNamaBulanID(ym)) + ')</td>' +
             '<td class="r" style="color:#047857;">' + window.mbFormatRp(gl.totalDebit) + '</td>' +
             '<td class="r" style="color:#b91c1c;">' + window.mbFormatRp(gl.totalKredit) + '</td>' +
-            '<td class="r">' + window.mbFormatRp(gl.closingBalance) + '</td>' +
+            '<td class="r">' + window.mbTampilRp(gl.closingBalance) + '</td>' +
             '<td></td>' +
         '</tr></tfoot>' +
     '</table></div>';
@@ -715,10 +752,10 @@ window.mbRenderBukuBesar = function(stage) {
         window.mbBangunBarPeriodeHtml() +
 
         '<div class="pg-kpi-grid">' +
-            '<div class="pg-kpi-box"><div class="pg-kpi-lbl">🏁 Saldo Awal Bulan</div><div class="pg-kpi-val" style="font-size:17px;">' + window.mbFormatRp(gl.openingBalance) + '</div><div class="pg-kpi-sub">Posisi awal periode</div></div>' +
-            '<div class="pg-kpi-box is-teal"><div class="pg-kpi-lbl">⬇️ Total Debit (Masuk)</div><div class="pg-kpi-val" style="font-size:17px;color:#047857;">' + window.mbFormatRp(gl.totalDebit) + '</div><div class="pg-kpi-sub">Pemasukan / transfer masuk</div></div>' +
-            '<div class="pg-kpi-box is-red"><div class="pg-kpi-lbl">⬆️ Total Kredit (Keluar)</div><div class="pg-kpi-val" style="font-size:17px;color:#b91c1c;">' + window.mbFormatRp(gl.totalKredit) + '</div><div class="pg-kpi-sub">Pengeluaran / transfer keluar</div></div>' +
-            '<div class="pg-kpi-box is-purple"><div class="pg-kpi-lbl">💼 Saldo Akhir</div><div class="pg-kpi-val" style="font-size:17px;">' + window.mbFormatRp(gl.closingBalance) + '</div><div class="pg-kpi-sub">Saldo berjalan akhir periode</div></div>' +
+            '<div class="pg-kpi-box"><div class="pg-kpi-lbl">🏁 Saldo Awal Bulan</div><div class="pg-kpi-val" style="font-size:17px;">' + window.mbTampilRp(gl.openingBalance) + '</div><div class="pg-kpi-sub">Posisi awal periode</div></div>' +
+            '<div class="pg-kpi-box is-teal"><div class="pg-kpi-lbl">⬇️ Total Debit (Masuk)</div><div class="pg-kpi-val" style="font-size:17px;color:#047857;">' + window.mbTampilRp(gl.totalDebit) + '</div><div class="pg-kpi-sub">Pemasukan / transfer masuk</div></div>' +
+            '<div class="pg-kpi-box is-red"><div class="pg-kpi-lbl">⬆️ Total Kredit (Keluar)</div><div class="pg-kpi-val" style="font-size:17px;color:#b91c1c;">' + window.mbTampilRp(gl.totalKredit) + '</div><div class="pg-kpi-sub">Pengeluaran / transfer keluar</div></div>' +
+            '<div class="pg-kpi-box is-purple"><div class="pg-kpi-lbl">💼 Saldo Akhir</div><div class="pg-kpi-val" style="font-size:17px;">' + window.mbTampilRp(gl.closingBalance) + '</div><div class="pg-kpi-sub">Saldo berjalan akhir periode</div></div>' +
         '</div>' +
 
         '<section class="pg-card">' +
@@ -759,7 +796,7 @@ window.mbRenderKelola = function(stage) {
             '<td style="font-weight:800;color:#0f172a;">' + (a.icon || '💳') + ' ' + window.pgEsc(a.name) + '</td>' +
             '<td>' + window.pgEsc(gMeta.label) + '</td>' +
             '<td style="width:170px;"><input type="number" id="mb-init-' + window.pgEsc(a.id) + '" class="pg-inp" step="1000" value="' + Math.round(Number(a.initialBalance) || 0) + '"></td>' +
-            '<td class="r" style="font-weight:800;color:' + (curBal < 0 ? '#dc2626' : '#0f766e') + ';">' + window.mbFormatRp(curBal) + '</td>' +
+            '<td class="r" style="font-weight:800;color:' + (window._mbUiState.hideBalance ? '#334155' : (curBal < 0 ? '#dc2626' : '#0f766e')) + ';">' + window.mbTampilRp(curBal) + '</td>' +
             '<td style="text-align:right;white-space:nowrap;">' +
                 '<button type="button" class="pg-chip-btn is-teal" onclick="window.mbSimpanSaldoAwalAkun(\'' + safeId + '\')">💾 Simpan</button>' +
                 (!a.isSystem ? ' <button type="button" onclick="window.mbHapusAkun(\'' + safeId + '\')" style="border:none;background:none;color:#ef4444;cursor:pointer;">🗑️</button>' : '') +

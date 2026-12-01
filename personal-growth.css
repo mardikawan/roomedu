@@ -1556,3 +1556,36 @@
     .sh-report-sheet { padding: 18px 14px; }
     .sh-cal-cell { min-height: 58px; padding: 4px; }
 }
+/* Toggle Sembunyikan / Lihat Saldo My Bank */
+.mb-hero-bal-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+}
+.mb-hero-bal-val {
+    font-size: 28px;
+    font-weight: 900;
+    line-height: 1.15;
+    letter-spacing: 0.5px;
+    color: #ffffff;
+}
+.mb-eye-toggle-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.12s ease;
+    flex-shrink: 0;
+}
+.mb-eye-toggle-btn:hover {
+    background: rgba(255, 255, 255, 0.28);
+    transform: scale(1.06);
+}
