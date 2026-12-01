@@ -602,6 +602,10 @@ window.verifikasiMasukUjian = function() {
 
     if (!ujianAktif) return alert("❌ Kode Ujian tidak valid atau ujian belum diaktifkan oleh guru!");
 
+    if (ujianAktif.isPaused && statLogin !== "admin") {
+        return alert("⏸️ Ujian ini sedang DIJEDA (Paused) sementara oleh Guru.\n\nSilakan tunggu hingga Guru melanjutkannya kembali.");
+    }
+
     if (isEkskulExam && ekskulMeta && statLogin !== "admin") {
         if (typeof window.apakahSiswaAnggotaEkskul === "function" && !window.apakahSiswaAnggotaEkskul(ekskulMeta.ekskul, kelas, namaLengkap)) {
             return alert('🔒 Akses Ditolak!\n\nKode ujian ini khusus untuk anggota Ekstrakurikuler "' + ekskulMeta.ekskul.nama + '". Nama Anda belum terdaftar sebagai anggota ekskul tersebut.');
@@ -5631,8 +5635,12 @@ window.renderKontrolUjian = function() {
     aktifKeys.forEach(function(kode) {
         let u = window.adminUjianAktifData[kode] || {};
         let isRem = Boolean(u.isRemedial);
+        let isPaused = Boolean(u.isPaused);
         let badgeRemed = isRem
             ? ' <span style="background:#e74c3c; color:white; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:800;">🔥 REMEDIAL' + (u.kelas ? ' (' + u.kelas + ')' : ' (Maks. KKM)') + '</span>'
+            : '';
+        let badgePause = isPaused
+            ? ' <span style="background:#f59e0b; color:#ffffff; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:800;">⏸️ PAUSED</span>'
             : '';
         let safeKode = kode.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         let isEditing = (window.editingUjianAktifKode === kode);
@@ -5662,14 +5670,21 @@ window.renderKontrolUjian = function() {
                     '</div>' +
                 '</div>';
         } else {
-            htmlAktif += '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#fff; border:1px solid #e1e8ed; padding:12px; border-radius:6px; margin-bottom:8px; border-left:4px solid ' + (isRem ? '#e74c3c' : '#27ae60') + '; box-shadow:0 2px 5px rgba(0,0,0,0.02);">' +
+            let borderKiri = isPaused ? '#f59e0b' : (isRem ? '#e74c3c' : '#27ae60');
+            let bgCard = isPaused ? '#fffbeb' : '#ffffff';
+            let btnPauseHtml = isPaused
+                ? '<button type="button" style="background:#16a34a; color:white; border:none; padding:6px 11px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.togglePauseUjianAktif(\'' + safeKode + '\')" title="Lanjutkan akses ujian ini">▶️ Lanjutkan</button>'
+                : '<button type="button" style="background:#f59e0b; color:white; border:none; padding:6px 11px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.togglePauseUjianAktif(\'' + safeKode + '\')" title="Jeda sementara akses masuk ujian">⏸️ Pause</button>';
+
+            htmlAktif += '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:' + bgCard + '; border:1px solid #e1e8ed; padding:12px; border-radius:6px; margin-bottom:8px; border-left:4px solid ' + borderKiri + '; box-shadow:0 2px 5px rgba(0,0,0,0.02);">' +
                 '<div>' +
-                    '<div style="font-weight:bold; color:#2c3e50; font-size:14px; margin-bottom:4px;">🎯 ' + (u.paket || kode) + badgeRemed + '</div>' +
+                    '<div style="font-weight:bold; color:#2c3e50; font-size:14px; margin-bottom:4px;">🎯 ' + (u.paket || kode) + badgeRemed + badgePause + '</div>' +
                     '<div style="font-size:11px; color:#7f8c8d;">' +
                         'Kode Akses: <span style="background:#f1c40f; color:#333; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:12px; letter-spacing:1px;">' + kode + '</span> | Waktu: <span style="font-weight:bold;">' + (u.durasi || 90) + ' Menit</span>' +
                     '</div>' +
                 '</div>' +
-                '<div style="display:flex; gap:6px; align-items:center;">' +
+                '<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">' +
+                    btnPauseHtml +
                     '<button type="button" style="background:#2980b9; color:white; border:none; padding:6px 11px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.bukaEditUjianAktif(\'' + safeKode + '\')" title="Ubah Kode Akses, Durasi, atau Mode Remedial">✏️ Edit</button>' +
                     '<button type="button" style="background:#c0392b; color:white; border:none; padding:6px 12px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer; transition:0.2s;" onclick="window.nonaktifkanUjian(\'' + safeKode + '\')" onmouseover="this.style.background=\'#a93226\'" onmouseout="this.style.background=\'#c0392b\'">🛑 Tutup Akses</button>' +
                 '</div>' +
@@ -5677,6 +5692,14 @@ window.renderKontrolUjian = function() {
         }
     });
     if (container) container.innerHTML = htmlAktif;
+};
+
+window.togglePauseUjianAktif = function(kode) {
+    if (!window.adminUjianAktifData || !window.adminUjianAktifData[kode]) return;
+    window.adminUjianAktifData[kode].isPaused = !Boolean(window.adminUjianAktifData[kode].isPaused);
+    window.renderKontrolUjian();
+    if (typeof window.simpanUjianAktifKeDB === "function") window.simpanUjianAktifKeDB();
+    if (typeof window.renderDashboardWS === "function") window.renderDashboardWS();
 };
 
 window.bukaEditUjianAktif = function(kode) {

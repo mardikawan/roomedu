@@ -1,10 +1,14 @@
-const CACHE_NAME = 'mahardika-pwa-v35';
+const CACHE_NAME = 'mahardika-pwa-v36';
 
-// Daftar file inti aplikasi (sudah mencakup seluruh modul My World & My Castle)
+// Daftar file inti aplikasi (sudah mencakup My World, My Castle, Dashboard, & My Growth)
 const CORE_ASSETS = [
     './',
     './index.html',
     './style.css',
+    './personal-growth.css',
+    './kumpul-tugas.css',
+    './kumpul-tugas-core.js',
+    './kumpul-tugas-ui.js',
     './main.js',
     './modul-interaktif.js',
     './canvas-draw.js',
@@ -27,7 +31,16 @@ const CORE_ASSETS = [
     './page-cakupan-engine.js',
     './modul-ajar-engine.js',
     './modul-ajar-export.js',
+    './workspace-dashboard.js',
+    './personal-growth-foods.js',
+    './personal-growth-core.js',
+    './my-bank-core.js',
+    './my-bank-ui.js',
+    './my-side-hustle-core.js',
+    './my-side-hustle-ui.js',
+    './personal-growth-ui.js',
     './firebase-db.js'
+    
 ];
 
 // 1. Saat versi baru diinstal: simpan aset inti lalu langsung aktifkan

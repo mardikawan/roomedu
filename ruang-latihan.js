@@ -2053,6 +2053,8 @@ window.bukaModalPilihOpsiExportSoal = function(format, judulPaket, jumlahPG, jum
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     let defPG = Math.max(0, parseInt(jumlahPG, 10) || 0);
     let defIS = Math.max(0, parseInt(jumlahIS, 10) || 0);
+    let savedEnterUmum = parseFloat(localStorage.getItem('pref_pdf_umum_enter'));
+    let defEnterUmum = (!isNaN(savedEnterUmum) && savedEnterUmum >= 0 && savedEnterUmum <= 15) ? savedEnterUmum : 3;
 
     let formatSectionHtml = isPDF
         ? '<div style="display:flex; flex-direction:column; gap:6px;">' +
@@ -2062,9 +2064,14 @@ window.bukaModalPilihOpsiExportSoal = function(format, judulPaket, jumlahPG, jum
                       '<div style="display:flex; align-items:center; gap:6px; font-weight:800; font-size:13px;"><input type="radio" name="exp-mode-template" value="sbd" checked style="accent-color:#0b3954;"> 🏫 SBD</div>' +
                       '<span style="font-size:10.5px; color:#475569; line-height:1.35;">Pakai kop surat SMAS Bodhi Dharma Batam &amp; jarak standar.</span>' +
                   '</label>' +
-                  '<label id="lbl-exp-umum" style="display:flex; flex-direction:column; gap:4px; padding:11px; border-radius:10px; border:2px solid #cbd5e1; background:#ffffff; color:#0369a1; cursor:pointer; font-family:Poppins,sans-serif;">' +
-                      '<div style="display:flex; align-items:center; gap:6px; font-weight:800; font-size:13px;"><input type="radio" name="exp-mode-template" value="umum" style="accent-color:#0284c7;"> 📄 Umum</div>' +
-                      '<span style="font-size:10.5px; color:#475569; line-height:1.35;">Tanpa kop surat (judul paket di atas) &amp; jarak <b>3× Enter</b> tiap soal.</span>' +
+                  '<label id="lbl-exp-umum" style="display:flex; flex-direction:column; gap:5px; padding:11px; border-radius:10px; border:2px solid #cbd5e1; background:#ffffff; color:#0369a1; cursor:pointer; font-family:Poppins,sans-serif;">' +
+                      '<div style="display:flex; align-items:center; gap:6px; font-weight:800; font-size:13px;"><input type="radio" id="radio-exp-umum" name="exp-mode-template" value="umum" style="accent-color:#0284c7;"> 📄 Umum</div>' +
+                      '<span style="font-size:10.5px; color:#475569; line-height:1.35;">Tanpa kop surat (judul paket di atas).</span>' +
+                      '<div style="display:flex; align-items:center; gap:5px; margin-top:2px; font-size:11px; font-weight:700; color:#0369a1;" onclick="event.stopPropagation()">' +
+                          '<span>Jarak:</span>' +
+                          '<input type="number" id="inp-umum-enter" min="0" max="15" step="0.5" value="' + defEnterUmum + '" style="width:52px; padding:2px 5px; border:1.5px solid #0284c7; border-radius:6px; text-align:center; font-weight:800; font-size:11.5px; color:#0b3954;">' +
+                          '<span>× Enter</span>' +
+                      '</div>' +
                   '</label>' +
               '</div>' +
           '</div>'
@@ -2156,21 +2163,34 @@ window.bukaModalPilihOpsiExportSoal = function(format, judulPaket, jumlahPG, jum
         inpPg.value = '80'; inpIs.value = '0'; updatePreviewAuto();
     };
 
+    let perbaruiHighlightFormat = function(val) {
+        let lSbd = document.getElementById('lbl-exp-sbd');
+        let lUmum = document.getElementById('lbl-exp-umum');
+        if (lSbd) {
+            lSbd.style.borderColor = (val === 'sbd') ? '#0b3954' : '#cbd5e1';
+            lSbd.style.background = (val === 'sbd') ? '#eff6ff' : '#ffffff';
+        }
+        if (lUmum) {
+            lUmum.style.borderColor = (val === 'umum') ? '#0284c7' : '#cbd5e1';
+            lUmum.style.background = (val === 'umum') ? '#f0f9ff' : '#ffffff';
+        }
+    };
+
     if (isPDF) {
         modal.querySelectorAll('input[name="exp-mode-template"]').forEach(function(r) {
-            r.onchange = function() {
-                let lSbd = document.getElementById('lbl-exp-sbd');
-                let lUmum = document.getElementById('lbl-exp-umum');
-                if (lSbd) {
-                    lSbd.style.borderColor = (r.value === 'sbd') ? '#0b3954' : '#cbd5e1';
-                    lSbd.style.background = (r.value === 'sbd') ? '#eff6ff' : '#ffffff';
-                }
-                if (lUmum) {
-                    lUmum.style.borderColor = (r.value === 'umum') ? '#0284c7' : '#cbd5e1';
-                    lUmum.style.background = (r.value === 'umum') ? '#f0f9ff' : '#ffffff';
-                }
-            };
+            r.onchange = function() { perbaruiHighlightFormat(r.value); };
         });
+
+        let inpEnter = document.getElementById('inp-umum-enter');
+        let radUmum = document.getElementById('radio-exp-umum');
+        if (inpEnter && radUmum) {
+            let aktifkanUmum = function() {
+                radUmum.checked = true;
+                perbaruiHighlightFormat('umum');
+            };
+            inpEnter.addEventListener('focus', aktifkanUmum);
+            inpEnter.addEventListener('input', aktifkanUmum);
+        }
     }
 
     document.getElementById('btn-close-pilih-pdf').onclick = tutup;
@@ -2183,10 +2203,19 @@ window.bukaModalPilihOpsiExportSoal = function(format, judulPaket, jumlahPG, jum
         let jmlBarisPG = Math.max(0, Math.min(120, parseInt(inpPg.value, 10) || 0));
         let jmlBarisIsian = Math.max(0, Math.min(80, parseInt(inpIs.value, 10) || 0));
 
+        let inpEnterEl = document.getElementById('inp-umum-enter');
+        let jarakEnterUmum = inpEnterEl ? parseFloat(inpEnterEl.value) : 3;
+        if (isNaN(jarakEnterUmum) || jarakEnterUmum < 0) jarakEnterUmum = 0;
+        if (jarakEnterUmum > 15) jarakEnterUmum = 15;
+        if (modeTemplate === 'umum') {
+            try { localStorage.setItem('pref_pdf_umum_enter', String(jarakEnterUmum)); } catch (e) {}
+        }
+
         tutup();
         if (typeof onPilihCallback === 'function') {
             onPilihCallback({
                 modeTemplate: modeTemplate,
+                jarakEnterUmum: jarakEnterUmum,
                 cetakLjk: cetakLjk,
                 jmlBarisPG: jmlBarisPG,
                 jmlBarisIsian: jmlBarisIsian
@@ -2291,8 +2320,9 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
                 '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">KELAS : _______________________</p>' +
             '</div>';
 
-        // 3. RAKIT TEKS SOAL & OPSI JAWABAN (Mode Umum: jarak 3x Enter = 42pt antar soal)
-        let jarakBawahSoal = isUmum ? '42pt' : '12pt';
+        // 3. RAKIT TEKS SOAL & OPSI JAWABAN (Mode Umum: bebas atur jarak Enter; bebas terpotong antar kolom agar tidak ada ruang kosong)
+        let enterUmum = (opsi && typeof opsi.jarakEnterUmum === 'number' && !isNaN(opsi.jarakEnterUmum)) ? opsi.jarakEnterUmum : 3;
+        let jarakBawahSoal = isUmum ? (Number((enterUmum * 14).toFixed(1)) + 'pt') : '12pt';
         let soalHtml = '';
         soalList.forEach(function(q, i) {
             let qText = q.question;
@@ -2302,12 +2332,12 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
                 qText += '<br>........................................................................................................................<br>........................................................................................................................';
             }
 
-            soalHtml += '<div style="margin-bottom:' + jarakBawahSoal + '; page-break-inside:avoid; break-inside:avoid;">';
-            soalHtml += '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; line-height:1.25; text-align:justify;">' + (i + 1) + '. ' + qText + '</p>';
+            soalHtml += '<div class="soal-item-cetak" style="margin-bottom:' + jarakBawahSoal + '; page-break-inside:auto; break-inside:auto;">';
+            soalHtml += '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; line-height:1.25; text-align:justify; orphans:1; widows:1;">' + (i + 1) + '. ' + qText + '</p>';
 
             if (q.options.length > 0 && q.type !== 'IS' && q.type !== 'Essay') {
                 q.options.forEach(function(opt) {
-                    soalHtml += '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; line-height:1.25; text-align:justify;">' + opt.label + '. ' + opt.text + '</p>';
+                    soalHtml += '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; line-height:1.25; text-align:justify; orphans:1; widows:1;">' + opt.label + '. ' + opt.text + '</p>';
                 });
             }
             soalHtml += '</div>';
@@ -2428,7 +2458,8 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
                 'body { font-family: "Times New Roman", Times, serif; font-size: 10pt; color: #000000; margin: 0; padding: 0; background: #ffffff; }' +
                 'img { max-width: 100%; height: auto; }' +
                 '.satu-kolom { width: 100%; text-align: left; }' +
-                '.dua-kolom { column-count: 2; column-gap: 2.13ch; width: 100%; text-align: left; }' +
+                '.dua-kolom { column-count: 2; column-gap: 2.13ch; width: 100%; text-align: left; column-fill: auto; }' +
+                '.soal-item-cetak, .dua-kolom p { break-inside: auto !important; page-break-inside: auto !important; orphans: 1; widows: 1; }' +
                 '.page-break { page-break-before: always; break-before: page; }' +
             '</style></head><body>' +
                 '<div class="satu-kolom">' + kopAktifHtml + blokIdentitasHtml + '</div>' +

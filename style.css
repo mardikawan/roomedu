@@ -20592,3 +20592,994 @@ body.strict-mode-active #main-nav.navbar.main-left-drawer {
     min-height: 0 !important;
     overflow-y: auto !important;
 }
+/* =========================================================================
+   UPDATE: PANEL KIRI -20% (PROPORSIONAL), CARI PAGE, & LAYOUT DASHBOARD
+   ========================================================================= */
+
+/* 1. PERKECIL PANEL KIRI DAFTAR RUANG BELAJAR (#main-nav) SEBESAR 20% */
+aside#main-nav.main-left-drawer {
+    width: min(248px, 78vw) !important;
+    max-width: 292px !important;
+}
+aside#main-nav.main-left-drawer .main-drawer-header {
+    padding: 11px 12px !important;
+}
+aside#main-nav.main-left-drawer .main-drawer-logo {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 15px !important;
+    border-radius: 9px !important;
+}
+aside#main-nav.main-left-drawer .main-drawer-brand-text strong {
+    font-size: 13px !important;
+}
+aside#main-nav.main-left-drawer .main-drawer-brand-text span {
+    font-size: 9.5px !important;
+}
+aside#main-nav.main-left-drawer .main-drawer-close {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 12px !important;
+}
+aside#main-nav.main-left-drawer .main-drawer-section-lbl,
+aside#main-nav.main-left-drawer .main-drawer-divider {
+    font-size: 9px !important;
+    letter-spacing: 0.7px !important;
+    padding: 6px 10px 4px 10px !important;
+}
+aside#main-nav.main-left-drawer #dynamic-navbar a,
+aside#main-nav.main-left-drawer .drawer-nav-link {
+    font-size: 11px !important;
+    padding: 7px 10px !important;
+    line-height: 1.3 !important;
+}
+aside#main-nav.main-left-drawer ul.sub-menu-nav li a {
+    font-size: 10.5px !important;
+    padding: 6px 10px !important;
+}
+aside#main-nav.main-left-drawer .drawer-expand-btn {
+    width: 23px !important;
+    min-width: 23px !important;
+    height: 23px !important;
+    font-size: 10px !important;
+}
+
+/* 2. FITUR CARI PAGE & GO TO PAGE DI ATAS HOME */
+.main-drawer-search-li {
+    width: 100% !important;
+    padding: 3px 8px 8px 8px !important;
+    box-sizing: border-box !important;
+    list-style: none !important;
+}
+.drawer-page-search-box {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    padding: 4px 7px;
+    transition: border-color 0.18s, background 0.18s;
+}
+.drawer-page-search-box:focus-within {
+    border-color: #38bdf8;
+    background: rgba(15, 23, 42, 0.9);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+.drawer-page-search-ico {
+    font-size: 11px;
+    opacity: 0.75;
+    flex-shrink: 0;
+}
+.drawer-page-search-input {
+    width: 100%;
+    min-width: 0;
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+    color: #f8fafc !important;
+    font-family: 'Poppins', sans-serif !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    padding: 2px 0 !important;
+    margin: 0 !important;
+}
+.drawer-page-search-input::placeholder {
+    color: rgba(226, 232, 240, 0.55);
+}
+.drawer-page-search-clear {
+    background: rgba(255, 255, 255, 0.16);
+    color: #e2e8f0;
+    border: none;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.drawer-page-search-clear:hover {
+    background: #ef4444;
+    color: #ffffff;
+}
+.drawer-page-search-results {
+    margin-top: 6px;
+    background: #0f172a;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.drawer-search-hit {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 6px 7px;
+    text-align: left;
+    cursor: pointer;
+    color: #f8fafc;
+    font-family: 'Poppins', sans-serif;
+    transition: background 0.15s, border-color 0.15s;
+}
+.drawer-search-hit:hover {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: rgba(56, 189, 248, 0.45);
+}
+.drawer-search-hit-info {
+    flex: 1;
+    min-width: 0;
+}
+.drawer-search-hit-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.drawer-search-hit-path {
+    font-size: 9px;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+}
+.drawer-search-go-pill {
+    background: #22d3ee;
+    color: #062130;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 10px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.drawer-search-empty {
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 10.5px;
+    color: #94a3b8;
+}
+
+/* 3. PERKECIL PANEL KIRI MY WORKSPACE (#admin-ws-sidebar) SEBESAR 20% */
+aside#admin-ws-sidebar.admin-ws-sidebar {
+    width: 204px !important;
+    min-width: 204px !important;
+    max-width: 204px !important;
+    flex: 0 0 204px !important;
+}
+aside#admin-ws-sidebar .admin-ws-brand {
+    padding: 13px 12px !important;
+    gap: 8px !important;
+}
+aside#admin-ws-sidebar .admin-ws-logo {
+    width: 31px !important;
+    height: 31px !important;
+    font-size: 14px !important;
+    border-radius: 9px !important;
+}
+aside#admin-ws-sidebar .admin-ws-brand-text strong {
+    font-size: 13px !important;
+}
+aside#admin-ws-sidebar .admin-ws-brand-text span {
+    font-size: 9.5px !important;
+}
+aside#admin-ws-sidebar .admin-ws-nav-scroll {
+    padding: 8px 9px !important;
+}
+aside#admin-ws-sidebar .admin-ws-nav-label {
+    font-size: 8.5px !important;
+    padding: 4px 8px !important;
+    letter-spacing: 0.7px !important;
+}
+aside#admin-ws-sidebar .admin-ws-nav-item {
+    padding: 8px 10px !important;
+    font-size: 11px !important;
+    gap: 8px !important;
+    border-radius: 10px !important;
+    margin-bottom: 3px !important;
+}
+aside#admin-ws-sidebar .aws-nav-ico {
+    font-size: 13px !important;
+}
+aside#admin-ws-sidebar .aws-nav-txt {
+    font-size: 11px !important;
+}
+aside#admin-ws-sidebar .admin-ws-sidebar-footer {
+    padding: 10px 9px !important;
+}
+aside#admin-ws-sidebar .admin-ws-exit-btn {
+    padding: 8px 10px !important;
+    font-size: 11px !important;
+    border-radius: 10px !important;
+}
+
+/* 4. LAYOUT DASHBOARD MY WORKSPACE (BRIEFING PAGI GURU) */
+.wsd-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    font-family: 'Poppins', 'Quicksand', sans-serif;
+    color: #1e293b;
+}
+.wsd-hero {
+    background: linear-gradient(135deg, #0b3954 0%, #145374 55%, #0f766e 100%);
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    box-shadow: 0 6px 20px rgba(11, 57, 84, 0.18);
+}
+.wsd-hero h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+}
+.wsd-hero p {
+    margin: 3px 0 0 0;
+    font-size: 12px;
+    color: #cbd5e1;
+}
+.wsd-hero-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.wsd-hero-btn {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    padding: 7px 12px;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.15s;
+}
+.wsd-hero-btn:hover {
+    background: #22d3ee;
+    color: #062130;
+    border-color: #22d3ee;
+    transform: translateY(-1px);
+}
+.wsd-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+.wsd-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #0284c7;
+    border-radius: 12px;
+    padding: 11px 14px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+.wsd-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+}
+.wsd-kpi-card.is-remedial { border-left-color: #ef4444; }
+.wsd-kpi-card.is-prak     { border-left-color: #8b5cf6; }
+.wsd-kpi-card.is-upcoming { border-left-color: #f59e0b; }
+.wsd-kpi-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+}
+.wsd-kpi-val {
+    font-size: 22px;
+    font-weight: 900;
+    color: #0f172a;
+    line-height: 1.2;
+    margin-top: 2px;
+}
+.wsd-kpi-sub {
+    font-size: 10.5px;
+    color: #64748b;
+    margin-top: 2px;
+}
+.wsd-main-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 14px;
+    align-items: start;
+}
+.wsd-col-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.wsd-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+}
+.wsd-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #f1f5f9;
+    flex-wrap: wrap;
+}
+.wsd-card-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #0b3954;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.wsd-link-btn {
+    background: #f1f5f9;
+    color: #0369a1;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+}
+.wsd-link-btn:hover {
+    background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
+}
+.wsd-item-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.wsd-row-item {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 9px 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+.wsd-row-item.is-urgent {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+.wsd-row-item.is-prak {
+    background: #f5f3ff;
+    border-color: #ddd6fe;
+}
+.wsd-row-item.is-done {
+    opacity: 0.6;
+    text-decoration: line-through;
+}
+.wsd-row-main {
+    flex: 1;
+    min-width: 0;
+}
+.wsd-row-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.35;
+}
+.wsd-row-meta {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 2px;
+    line-height: 1.4;
+}
+.wsd-pill {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.wsd-pill.blue   { background: #e0f2fe; color: #0369a1; }
+.wsd-pill.red    { background: #fee2e2; color: #b91c1c; }
+.wsd-pill.purple { background: #ede9fe; color: #6d28d9; }
+.wsd-pill.amber  { background: #fef3c7; color: #b45309; }
+.wsd-pill.green  { background: #dcfce7; color: #15803d; }
+
+.wsd-quick-form {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.wsd-quick-form input,
+.wsd-quick-form select {
+    padding: 7px 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-family: inherit;
+    outline: none;
+}
+.wsd-quick-form input:focus {
+    border-color: #0284c7;
+}
+.wsd-empty {
+    text-align: center;
+    padding: 16px 10px;
+    color: #94a3b8;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+}
+
+@media (max-width: 960px) {
+    .wsd-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wsd-main-grid { grid-template-columns: 1fr; }
+}
+/* =========================================================================
+   UPDATE: CATATAN GURU DOCKED PENUH, RENCANA INFO, TO-DO HARIAN, & BOTTOM ROW
+   ========================================================================= */
+
+/* 1. CATATAN GURU UTUH DI RUANG KANAN MY WORKSPACE (TIDAK TERBANG-TERBANG) */
+#modal-catatan-guru.admin-ws-docked {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    height: calc(100vh - 82px) !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    border-radius: 14px !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+    border: 1px solid #cbd5e1 !important;
+    overflow: hidden !important;
+    z-index: 1 !important;
+}
+#modal-catatan-guru.admin-ws-docked .cg-header {
+    cursor: default !important;
+    border-radius: 0 !important;
+    background: #0b3954 !important;
+    padding: 10px 16px !important;
+}
+#modal-catatan-guru.admin-ws-docked .cg-float-only-btn {
+    display: none !important;
+}
+.cg-mini-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    padding: 7px 14px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+.cg-mini-toolbar button {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #334155;
+    cursor: pointer;
+    font-family: 'Poppins', sans-serif;
+}
+.cg-mini-toolbar button:hover {
+    background: #e0f2fe;
+    border-color: #38bdf8;
+    color: #0369a1;
+}
+.cg-tb-sep {
+    width: 1px;
+    height: 18px;
+    background: #cbd5e1;
+    margin: 0 3px;
+}
+#modal-catatan-guru.admin-ws-docked .cg-body {
+    flex: 1 !important;
+    min-height: 0 !important;
+    padding: 20px 26px !important;
+    background: #ffffff !important;
+}
+#modal-catatan-guru.admin-ws-docked #cg-editor-area {
+    font-size: 14.5px !important;
+    line-height: 1.7 !important;
+    min-height: 100% !important;
+}
+#modal-catatan-guru.admin-ws-docked .cg-sheet-bar {
+    height: 40px !important;
+    background: #f1f5f9 !important;
+    border-top: 1px solid #cbd5e1 !important;
+}
+
+/* 2. RENCANA PEMBELAJARAN VERSI INFORMASI (READ-ONLY) DI KIRI ATAS DASHBOARD */
+.wsd-rp-info-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.wsd-rp-info-table th {
+    background: #2370A1;
+    color: #ffffff;
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid #1d5d86;
+    white-space: nowrap;
+}
+.wsd-rp-info-table td {
+    padding: 9px 10px;
+    border: 1px solid #e2e8f0;
+    vertical-align: top;
+    color: #1e293b;
+    background: #ffffff;
+    line-height: 1.45;
+}
+.wsd-rp-info-table tr:nth-child(even) td {
+    background: #f8fafc;
+}
+.wsd-rp-kelas-tag {
+    display: inline-block;
+    font-weight: 800;
+    color: #0b3954;
+    font-size: 12.5px;
+}
+.wsd-rp-today-chip {
+    display: inline-block;
+    margin-top: 3px;
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 10px;
+}
+.wsd-rp-jp-chip {
+    display: inline-block;
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #7dd3fc;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+}
+.wsd-rp-sub-hint {
+    font-size: 10.5px;
+    color: #64748b;
+    margin-top: 3px;
+    font-style: italic;
+}
+
+/* 3. TO-DO LIST HARIAN + HISTORY TANGGAL (PANEL KANAN DASHBOARD) */
+.wsd-todo-datebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-radius: 10px;
+    padding: 7px 10px;
+    margin-bottom: 10px;
+}
+.wsd-todo-nav-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.wsd-todo-nav-btn {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #0b3954;
+    cursor: pointer;
+    font-family: inherit;
+}
+.wsd-todo-nav-btn:hover {
+    background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
+}
+.wsd-todo-date-input {
+    border: 1px solid #93c5fd;
+    border-radius: 7px;
+    padding: 4px 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #0b3954;
+    background: #ffffff;
+    font-family: inherit;
+}
+.wsd-todo-progress-wrap {
+    margin-bottom: 10px;
+}
+.wsd-todo-progress-track {
+    width: 100%;
+    height: 7px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 4px;
+}
+.wsd-todo-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #0284c7, #16a34a);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+}
+.wsd-todo-history-strip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px dashed #cbd5e1;
+}
+.wsd-hist-chip {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+}
+.wsd-hist-chip.active {
+    background: #0b3954;
+    color: #f1c40f;
+    border-color: #0b3954;
+}
+
+/* 4. BAGIAN PALING BAWAH DASHBOARD: UJIAN AKTIF & PENGINGAT REMEDIAL */
+.wsd-bottom-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 14px;
+    align-items: start;
+}
+@media (max-width: 960px) {
+    .wsd-bottom-grid {
+        grid-template-columns: 1fr;
+    }
+}
+/* TOMBOL AKSI CEPAT DASHBOARD DI BAR PUTIH ATAS (SEBELAH JUDUL DASHBOARD) */
+#aws-dashboard-subtabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+#aws-dashboard-subtabs .wsd-topbar-pill {
+    width: auto !important;
+    background: #ffffff !important;
+    color: #0b3954 !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 20px !important;
+    padding: 6px 13px !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+    white-space: nowrap;
+}
+#aws-dashboard-subtabs .wsd-topbar-pill:hover {
+    background: #0b3954 !important;
+    color: #ffffff !important;
+    border-color: #0b3954 !important;
+}
+#aws-dashboard-subtabs .wsd-topbar-pill.is-refresh {
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    border-color: #7dd3fc !important;
+}
+#aws-dashboard-subtabs .wsd-topbar-pill.is-refresh:hover {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #0284c7 !important;
+}
+/* =========================================================================
+   KALENDER SEKOLAH VISUAL 12 BULAN (GAYA KALDIK + SINKRON 1 ARAH)
+   ========================================================================= */
+.ks-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 18px;
+    background: #ffffff;
+    border-bottom: 1px solid #cbd5e1;
+    flex-shrink: 0;
+}
+.ks-year-nav {
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 18px;
+    overflow: hidden;
+    font-family: 'Poppins', sans-serif;
+}
+.ks-year-nav button {
+    border: none;
+    background: transparent;
+    color: #0b3954;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+.ks-year-nav button:hover {
+    background: #0b3954;
+    color: #ffffff;
+}
+.ks-year-nav span {
+    font-size: 12px;
+    font-weight: 800;
+    color: #0b3954;
+    padding: 0 6px;
+}
+.ks-top-btn {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    border-radius: 18px;
+    padding: 5px 12px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.ks-top-btn.is-sync  { background: #16a34a; border-color: #16a34a; color: #ffffff; }
+.ks-top-btn.is-batch { background: #0284c7; border-color: #0284c7; color: #ffffff; }
+.ks-top-btn.is-save  { background: #0b3954; border-color: #0b3954; color: #ffffff; }
+.ks-top-btn:hover    { opacity: 0.9; }
+
+.ks-batch-panel {
+    background: #eef6fb;
+    border-bottom: 1.5px solid #bae6fd;
+    padding: 12px 18px;
+    flex-shrink: 0;
+}
+.ks-body-pad {
+    padding: 14px 18px 22px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.ks-card {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.ks-form-grid {
+    display: grid;
+    grid-template-columns: 140px 140px 195px 1fr auto;
+    gap: 8px;
+    align-items: end;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 10px;
+}
+.ks-lbl {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+    margin-bottom: 3px;
+}
+.ks-inp {
+    margin: 0 !important;
+    padding: 7px 9px !important;
+    font-size: 12px !important;
+}
+.ks-add-btn {
+    background: #0b3954;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.ks-add-btn:hover { background: #145374; }
+
+.ks-events-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 170px;
+    overflow-y: auto;
+}
+.ks-empty-list {
+    text-align: center;
+    padding: 12px;
+    font-size: 11.5px;
+    color: #64748b;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+}
+.ks-ev-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+.ks-ev-row.is-from-kaldik {
+    background: #fdf4ff;
+    border-color: #e9d5ff;
+}
+.ks-ev-row-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.ks-ev-badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+}
+.ks-ev-badge.is-libur  { background: #fee2e2; color: #b91c1c; }
+.ks-ev-badge.is-acara  { background: #f3e8ff; color: #6b21a8; }
+.ks-ev-badge.is-agenda { background: #e0f2fe; color: #0369a1; }
+
+.ks-src-kaldik {
+    font-size: 9.5px;
+    font-weight: 800;
+    background: #0b3954;
+    color: #f1c40f;
+    padding: 2px 7px;
+    border-radius: 10px;
+    white-space: nowrap;
+}
+.ks-open-kaldik-btn {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 3px 9px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.ks-open-kaldik-btn:hover { background: #0b3954; color: #ffffff; border-color: #0b3954; }
+.ks-del-btn {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: none;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.ks-del-btn:hover { background: #dc2626; color: #ffffff; }
+
+/* Grid 12 Bulan Visual */
+.ks-12-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+.ks-month-card {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    overflow: hidden;
+}
+.ks-month-head {
+    background: #0b3954;
+    color: #f1c40f;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+    padding: 5px 4px;
+    letter-spacing: 0.4px;
+}
+.ks-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 10.5px;
+}
+.ks-tbl th {
+    background: #f1f5f9;
+    color: #475569;
+    padding: 3px 0;
+    text-align: center;
+    font-weight: 800;
+    border-bottom: 1px solid #e2e8f0;
+}
+.ks-tbl th.is-sun { color: #dc2626; }
+.ks-tbl td {
+    text-align: center;
+    padding: 3.5px 0;
+    border: 1px solid #f1f5f9;
+    font-weight: 700;
+    color: #1e293b;
+}
+.ks-day { cursor: pointer; transition: background 0.12s; }
+.ks-day:hover { background: #e0f2fe !important; color: #0b3954 !important; }
+.ks-day.is-sun { color: #dc2626; background: #fff5f5; }
+.ks-day.is-libur  { background: #dc2626 !important; color: #ffffff !important; border-radius: 3px; }
+.ks-day.is-acara  { background: #7e22ce !important; color: #ffffff !important; border-radius: 3px; }
+.ks-day.is-agenda { background: #0284c7 !important; color: #ffffff !important; border-radius: 3px; }
+.ks-day.is-today-ring { box-shadow: inset 0 0 0 2px #f59e0b; border-radius: 4px; }
+
+@media (max-width: 960px) {
+    .ks-form-grid { grid-template-columns: 1fr 1fr; }
+    .ks-12-grid   { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

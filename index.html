@@ -18,6 +18,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fredoka:wght@400;500;600&family=Quicksand:wght@400;600;700&family=Lora:ital,wght@0,400;0,700;1,400&family=Merriweather:wght@400;700&family=Montserrat:wght@400;600;700&family=Open+Sans:wght@400;600&family=Oswald:wght@400;500&family=Playfair+Display:wght@400;700&family=Poppins:wght@400;600&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
     
     <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./personal-growth.css">
+    <link rel="stylesheet" href="./kumpul-tugas.css">
     <style id="dynamic-theme-styles"></style>
     
     <!-- ENGINE MATHJAX UNTUK LATEX RENDERING -->
@@ -1482,6 +1484,16 @@
 
                 <li class="main-drawer-divider" aria-hidden="true">RUANG MATERI</li>
 
+                <!-- Fitur Cari Page & Go to Page (Tepat di Atas HOME) -->
+                <li class="main-drawer-search-li">
+                    <div class="drawer-page-search-box">
+                        <span class="drawer-page-search-ico">🔍</span>
+                        <input type="text" id="sidebar-page-search-input" class="drawer-page-search-input" placeholder="Cari halaman / sub-bab..." autocomplete="off" oninput="window.cariPageSidebar(this.value)" onkeydown="window.handleKeyCariPageSidebar(event)">
+                        <button type="button" id="btn-clear-page-search" class="drawer-page-search-clear" style="display:none;" onclick="window.resetCariPageSidebar()" title="Bersihkan Pencarian">✕</button>
+                    </div>
+                    <div id="sidebar-page-search-results" class="drawer-page-search-results" style="display:none;"></div>
+                </li>
+
                 <!-- Wadah untuk halaman dinamis dari database -->
                 <div id="dynamic-pages-container" style="display:contents;"></div>
             </ul>
@@ -1491,7 +1503,7 @@
     <!-- ADMIN MENU BAR -->
     <div id="admin-menu-bar" class="admin-menu-bar">
         <span onclick="window.bukaModal('modal-pages')">⚙️ Pages</span>
-        <span id="btn-open-admin-ws" class="admin-ws-trigger-pill" onclick="window.bukaModeAdministrasiPenuh('administrasi')">📁 Administrasi</span>
+        <span id="btn-open-admin-ws" class="admin-ws-trigger-pill" onclick="window.bukaModeAdministrasiPenuh('dashboard')">💼 My Workspace</span>
         <span onclick="window.bukaModalPerkembanganSiswa()" style="color:#27ae60; font-weight:900;">📈 Perkembangan Siswa</span>
         <span onclick="window.bukaWelcomePopup()">📢 Popup</span>
         <span onclick="window.bukaModal('modal-jadwal-guru'); window.gantiTabJadwalGuru('excel');" style="color:#16a085; font-weight:900;">📅 Jadwal Pelajaran</span>
@@ -1499,7 +1511,7 @@
         <span onclick="window.bukaCatatanGuru()" style="color:#e67e22; font-weight:900; border-left:2px solid #eee; padding-left:15px;">📝 Catatan Guru</span>
     </div>
 
-    <!-- MODE LAYAR PENUH: PORTAL ADMINISTRASI TERPADU -->
+    <!-- MODE LAYAR PENUH: MY WORKSPACE TERPADU -->
     <div id="admin-workspace-shell" class="admin-ws-shell" style="display:none;">
         <div id="admin-ws-sidebar-backdrop" class="admin-ws-sidebar-backdrop" onclick="window.toggleSidebarAdminWS(false)"></div>
 
@@ -1509,13 +1521,18 @@
                 <div class="admin-ws-logo">M</div>
                 <div class="admin-ws-brand-text">
                     <strong>Mardikawan</strong>
-                    <span>Room Edu • Admin</span>
+                    <span>My Workspace</span>
                 </div>
             </div>
 
             <div class="admin-ws-nav-scroll">
                 <div class="admin-ws-nav-label">MENU UTAMA</div>
-                <button type="button" class="admin-ws-nav-item active" data-ws-menu="administrasi" onclick="window.pindahMenuAdminWS('administrasi')">
+                <button type="button" class="admin-ws-nav-item active" data-ws-menu="dashboard" onclick="window.pindahMenuAdminWS('dashboard')">
+                    <span class="aws-nav-ico">🏠</span>
+                    <span class="aws-nav-txt">Dashboard</span>
+                    <span id="ws-badge-dashboard-notif" class="aws-nav-badge" style="display:none;">0</span>
+                </button>
+                <button type="button" class="admin-ws-nav-item" data-ws-menu="administrasi" onclick="window.pindahMenuAdminWS('administrasi')">
                     <span class="aws-nav-ico">📁</span>
                     <span class="aws-nav-txt">Administrasi Kelas</span>
                 </button>
@@ -1538,7 +1555,7 @@
                 </button>
 
                 <div class="admin-ws-nav-label" style="margin-top:16px;">AKSES CEPAT</div>
-                <button type="button" class="admin-ws-nav-item is-shortcut" onclick="window.bukaCatatanGuru()">
+                <button type="button" class="admin-ws-nav-item" data-ws-menu="catatan-guru" onclick="window.pindahMenuAdminWS('catatan-guru')">
                     <span class="aws-nav-ico">📝</span>
                     <span class="aws-nav-txt">Catatan Guru</span>
                 </button>
@@ -1582,6 +1599,26 @@
             </header>
 
             <main id="admin-ws-stage" class="admin-ws-stage"></main>
+        </div>
+    </div>
+
+    <!-- MODAL RUANG DASHBOARD (TERPASANG DI MY WORKSPACE) -->
+    <div id="modal-ws-dashboard" class="modal-overlay" onclick="if(event.target===this)tutupModal('modal-ws-dashboard')">
+        <div class="modal-box" style="width:95vw; height:95vh; max-height:95vh; display:flex; flex-direction:column;">
+            <div class="modal-header" style="background:#060608; color:white;">
+                <h3 style="margin:0;">🏠 Dashboard Harian</h3>
+                <button class="close-btn" style="color:white;" onclick="tutupModal('modal-ws-dashboard')">✕</button>
+            </div>
+            <!-- 4 Tombol Aksi Cepat Dashboard (Otomatis Pindah ke Bar Putih Atas Sebelah Judul Dashboard) -->
+            <div class="aws-subtabs-bar" id="aws-dashboard-subtabs">
+                <button type="button" class="btn-action wsd-topbar-pill" onclick="window.pintasanBukaRencanaHariIniWS()">✏️ Edit Rencana</button>
+                <button type="button" class="btn-action wsd-topbar-pill" onclick="window.pintasanBukaKalenderWS()">🗓️ Kalender</button>
+                <button type="button" class="btn-action wsd-topbar-pill" onclick="window.pindahMenuAdminWS('catatan-guru')">📝 Catatan Guru</button>
+                <button type="button" class="btn-action wsd-topbar-pill is-refresh" onclick="window.muatDataDashboardWS(true)">🔄 Segarkan</button>
+            </div>
+            <div class="modal-body" id="ws-dashboard-root" style="padding:16px; flex:1; overflow-y:auto; background:#f4f7fb;">
+                <div style="text-align:center; padding:40px; color:#64748b; font-weight:700;">⏳ Memuat Dashboard Harian...</div>
+            </div>
         </div>
     </div>
 
@@ -1916,17 +1953,31 @@
         </div>
     </div>
 
-    <!-- MODAL CATATAN GURU (FLOATING EXCEL-STYLE + TOMBOL JADWAL) -->
+    <!-- RUANG CATATAN GURU (TERPASANG UTUH DI KANAN MY WORKSPACE) -->
     <div id="modal-catatan-guru" class="floating-cg" style="display:none;">
         <div class="cg-header" id="cg-header">
-            <div style="font-weight:bold; font-size:13px; display:flex; align-items:center; gap:6px;">
-                📝 Catatan Guru <span id="cg-sync-status" style="font-size:10px; font-weight:normal; color:#bdc3c7;">(Tersimpan)</span>
+            <div style="font-weight:bold; font-size:13px; display:flex; align-items:center; gap:8px;">
+                📝 Catatan Guru <span id="cg-sync-status" style="font-size:11px; font-weight:normal; color:#cbd5e1;">(Tersimpan)</span>
             </div>
-            <div style="display:flex; align-items:center; gap:10px;" onpointerdown="event.stopPropagation()">
-                <button type="button" onclick="window.bukaModalJadwalGuru()" style="background:#e67e22; color:white; border:none; padding:4px 12px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:4px; box-shadow:0 2px 5px rgba(0,0,0,0.2);" title="Buka Jadwal Sekolah & Kalender Pengingat">📅 Jadwal</button>
-                <button type="button" onclick="window.toggleSizeCatatanGuru()" title="Perbesar/Perkecil">🗗</button>
-                <button type="button" onclick="window.tutupCatatanGuru()" title="Tutup">✕</button>
+            <div style="display:flex; align-items:center; gap:8px;" onpointerdown="event.stopPropagation()">
+                <button type="button" onclick="window.bukaModalJadwalGuru()" style="background:#e67e22; color:white; border:none; padding:5px 12px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:4px;" title="Buka Jadwal Sekolah & Kalender Pengingat">📅 Jadwal</button>
+                <button type="button" class="cg-float-only-btn" onclick="window.toggleSizeCatatanGuru()" title="Perbesar/Perkecil">🗗</button>
+                <button type="button" class="cg-float-only-btn" onclick="window.tutupCatatanGuru()" title="Tutup">✕</button>
             </div>
+        </div>
+        <div class="cg-mini-toolbar" onmousedown="event.preventDefault()">
+            <button type="button" onclick="document.execCommand('bold'); window.simpanCatatanGuruDelay();" title="Tebal"><b>B</b></button>
+            <button type="button" onclick="document.execCommand('italic'); window.simpanCatatanGuruDelay();" title="Miring"><i>I</i></button>
+            <button type="button" onclick="document.execCommand('underline'); window.simpanCatatanGuruDelay();" title="Garis Bawah"><u>U</u></button>
+            <button type="button" onclick="document.execCommand('strikeThrough'); window.simpanCatatanGuruDelay();" title="Coret"><s>S</s></button>
+            <span class="cg-tb-sep"></span>
+            <button type="button" onclick="document.execCommand('insertUnorderedList'); window.simpanCatatanGuruDelay();" title="Bullet List">• List</button>
+            <button type="button" onclick="document.execCommand('insertOrderedList'); window.simpanCatatanGuruDelay();" title="Numbered List">1. List</button>
+            <span class="cg-tb-sep"></span>
+            <button type="button" onclick="document.execCommand('formatBlock', false, '<h3>'); window.simpanCatatanGuruDelay();" title="Judul">H3</button>
+            <button type="button" onclick="document.execCommand('formatBlock', false, '<p>'); window.simpanCatatanGuruDelay();" title="Paragraf Normal">Normal</button>
+            <button type="button" onclick="document.execCommand('hiliteColor', false, '#fef08a'); window.simpanCatatanGuruDelay();" title="Stabilo Kuning" style="background:#fef08a; color:#854d0e;">🖍️</button>
+            <button type="button" onclick="document.execCommand('removeFormat'); window.simpanCatatanGuruDelay();" title="Bersihkan Format">🧹</button>
         </div>
         <div class="cg-body">
             <!-- Area Editor yang terhubung ke Toolbar Utama -->
@@ -1974,32 +2025,84 @@
                 <button class="close-btn" style="color:#fff;" onclick="tutupModal('modal-jadwal-guru')">✕</button>
             </div>
             <div class="modal-body" style="padding:0; flex:1; overflow:hidden; display:flex; flex-direction:column;">
-                <!-- TAB 1: KALENDER GAYA DARK MACOS -->
-                <div id="view-jadwal-kalender" style="display:flex; flex-direction:column; flex:1; overflow:hidden; background:#1c1c1e;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 20px; border-bottom:1px solid #2c2c2e; flex-wrap:wrap; gap:10px;">
-                        <div id="kalender-title-bulan" style="font-size:24px; font-weight:800; color:#ffffff; letter-spacing:-0.5px;">November <span style="font-weight:300; color:#a1a1aa;">2026</span></div>
+                <!-- TAB 1: KALENDER SEKOLAH GAYA KALDIK VISUAL 12 BULAN (SINKRON 1 ARAH DARI KALDIK) -->
+                <div id="view-jadwal-kalender" class="ks-shell" style="display:flex; flex-direction:column; flex:1; overflow-y:auto; background:#f8fafc; color:#1e293b;">
+                    <div class="ks-topbar">
+                        <div>
+                            <div style="font-size:14.5px; font-weight:800; color:#0b3954;">🗓️ Kalender Sekolah &amp; Pengingat Guru</div>
+                            <div style="font-size:11px; color:#475569;">Otomatis menerima data dari <b>Kaldik (Dokumen Administrasi)</b> • Agenda tambahan di sini tidak mengubah Modul Ajar.</div>
+                        </div>
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                            <button type="button" class="cal-nav-btn" style="background:#7c2d12; border-color:#f97316; color:#fed7aa; font-size:11.5px; padding:5px 12px;" onclick="window.togglePanelImportLiburAcara()">📥 Input Libur / Acara</button>
-                            <button type="button" class="cal-nav-btn" onclick="window.geserBulanKalenderGuru(-1)">‹</button>
-                            <button type="button" class="cal-nav-btn cal-today-btn" onclick="window.resetBulanKalenderHariIni()">Today</button>
-                            <button type="button" class="cal-nav-btn" onclick="window.geserBulanKalenderGuru(1)">›</button>
+                            <div class="ks-year-nav">
+                                <button type="button" onclick="window.ksGeserTahunAjaran(-1)" title="Tahun Ajaran Sebelumnya">‹</button>
+                                <span id="ks-label-ta">2026/2027</span>
+                                <button type="button" onclick="window.ksGeserTahunAjaran(1)" title="Tahun Ajaran Berikutnya">›</button>
+                            </div>
+                            <button type="button" class="ks-top-btn is-sync" onclick="window.ksTarikSatuArahDariKaldik(true)" title="Tarik pembaruan 1 arah dari Kaldik Dokumen Administrasi">🔄 Sinkron dari Kaldik</button>
+                            <button type="button" class="ks-top-btn is-batch" onclick="window.togglePanelImportLiburAcara()">📥 Input Massal</button>
                         </div>
                     </div>
-                    <div id="panel-import-libur-acara" class="cal-import-panel" style="display:none;">
-                        <div style="font-size:12px; font-weight:700; color:#fde047; margin-bottom:6px;">📥 Masukkan Daftar Hari Libur / Acara Sekolah (1 baris = 1 agenda):</div>
-                        <textarea id="input-batch-libur-acara" rows="4" class="input-box" style="margin:0 0 8px 0; background:#141416; color:#f8fafc; border:1px solid #3f3f46; font-family:monospace; font-size:12px;" placeholder="Contoh format:&#10;10 Oktober 2026: Libur/Kemerdekaan Indonesia&#10;18 November 2026: Acara/Kathina&#10;25-26 Desember 2026: Libur/Hari Raya Natal"></textarea>
+
+                    <!-- Panel Input Massal Teks (Opsional) -->
+                    <div id="panel-import-libur-acara" class="ks-batch-panel" style="display:none;">
+                        <div style="font-size:12px; font-weight:800; color:#0b3954; margin-bottom:6px;">📥 Input Massal Daftar Libur / Acara / Pengingat (1 baris = 1 agenda):</div>
+                        <textarea id="input-batch-libur-acara" rows="3" class="input-box" style="margin:0 0 8px 0; font-family:monospace; font-size:12px;" placeholder="Contoh format:&#10;10 Oktober 2026: Libur/Kemerdekaan Indonesia&#10;18 November 2026: Acara/Kathina&#10;25-26 November 2026: PH 3 Biologi kelas X dan XII"></textarea>
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                            <span style="font-size:11px; color:#a1a1aa;">Format <b>Libur/Nama</b> (merah) &amp; <b>Acara/Nama</b> (ungu) otomatis memengaruhi tanggal di Rencana Pembelajaran.</span>
+                            <span style="font-size:11px; color:#64748b;">Format <b>Libur/Nama</b> (merah), <b>Acara/Nama</b> (ungu), atau teks biasa (biru).</span>
                             <div style="display:flex; gap:6px;">
-                                <button type="button" class="cal-nav-btn" onclick="window.togglePanelImportLiburAcara(false)">Batal</button>
-                                <button type="button" class="cal-nav-btn" style="background:#16a34a; border-color:#22c55e; color:#ffffff;" onclick="window.prosesImportBatchLiburAcara()">✅ Simpan ke Kalender</button>
+                                <button type="button" class="ks-top-btn" onclick="window.togglePanelImportLiburAcara(false)">Batal</button>
+                                <button type="button" class="ks-top-btn is-save" onclick="window.prosesImportBatchLiburAcara()">✅ Simpan ke Kalender</button>
                             </div>
                         </div>
                     </div>
-                    <div class="cal-weekdays-row">
-                        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+
+                    <div class="ks-body-pad">
+                        <!-- Form Input Rentang Tanggal (Bergaya Kaldik) -->
+                        <div class="ks-card">
+                            <div class="ks-form-grid">
+                                <div>
+                                    <label class="ks-lbl">Tanggal Mulai</label>
+                                    <input type="date" id="ks-ev-start" class="input-box ks-inp">
+                                </div>
+                                <div>
+                                    <label class="ks-lbl">Tanggal Selesai</label>
+                                    <input type="date" id="ks-ev-end" class="input-box ks-inp">
+                                </div>
+                                <div>
+                                    <label class="ks-lbl">Kategori</label>
+                                    <select id="ks-ev-type" class="input-box ks-inp">
+                                        <option value="agenda">🔵 Agenda / Ujian / Pengingat</option>
+                                        <option value="acara">🟣 Kegiatan / Acara Sekolah</option>
+                                        <option value="libur">🔴 Hari Libur</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="ks-lbl">Penjelasan Acara / Pengingat</label>
+                                    <input type="text" id="ks-ev-title" class="input-box ks-inp" placeholder="Contoh: PH 3 Biologi, Praktikum Osmosis, Rapat Guru..." onkeydown="if(event.key==='Enter') window.ksTambahAgendaRentang()">
+                                </div>
+                                <div style="display:flex; align-items:flex-end;">
+                                    <button type="button" class="ks-add-btn" onclick="window.ksTambahAgendaRentang()">+ Tambah</button>
+                                </div>
+                            </div>
+
+                            <!-- Daftar Rentang Agenda (Kaldik Terkunci + Mandiri Bisa Dihapus) -->
+                            <div id="ks-events-list" class="ks-events-list"></div>
+                        </div>
+
+                        <!-- Kalender Visual 12 Bulan Tahun Ajaran -->
+                        <div class="ks-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                                <b id="ks-grid-heading" style="font-size:13px; color:#0b3954;">📆 Kalender Sekolah Visual Tahun Ajaran 2026/2027 (Klik tanggal untuk mengisi rentang)</b>
+                                <div style="font-size:11px; display:flex; gap:10px; flex-wrap:wrap; font-weight:700; color:#475569;">
+                                    <span><b style="color:#dc2626;">■</b> Libur</span>
+                                    <span><b style="color:#7e22ce;">■</b> Kegiatan / Ujian</span>
+                                    <span><b style="color:#0284c7;">■</b> Agenda Guru</span>
+                                    <span><b style="color:#ef4444;">M</b> Minggu</span>
+                                </div>
+                            </div>
+                            <div id="ks-12-grid-host"></div>
+                        </div>
                     </div>
-                    <div id="kalender-grid-days" class="cal-days-grid"></div>
                 </div>
 
                 <!-- TAB 2: JADWAL PELAJARAN FULL-FIT (FOTO / PDF / PASTE SCREENSHOT PER JENJANG) -->
@@ -2604,5 +2707,15 @@
     <script src="page-cakupan-engine.js"></script>
     <script src="modul-ajar-engine.js"></script>
     <script src="modul-ajar-export.js"></script>
+    <script src="./workspace-dashboard.js"></script>
+    <script src="./personal-growth-foods.js"></script>
+    <script src="./personal-growth-core.js"></script>
+    <script src="./my-bank-core.js"></script>
+    <script src="./my-bank-ui.js"></script>
+    <script src="./my-side-hustle-core.js"></script>
+    <script src="./my-side-hustle-ui.js"></script>
+    <script src="./personal-growth-ui.js"></script>
+    <script src="./kumpul-tugas-core.js"></script>
+    <script src="./kumpul-tugas-ui.js"></script>
 </body>
 </html>

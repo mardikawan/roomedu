@@ -482,7 +482,7 @@ window.terapkanLebarPanelKiriLaptop = function() {
     if (!nav) return;
 
     if (window.apakahPerangkatLaptopDrawer()) {
-        let lebarTarget = Math.min(365, Math.round(window.innerWidth * 0.30));
+        let lebarTarget = Math.min(292, Math.round(window.innerWidth * 0.24));
         nav.style.setProperty('width', lebarTarget + 'px', 'important');
         nav.style.setProperty('max-width', lebarTarget + 'px', 'important');
         nav.style.removeProperty('min-width');
@@ -796,6 +796,135 @@ window.toggleSubMenuSidebar = function(e, slug, btnEl) {
 
     if (willExpand) window._drawerExpandedSlugs.add(slug);
     else window._drawerExpandedSlugs.delete(slug);
+};
+
+/* =========================================================
+   FITUR CARI PAGE & GO TO PAGE DI SIDEBAR KIRI (ATAS HOME)
+   ========================================================= */
+window._hasilCariPageSidebar = [];
+
+window.bangunIndeksCariPageSidebar = function() {
+    let list = Array.isArray(window.pagesData) ? window.pagesData : [];
+    let isAdminEdit = (typeof window.isAdminSession === 'function' && window.isAdminSession()) &&
+        (document.body.classList.contains('mode-edit-aktif') || document.documentElement.classList.contains('force-edit-mode'));
+
+    let hasil = [];
+    let stack = [];
+
+    list.forEach(function(page) {
+        if (!page || !page.slug) return;
+        let lvl = Number(page.level) || 0;
+        while (stack.length > 0 && stack[stack.length - 1].level >= lvl) {
+            stack.pop();
+        }
+        let parentHidden = stack.some(function(s) { return s.effectiveHidden; });
+        let effHidden = parentHidden || Boolean(page.hidden) || Boolean(page.isLockedHidden);
+        let pathTitles = stack.map(function(s) { return s.title; });
+
+        stack.push({ title: page.title || page.slug, level: lvl, effectiveHidden: effHidden });
+
+        if (!isAdminEdit && effHidden) return;
+
+        hasil.push({
+            title: String(page.title || page.slug),
+            slug: String(page.slug),
+            path: pathTitles.join(' › '),
+            hidden: effHidden
+        });
+    });
+
+    return hasil;
+};
+
+window.cariPageSidebar = function(keywordRaw) {
+    let boxRes = document.getElementById('sidebar-page-search-results');
+    let btnClr = document.getElementById('btn-clear-page-search');
+    if (!boxRes) return;
+
+    let q = String(keywordRaw || '').trim().toLowerCase();
+    if (btnClr) btnClr.style.display = q ? 'inline-flex' : 'none';
+
+    if (!q) {
+        window._hasilCariPageSidebar = [];
+        boxRes.style.display = 'none';
+        boxRes.innerHTML = '';
+        return;
+    }
+
+    let semua = window.bangunIndeksCariPageSidebar();
+    let kataKunci = q.split(/\s+/).filter(Boolean);
+
+    let cocok = semua.filter(function(item) {
+        let gabung = (item.title + ' ' + item.path + ' ' + item.slug).toLowerCase();
+        return kataKunci.every(function(k) { return gabung.indexOf(k) !== -1; });
+    });
+
+    // Prioritaskan yang judulnya diawali kata kunci
+    cocok.sort(function(a, b) {
+        let aStart = a.title.toLowerCase().indexOf(q) === 0 ? 0 : 1;
+        let bStart = b.title.toLowerCase().indexOf(q) === 0 ? 0 : 1;
+        if (aStart !== bStart) return aStart - bStart;
+        return a.title.localeCompare(b.title, 'id');
+    });
+
+    window._hasilCariPageSidebar = cocok.slice(0, 25);
+
+    if (window._hasilCariPageSidebar.length === 0) {
+        boxRes.innerHTML = '<div class="drawer-search-empty">Halaman tidak ditemukan.</div>';
+        boxRes.style.display = 'block';
+        return;
+    }
+
+    let html = '';
+    window._hasilCariPageSidebar.forEach(function(it) {
+        let safeSlug = it.slug.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        let safeTitle = it.title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        let safePath = it.path.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        let badgeHidden = it.hidden ? ' <span class="drawer-search-lock">🔒</span>' : '';
+
+        html += '<button type="button" class="drawer-search-hit" onclick="window.bukaPageDariPencarian(\'' + safeSlug + '\')">' +
+            '<div class="drawer-search-hit-info">' +
+                '<div class="drawer-search-hit-title">' + safeTitle + badgeHidden + '</div>' +
+                (safePath ? '<div class="drawer-search-hit-path">' + safePath + '</div>' : '') +
+            '</div>' +
+            '<span class="drawer-search-go-pill">GO ➔</span>' +
+        '</button>';
+    });
+
+    boxRes.innerHTML = html;
+    boxRes.style.display = 'block';
+};
+
+window.bukaPageDariPencarian = function(slug) {
+    if (!slug) return;
+    window.resetCariPageSidebar();
+    window.navigasiHalaman(null, slug);
+    window.toggleMainSidebarNav(false);
+};
+
+window.resetCariPageSidebar = function() {
+    let inp = document.getElementById('sidebar-page-search-input');
+    let boxRes = document.getElementById('sidebar-page-search-results');
+    let btnClr = document.getElementById('btn-clear-page-search');
+    if (inp) inp.value = '';
+    if (boxRes) {
+        boxRes.innerHTML = '';
+        boxRes.style.display = 'none';
+    }
+    if (btnClr) btnClr.style.display = 'none';
+    window._hasilCariPageSidebar = [];
+};
+
+window.handleKeyCariPageSidebar = function(e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        if (window._hasilCariPageSidebar && window._hasilCariPageSidebar.length > 0) {
+            window.bukaPageDariPencarian(window._hasilCariPageSidebar[0].slug);
+        }
+    } else if (e.key === 'Escape') {
+        e.stopPropagation();
+        window.resetCariPageSidebar();
+    }
 };
 
 // Tutup Drawer Sidebar Kiri Saat Tekan Tombol ESC
@@ -3334,16 +3463,18 @@ window.sinkronkanKunciScrollModal = function() {
 };
 
 window._adminWsActive = false;
-window._adminWsCurrentMenu = 'administrasi';
+window._adminWsCurrentMenu = 'dashboard';
 window._isSyncingAdminWS = false;
 window._isClosingAdminWS = false;
 
 window._ADMIN_WS_MAP = {
+    'dashboard':       { modalId: 'modal-ws-dashboard',    icon: '🏠', title: 'Dashboard' },
     'administrasi':    { modalId: 'modal-administrasi',    icon: '📁', title: 'Administrasi Kelas' },
     'manajer-soal':    { modalId: 'modal-manajer-soal',    icon: '🗂️', title: 'Manajer Latihan' },
     'manajer-ujian':   { modalId: 'modal-manajer-ujian',   icon: '🎯', title: 'Manajer Ujian' },
     'rekap-nilai':     { modalId: 'modal-rekap-nilai',     icon: '📊', title: 'Rekap Nilai' },
-    'ekstrakurikuler': { modalId: 'modal-ekstrakurikuler', icon: '🏕️', title: 'Ekstrakurikuler' }
+    'ekstrakurikuler': { modalId: 'modal-ekstrakurikuler', icon: '🏕️', title: 'Ekstrakurikuler' },
+    'catatan-guru':    { modalId: 'modal-catatan-guru',    icon: '📝', title: 'Catatan Guru' }
 };
 
 window.cariKeyMenuAdminWSByModalId = function(modalId) {
@@ -3373,24 +3504,27 @@ window.sinkronkanSubTabsTopbarWS = function(menuKey) {
     let host = document.getElementById('admin-ws-topbar-tabs');
     if (!host) return;
 
+    let tabDash   = document.getElementById('aws-dashboard-subtabs');
     let tabAdmin  = document.getElementById('aws-admin-subtabs');
     let tabUjian  = document.getElementById('aws-ujian-subtabs');
     let tabEkskul = document.getElementById('aws-ekskul-subtabs');
 
+    if (tabDash   && tabDash.parentElement   !== host) host.appendChild(tabDash);
     if (tabAdmin  && tabAdmin.parentElement  !== host) host.appendChild(tabAdmin);
     if (tabUjian  && tabUjian.parentElement  !== host) host.appendChild(tabUjian);
     if (tabEkskul && tabEkskul.parentElement !== host) host.appendChild(tabEkskul);
 
+    if (tabDash)   tabDash.style.display   = (menuKey === 'dashboard')       ? 'flex' : 'none';
     if (tabAdmin)  tabAdmin.style.display  = (menuKey === 'administrasi')    ? 'flex' : 'none';
     if (tabUjian)  tabUjian.style.display  = (menuKey === 'manajer-ujian')   ? 'flex' : 'none';
     if (tabEkskul) tabEkskul.style.display = (menuKey === 'ekstrakurikuler') ? 'flex' : 'none';
 
-    let hasSub = (menuKey === 'administrasi' || menuKey === 'manajer-ujian' || menuKey === 'ekstrakurikuler');
+    let hasSub = (menuKey === 'dashboard' || menuKey === 'administrasi' || menuKey === 'manajer-ujian' || menuKey === 'ekstrakurikuler');
     host.style.display = hasSub ? 'flex' : 'none';
 };
 
 window.perbaruiHeaderAdminWS = function(menuKey) {
-    let cfg = window._ADMIN_WS_MAP[menuKey] || window._ADMIN_WS_MAP['administrasi'];
+    let cfg = window._ADMIN_WS_MAP[menuKey] || window._ADMIN_WS_MAP['dashboard'];
     let icoEl = document.getElementById('ws-topbar-icon');
     let ttlEl = document.getElementById('ws-topbar-title');
     let subEl = document.getElementById('ws-topbar-subtitle');
@@ -3404,7 +3538,7 @@ window.perbaruiHeaderAdminWS = function(menuKey) {
     } catch (e) {
         tglStr = '';
     }
-    if (subEl) subEl.innerText = 'Mardikawan Room Edu' + (tglStr ? ' • ' + tglStr : '');
+    if (subEl) subEl.innerText = 'My Workspace' + (tglStr ? ' • ' + tglStr : '');
 
     document.querySelectorAll('#admin-ws-sidebar .admin-ws-nav-item[data-ws-menu]').forEach(function(btn) {
         btn.classList.toggle('active', btn.getAttribute('data-ws-menu') === menuKey);
@@ -3438,12 +3572,12 @@ window.bukaModeAdministrasiPenuh = function(defaultMenu) {
     shell.style.display = 'flex';
     document.body.classList.add('admin-ws-mode-active');
 
-    let targetMenu = (defaultMenu && window._ADMIN_WS_MAP[defaultMenu]) ? defaultMenu : 'administrasi';
+    let targetMenu = (defaultMenu && window._ADMIN_WS_MAP[defaultMenu]) ? defaultMenu : 'dashboard';
     window.pindahMenuAdminWS(targetMenu);
 };
 
 window.pindahMenuAdminWS = function(menuKey) {
-    if (!window._ADMIN_WS_MAP[menuKey]) menuKey = 'administrasi';
+    if (!window._ADMIN_WS_MAP[menuKey]) menuKey = 'dashboard';
     window.pastikanModulTerpasangDiAdminWS();
     window._adminWsCurrentMenu = menuKey;
     window.perbaruiHeaderAdminWS(menuKey);
@@ -3451,7 +3585,7 @@ window.pindahMenuAdminWS = function(menuKey) {
 
     let targetModalId = window._ADMIN_WS_MAP[menuKey].modalId;
 
-    // Sembunyikan 3 modul lain agar hanya 1 modul aktif yang tampil bersih
+    // Sembunyikan modul lain agar hanya 1 modul aktif yang tampil bersih
     Object.keys(window._ADMIN_WS_MAP).forEach(function(k) {
         let mId = window._ADMIN_WS_MAP[k].modalId;
         let el = document.getElementById(mId);
@@ -3467,7 +3601,17 @@ window.pindahMenuAdminWS = function(menuKey) {
     // Jalankan pembuka asli masing-masing modul agar seluruh data & observer tetap 100% aktif
     window._isSyncingAdminWS = true;
     try {
-        if (menuKey === 'administrasi' && typeof window.bukaModalAdministrasi === 'function') {
+        if (menuKey === 'dashboard') {
+            window.bukaModal(targetModalId);
+            if (typeof window.bukaRuangDashboardWS === 'function') {
+                window.bukaRuangDashboardWS();
+            }
+        } else if (menuKey === 'catatan-guru') {
+            window.bukaModal(targetModalId);
+            if (typeof window.muatCatatanGuruDiWorkspace === 'function') {
+                window.muatCatatanGuruDiWorkspace();
+            }
+        } else if (menuKey === 'administrasi' && typeof window.bukaModalAdministrasi === 'function') {
             window.bukaModalAdministrasi();
         } else if (menuKey === 'ekstrakurikuler') {
             window.bukaModal(targetModalId);
@@ -9238,11 +9382,60 @@ window.simpanCatatanKelasDelay = function() {
 };
 
 /* =====================================================================
-   JADWAL SEKOLAH (EXCEL) & KALENDER PENGINGAT ADMIN (DARK MODE)
+   KALENDER SEKOLAH GAYA KALDIK VISUAL 12 BULAN (SINKRON 1 ARAH DARI KALDIK)
+   Kaldik (Dokumen Administrasi) ➔ Kalender Sekolah (Tidak Sebaliknya)
    ===================================================================== */
 window.adminJadwalKalenderData = window.adminJadwalKalenderData || { excelHtml: "", events: {} };
-window.calCurrentYear = new Date().getFullYear();
-window.calCurrentMonth = new Date().getMonth();
+window.ksStartYear = null;
+
+window.ksDapatkanTahunMulaiDefault = function() {
+    if (window.DOC_ADMIN_STATE && window.DOC_ADMIN_STATE.umum && window.DOC_ADMIN_STATE.umum.tahunAjaran) {
+        let m = String(window.DOC_ADMIN_STATE.umum.tahunAjaran).match(/(\d{4})/);
+        if (m) return parseInt(m[1], 10);
+    }
+    try {
+        let rawDoc = localStorage.getItem('mahardika_dokumen_admin_umum_v3');
+        if (rawDoc) {
+            let parsed = JSON.parse(rawDoc);
+            let taStr = parsed && parsed.umum && parsed.umum.tahunAjaran;
+            let m = String(taStr || '').match(/(\d{4})/);
+            if (m) return parseInt(m[1], 10);
+        }
+    } catch (e) {}
+    let now = new Date();
+    return now.getMonth() >= 6 ? now.getFullYear() : (now.getFullYear() - 1);
+};
+
+window.ksEkspansiRentang = function(startStr, endStr) {
+    if (!startStr) return [];
+    let sP = String(startStr).split('-').map(Number);
+    let eP = String(endStr || startStr).split('-').map(Number);
+    if (sP.length !== 3 || eP.length !== 3) return [];
+    let cur = new Date(sP[0], sP[1] - 1, sP[2]);
+    let end = new Date(eP[0], eP[1] - 1, eP[2]);
+    if (isNaN(cur.getTime()) || isNaN(end.getTime())) return [];
+    if (end < cur) { let t = cur; cur = end; end = t; }
+    let out = [];
+    let guard = 0;
+    while (cur <= end && guard < 370) {
+        out.push(cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0') + '-' + String(cur.getDate()).padStart(2, '0'));
+        cur.setDate(cur.getDate() + 1);
+        guard++;
+    }
+    return out;
+};
+
+window.ksFormatTglPendek = function(isoStr) {
+    let bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    let p = String(isoStr || '').split('-');
+    if (p.length !== 3) return isoStr || '-';
+    return parseInt(p[2], 10) + ' ' + (bln[parseInt(p[1], 10) - 1] || p[1]) + ' ' + p[0];
+};
+
+window.ksEscHtml = function(str) {
+    return String(str === undefined || str === null ? '' : str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+};
 
 window.bukaModalJadwalGuru = function() {
     window.bukaModal('modal-jadwal-guru');
@@ -9272,6 +9465,7 @@ window.gantiTabJadwalGuru = function(tabName) {
     if (viewRen) viewRen.style.display = (tabName === 'rencana') ? 'flex' : 'none';
 
     if (tabName === 'kalender') {
+        window.ksTarikSatuArahDariKaldik(false);
         window.renderKalenderGuru();
     } else if (tabName === 'excel') {
         window.muatTabelJadwalExcel();
@@ -9280,93 +9474,415 @@ window.gantiTabJadwalGuru = function(tabName) {
     }
 };
 
-window.geserBulanKalenderGuru = function(offset) {
-    window.calCurrentMonth += offset;
-    if (window.calCurrentMonth < 0) {
-        window.calCurrentMonth = 11;
-        window.calCurrentYear--;
-    } else if (window.calCurrentMonth > 11) {
-        window.calCurrentMonth = 0;
-        window.calCurrentYear++;
-    }
-    window.renderKalenderGuru();
-};
-
-window.resetBulanKalenderHariIni = function() {
-    let now = new Date();
-    window.calCurrentYear = now.getFullYear();
-    window.calCurrentMonth = now.getMonth();
-    window.renderKalenderGuru();
-};
-
 window.deteksiKategoriAgendaKalender = function(ev) {
     if (!ev) return 'agenda';
-    if (ev.kategori === 'libur' || ev.kategori === 'acara') return ev.kategori;
+    let k = String(ev.kategori || ev.type || '').toLowerCase();
+    if (k === 'libur' || k === 'acara' || k === 'agenda') return k;
     let t = String(ev.title || '').trim().toLowerCase();
     if (t.indexOf('libur/') === 0 || t.indexOf('libur:') === 0) return 'libur';
     if (t.indexOf('acara/') === 0 || t.indexOf('acara:') === 0) return 'acara';
     return 'agenda';
 };
 
-window.renderKalenderGuru = function() {
-    let grid = document.getElementById('kalender-grid-days');
-    let titleEl = document.getElementById('kalender-title-bulan');
-    if (!grid || !titleEl) return;
+// SINKRONISASI 1 ARAH: KALDIK (DOKUMEN ADMINISTRASI) ➔ KALENDER SEKOLAH
+window.ksTarikSatuArahDariKaldik = function(isManualClick) {
+    let terapkanKaldik = function(kaldikEvents) {
+        if (!Array.isArray(kaldikEvents)) kaldikEvents = [];
+        if (!window.adminJadwalKalenderData || typeof window.adminJadwalKalenderData !== 'object') {
+            window.adminJadwalKalenderData = { excelHtml: '', events: {} };
+        }
+        if (!window.adminJadwalKalenderData.events || typeof window.adminJadwalKalenderData.events !== 'object') {
+            window.adminJadwalKalenderData.events = {};
+        }
 
-    const namaBulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-    titleEl.innerHTML = namaBulan[window.calCurrentMonth] + ' <span style="font-weight:300; color:#a1a1aa;">' + window.calCurrentYear + '</span>';
+        let evMap = window.adminJadwalKalenderData.events;
 
-    if (!window.adminJadwalKalenderData) window.adminJadwalKalenderData = { excelHtml: "", events: {} };
-    if (!window.adminJadwalKalenderData.events) window.adminJadwalKalenderData.events = {};
-    let eventsMap = window.adminJadwalKalenderData.events;
-
-    let firstDay = new Date(window.calCurrentYear, window.calCurrentMonth, 1).getDay();
-    let daysInMonth = new Date(window.calCurrentYear, window.calCurrentMonth + 1, 0).getDate();
-    let prevMonthDays = new Date(window.calCurrentYear, window.calCurrentMonth, 0).getDate();
-
-    let today = new Date();
-    let todayKey = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-
-    let html = '';
-
-    for (let i = firstDay - 1; i >= 0; i--) {
-        let dNum = prevMonthDays - i;
-        html += '<div class="cal-day-cell other-month"><div class="cal-day-num">' + dNum + '</div></div>';
-    }
-
-    for (let d = 1; d <= daysInMonth; d++) {
-        let dateKey = window.calCurrentYear + '-' + String(window.calCurrentMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-        let isToday = (dateKey === todayKey) ? ' is-today' : '';
-        let dayEvents = Array.isArray(eventsMap[dateKey]) ? eventsMap[dateKey] : (eventsMap[dateKey] ? Object.values(eventsMap[dateKey]) : []);
-
-        let pillsHtml = '';
-        dayEvents.forEach(function(ev, idx) {
-            let kat = window.deteksiKategoriAgendaKalender(ev);
-            let katClass = kat === 'libur' ? ' is-libur' : (kat === 'acara' ? ' is-acara' : '');
-            let prefix = kat === 'libur' ? '🔴 ' : (kat === 'acara' ? '🎭 ' : '');
-            let cleanTitle = String(ev.title || '').replace(/^(?:libur|acara)\s*[\/:]\s*/i, '').trim() || String(ev.title || '');
-            let safeTitle = cleanTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            let jamStr = ev.jam ? (ev.jam + ' ') : '';
-
-            pillsHtml += '<div class="cal-event-pill' + katClass + '" onclick="event.stopPropagation(); window.hapusAgendaKalenderGuru(\'' + dateKey + '\', ' + idx + ')" title="' + prefix + safeTitle + ' (Klik untuk menghapus)">' +
-                            '<span style="overflow:hidden; text-overflow:ellipsis;">' + prefix + jamStr + safeTitle + '</span>' +
-                            '<span style="font-size:9px; opacity:0.8;">✕</span>' +
-                         '</div>';
+        // Bersihkan entri lama yang berasal dari Kaldik, pertahankan 100% agenda mandiri Kalender Sekolah
+        Object.keys(evMap).forEach(function(dtKey) {
+            let rawList = Array.isArray(evMap[dtKey]) ? evMap[dtKey] : Object.values(evMap[dtKey] || {});
+            let mandiriOnly = rawList.filter(function(item) { return item && !item.fromKaldik; });
+            if (mandiriOnly.length > 0) evMap[dtKey] = mandiriOnly;
+            else delete evMap[dtKey];
         });
 
-        html += '<div class="cal-day-cell' + isToday + '" onclick="window.klikTanggalKalenderGuru(\'' + dateKey + '\')">' +
-                    '<div class="cal-day-num">' + d + '</div>' +
-                    pillsHtml +
+        // Masukkan seluruh rentang terbaru dari Kaldik
+        kaldikEvents.forEach(function(ev) {
+            if (!ev || !ev.start) return;
+            let days = window.ksEkspansiRentang(ev.start, ev.end || ev.start);
+            let kat = ev.type === 'libur' ? 'libur' : 'acara';
+            days.forEach(function(iso) {
+                if (!Array.isArray(evMap[iso])) evMap[iso] = [];
+                evMap[iso].push({
+                    id: 'kaldik_' + (ev.id || iso) + '_' + iso,
+                    kaldikId: ev.id || '',
+                    title: ev.title || 'Agenda Kaldik',
+                    jam: '',
+                    kategori: kat,
+                    type: kat,
+                    fromKaldik: true,
+                    start: ev.start,
+                    end: ev.end || ev.start
+                });
+            });
+        });
+
+        if (isManualClick && typeof window.simpanJadwalKalenderKeDB === 'function') {
+            window.simpanJadwalKalenderKeDB();
+        }
+        window.renderKalenderGuru();
+        if (typeof window.sinkronkanDanRenderRencana === 'function') {
+            try { window.sinkronkanDanRenderRencana(false); } catch (e) {}
+        }
+        if (typeof window.renderDashboardWS === 'function') {
+            try { window.renderDashboardWS(); } catch (e) {}
+        }
+        if (isManualClick) {
+            alert('✅ Berhasil menyinkronkan ' + kaldikEvents.length + ' agenda Kaldik (1 arah) ke Kalender Sekolah!');
+        }
+    };
+
+    // 1. Coba ambil langsung dari memori Dokumen Administrasi jika sudah dimuat
+    if (window.DOC_ADMIN_STATE && Array.isArray(window.DOC_ADMIN_STATE.kaldikEvents) && window.DOC_ADMIN_STATE.kaldikEvents.length > 0) {
+        terapkanKaldik(window.DOC_ADMIN_STATE.kaldikEvents);
+        return;
+    }
+
+    // 2. Fallback dari localStorage Kaldik
+    try {
+        let rawDoc = localStorage.getItem('mahardika_dokumen_admin_umum_v3');
+        if (rawDoc) {
+            let parsed = JSON.parse(rawDoc);
+            if (parsed && Array.isArray(parsed.kaldikEvents)) {
+                terapkanKaldik(parsed.kaldikEvents);
+                if (!isManualClick) return;
+            }
+        }
+    } catch (e) {}
+
+    // 3. Jika belum ada di lokal atau klik manual, tarik dari Firebase dokumen_admin_umum (READ-ONLY)
+    let guruAktif = window.guruAktif || sessionStorage.getItem('guruTarget') || 'mahardika';
+    if (typeof window.bacaDataRestFirebase === 'function') {
+        window.bacaDataRestFirebase('data_guru/' + guruAktif + '/dokumen_admin_umum', function(d) {
+            let arr = (d && Array.isArray(d.kaldikEvents)) ? d.kaldikEvents : [];
+            if (window.DOC_ADMIN_STATE && arr.length > 0) {
+                window.DOC_ADMIN_STATE.kaldikEvents = arr;
+            }
+            terapkanKaldik(arr);
+        }, function() {
+            if (isManualClick) alert('⚠️ Gagal mengambil data Kaldik dari server.');
+        }, { forceRefresh: Boolean(isManualClick), ttlMs: 60000 });
+    }
+};
+
+window.ksGeserTahunAjaran = function(delta) {
+    if (!window.ksStartYear) window.ksStartYear = window.ksDapatkanTahunMulaiDefault();
+    window.ksStartYear += delta;
+    window.renderKalenderGuru();
+};
+
+// Kelompokkan tanggal harian di adminJadwalKalenderData.events menjadi daftar rentang rapi
+window.ksKelompokkanEventsUntukDaftar = function() {
+    let evMap = (window.adminJadwalKalenderData && window.adminJadwalKalenderData.events) ? window.adminJadwalKalenderData.events : {};
+    let groupMap = {};
+
+    Object.keys(evMap).sort().forEach(function(iso) {
+        if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return;
+        let list = Array.isArray(evMap[iso]) ? evMap[iso] : Object.values(evMap[iso] || {});
+        list.forEach(function(ev) {
+            if (!ev || !ev.title) return;
+            let kat = window.deteksiKategoriAgendaKalender(ev);
+            let cleanTitle = String(ev.title || '').replace(/^(?:libur|acara)\s*[\/:]\s*/i, '').trim() || String(ev.title || '');
+            let fromKaldik = Boolean(ev.fromKaldik);
+            let key = fromKaldik
+                ? ('K|' + (ev.kaldikId || cleanTitle.toLowerCase()) + '|' + (ev.start || iso) + '|' + (ev.end || iso))
+                : (ev.rangeId ? ('R|' + ev.rangeId) : ('M|' + kat + '|' + cleanTitle.toLowerCase()));
+
+            if (!groupMap[key]) {
+                groupMap[key] = {
+                    groupKey: key,
+                    rangeId: ev.rangeId || '',
+                    title: cleanTitle,
+                    kategori: kat,
+                    fromKaldik: fromKaldik,
+                    dates: []
+                };
+            }
+            if (groupMap[key].dates.indexOf(iso) === -1) groupMap[key].dates.push(iso);
+        });
+    });
+
+    // Pecah grup mandiri yang tanggalnya tidak berurutan (kecuali punya rangeId sama)
+    let hasil = [];
+    Object.values(groupMap).forEach(function(g) {
+        g.dates.sort();
+        if (g.fromKaldik || g.rangeId || g.dates.length <= 1) {
+            hasil.push({
+                title: g.title,
+                kategori: g.kategori,
+                fromKaldik: g.fromKaldik,
+                rangeId: g.rangeId,
+                start: g.dates[0],
+                end: g.dates[g.dates.length - 1],
+                dates: g.dates
+            });
+            return;
+        }
+
+        let segStart = g.dates[0];
+        let segDates = [g.dates[0]];
+        for (let i = 1; i < g.dates.length; i++) {
+            let p1 = g.dates[i - 1].split('-').map(Number);
+            let p2 = g.dates[i].split('-').map(Number);
+            let diff = Math.round((new Date(p2[0], p2[1] - 1, p2[2]) - new Date(p1[0], p1[1] - 1, p1[2])) / 86400000);
+            if (diff > 1) {
+                hasil.push({
+                    title: g.title, kategori: g.kategori, fromKaldik: false,
+                    rangeId: '', start: segStart, end: g.dates[i - 1], dates: segDates
+                });
+                segStart = g.dates[i];
+                segDates = [g.dates[i]];
+            } else {
+                segDates.push(g.dates[i]);
+            }
+        }
+        hasil.push({
+            title: g.title, kategori: g.kategori, fromKaldik: false,
+            rangeId: '', start: segStart, end: g.dates[g.dates.length - 1], dates: segDates
+        });
+    });
+
+    hasil.sort(function(a, b) {
+        return String(a.start || '').localeCompare(String(b.start || ''));
+    });
+    return hasil;
+};
+
+window.ksKlikTanggalVisual = function(iso) {
+    let inpS = document.getElementById('ks-ev-start');
+    let inpE = document.getElementById('ks-ev-end');
+    let inpT = document.getElementById('ks-ev-title');
+    if (!inpS || !inpE) return;
+
+    if (!inpS.value || (inpS.value && inpE.value && inpE.value !== inpS.value)) {
+        inpS.value = iso;
+        inpE.value = iso;
+    } else {
+        inpE.value = iso;
+    }
+    if (inpT) inpT.focus();
+};
+
+window.ksTambahAgendaRentang = function() {
+    let inpS = document.getElementById('ks-ev-start');
+    let inpE = document.getElementById('ks-ev-end');
+    let selT = document.getElementById('ks-ev-type');
+    let inpTitle = document.getElementById('ks-ev-title');
+
+    let start = inpS ? inpS.value : '';
+    let end = (inpE && inpE.value) ? inpE.value : start;
+    let kat = selT ? selT.value : 'agenda';
+    let title = inpTitle ? inpTitle.value.trim() : '';
+
+    if (!start) return alert('⚠️ Pilih Tanggal Mulai terlebih dahulu (atau klik tanggal di kalender 12 bulan)!');
+    if (!title) return alert('⚠️ Isi penjelasan acara atau pengingatnya!');
+    if (end < start) { let t = start; start = end; end = t; }
+
+    if (!window.adminJadwalKalenderData) window.adminJadwalKalenderData = { excelHtml: '', events: {} };
+    if (!window.adminJadwalKalenderData.events) window.adminJadwalKalenderData.events = {};
+
+    let rangeId = 'ks_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+    let days = window.ksEkspansiRentang(start, end);
+
+    days.forEach(function(iso) {
+        if (!Array.isArray(window.adminJadwalKalenderData.events[iso])) {
+            window.adminJadwalKalenderData.events[iso] = window.adminJadwalKalenderData.events[iso]
+                ? Object.values(window.adminJadwalKalenderData.events[iso])
+                : [];
+        }
+        window.adminJadwalKalenderData.events[iso].push({
+            id: rangeId + '_' + iso,
+            rangeId: rangeId,
+            title: title,
+            jam: '',
+            kategori: kat,
+            type: kat,
+            fromKaldik: false,
+            start: start,
+            end: end,
+            dibuat: new Date().toISOString()
+        });
+    });
+
+    if (inpTitle) inpTitle.value = '';
+    if (typeof window.simpanJadwalKalenderKeDB === 'function') window.simpanJadwalKalenderKeDB();
+    window.renderKalenderGuru();
+    if (typeof window.sinkronkanDanRenderRencana === 'function') {
+        try { window.sinkronkanDanRenderRencana(false); } catch (e) {}
+    }
+    if (typeof window.renderDashboardWS === 'function') {
+        try { window.renderDashboardWS(); } catch (e) {}
+    }
+};
+
+window.ksHapusAgendaRentang = function(idx) {
+    let daftar = window.ksKelompokkanEventsUntukDaftar();
+    let target = daftar[idx];
+    if (!target) return;
+    if (target.fromKaldik) {
+        return alert('🔒 Agenda ini berasal dari Kaldik (Dokumen Administrasi).\n\nUntuk mengubah atau menghapusnya, silakan edit di menu Dokumen Administrasi ➔ Kaldik agar RME & Modul Ajar tetap akurat.');
+    }
+
+    let jalankanHapus = function() {
+        let evMap = window.adminJadwalKalenderData.events || {};
+        target.dates.forEach(function(iso) {
+            if (!evMap[iso]) return;
+            let list = Array.isArray(evMap[iso]) ? evMap[iso] : Object.values(evMap[iso] || {});
+            let sisa = list.filter(function(ev) {
+                if (!ev) return false;
+                if (ev.fromKaldik) return true;
+                if (target.rangeId && ev.rangeId === target.rangeId) return false;
+                let cleanT = String(ev.title || '').replace(/^(?:libur|acara)\s*[\/:]\s*/i, '').trim();
+                let kat = window.deteksiKategoriAgendaKalender(ev);
+                if (!target.rangeId && cleanT.toLowerCase() === target.title.toLowerCase() && kat === target.kategori) return false;
+                return true;
+            });
+            if (sisa.length > 0) evMap[iso] = sisa;
+            else delete evMap[iso];
+        });
+
+        if (typeof window.simpanJadwalKalenderKeDB === 'function') window.simpanJadwalKalenderKeDB();
+        window.renderKalenderGuru();
+        if (typeof window.sinkronkanDanRenderRencana === 'function') {
+            try { window.sinkronkanDanRenderRencana(false); } catch (e) {}
+        }
+        if (typeof window.renderDashboardWS === 'function') {
+            try { window.renderDashboardWS(); } catch (e) {}
+        }
+    };
+
+    if (typeof window.tampilkanCustomDialog === 'function') {
+        window.tampilkanCustomDialog('confirm', 'Hapus agenda "' + target.title + '" dari Kalender Sekolah?', null, function(ok) {
+            if (ok) jalankanHapus();
+        });
+    } else if (confirm('Hapus agenda "' + target.title + '" dari Kalender Sekolah?')) {
+        jalankanHapus();
+    }
+};
+
+window.renderKalenderGuru = function() {
+    let listEl = document.getElementById('ks-events-list');
+    let gridHost = document.getElementById('ks-12-grid-host');
+    let taLabelEl = document.getElementById('ks-label-ta');
+    let gridHeadEl = document.getElementById('ks-grid-heading');
+    if (!gridHost) return;
+
+    if (!window.ksStartYear) window.ksStartYear = window.ksDapatkanTahunMulaiDefault();
+    let yStart = window.ksStartYear;
+    let yEnd = yStart + 1;
+    let taStr = yStart + '/' + yEnd;
+
+    if (taLabelEl) taLabelEl.innerText = taStr;
+    if (gridHeadEl) gridHeadEl.innerText = '📆 Kalender Sekolah Visual Tahun Ajaran ' + taStr + ' (Klik tanggal untuk mengisi rentang)';
+
+    // 1. Render Daftar Rentang Agenda (Kaldik Terkunci + Mandiri Bisa Dihapus)
+    if (listEl) {
+        let daftar = window.ksKelompokkanEventsUntukDaftar();
+        if (daftar.length === 0) {
+            listEl.innerHTML = '<div class="ks-empty-list">Belum ada agenda. Tambahkan lewat form di atas, klik tanggal pada kalender di bawah, atau tekan <b>🔄 Sinkron dari Kaldik</b>.</div>';
+        } else {
+            listEl.innerHTML = daftar.map(function(item, idx) {
+                let bdgCls = item.kategori === 'libur' ? 'is-libur' : (item.kategori === 'acara' ? 'is-acara' : 'is-agenda');
+                let bdgTxt = item.kategori === 'libur' ? '🔴 Libur' : (item.kategori === 'acara' ? '🟣 Kegiatan / Ujian' : '🔵 Agenda Guru');
+                let rentang = (item.start === item.end)
+                    ? window.ksFormatTglPendek(item.start)
+                    : (window.ksFormatTglPendek(item.start) + ' s.d. ' + window.ksFormatTglPendek(item.end));
+                let badgeSumber = item.fromKaldik
+                    ? '<span class="ks-src-kaldik" title="Otomatis dari Kaldik (Edit di Dokumen Administrasi)">📌 Kaldik</span>'
+                    : '';
+                let aksiKanan = item.fromKaldik
+                    ? '<button type="button" class="ks-open-kaldik-btn" onclick="window.tutupModal(\'modal-jadwal-guru\'); if(typeof window.bukaModalDokumenAdministrasi===\'function\') window.bukaModalDokumenAdministrasi(\'umum\');" title="Buka Kaldik di Dokumen Administrasi">🔒 Kaldik</button>'
+                    : '<button type="button" class="ks-del-btn" onclick="window.ksHapusAgendaRentang(' + idx + ')" title="Hapus agenda ini">✕</button>';
+
+                return '<div class="ks-ev-row' + (item.fromKaldik ? ' is-from-kaldik' : '') + '">' +
+                    '<div class="ks-ev-row-left">' +
+                        '<span class="ks-ev-badge ' + bdgCls + '">' + bdgTxt + '</span>' +
+                        badgeSumber +
+                        '<b style="font-size:12px; color:#0b3954;">' + window.ksEscHtml(rentang) + '</b>' +
+                        '<span style="font-size:12px; color:#334155;">— ' + window.ksEscHtml(item.title) + '</span>' +
+                    '</div>' +
+                    aksiKanan +
                 '</div>';
+            }).join('');
+        }
     }
 
-    let totalCells = firstDay + daysInMonth;
-    let remaining = (7 - (totalCells % 7)) % 7;
-    for (let j = 1; j <= remaining; j++) {
-        html += '<div class="cal-day-cell other-month"><div class="cal-day-num">' + j + '</div></div>';
-    }
+    // 2. Render Grid Kalender Visual 12 Bulan (Juli Tahun Mulai s.d. Juni Tahun Akhir)
+    let evMap = (window.adminJadwalKalenderData && window.adminJadwalKalenderData.events) ? window.adminJadwalKalenderData.events : {};
+    let namaBulan = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+    let urutanBulan = [
+        { m: 6, y: yStart }, { m: 7, y: yStart }, { m: 8, y: yStart }, { m: 9, y: yStart },
+        { m: 10, y: yStart }, { m: 11, y: yStart }, { m: 0, y: yEnd }, { m: 1, y: yEnd },
+        { m: 2, y: yEnd }, { m: 3, y: yEnd }, { m: 4, y: yEnd }, { m: 5, y: yEnd }
+    ];
 
-    grid.innerHTML = html;
+    let now = new Date();
+    let todayISO = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+
+    let cardsHtml = urutanBulan.map(function(item) {
+        let y = item.y, m = item.m;
+        let firstDow = (new Date(y, m, 1)).getDay();
+        let totalDays = (new Date(y, m + 1, 0)).getDate();
+        let rowsHtml = '<tr>';
+
+        for (let i = 0; i < firstDow; i++) rowsHtml += '<td class="ks-empty"></td>';
+
+        let col = firstDow;
+        for (let d = 1; d <= totalDays; d++) {
+            let iso = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+            let dayList = Array.isArray(evMap[iso]) ? evMap[iso] : (evMap[iso] ? Object.values(evMap[iso]) : []);
+            let isSun = (col === 0);
+            let isToday = (iso === todayISO);
+
+            let hasLibur = dayList.some(function(e) { return window.deteksiKategoriAgendaKalender(e) === 'libur'; });
+            let hasAcara = dayList.some(function(e) { return window.deteksiKategoriAgendaKalender(e) === 'acara'; });
+            let hasAgenda = dayList.length > 0 && !hasLibur && !hasAcara;
+
+            let cls = 'ks-day';
+            if (hasLibur) cls += ' is-libur';
+            else if (hasAcara) cls += ' is-acara';
+            else if (hasAgenda) cls += ' is-agenda';
+            else if (isSun) cls += ' is-sun';
+            if (isToday) cls += ' is-today-ring';
+
+            let tooltip = dayList.map(function(e) {
+                let k = window.deteksiKategoriAgendaKalender(e);
+                let tag = (e.fromKaldik ? '[Kaldik] ' : '') + (k === 'libur' ? 'Libur: ' : (k === 'acara' ? 'Kegiatan: ' : 'Agenda: '));
+                return tag + String(e.title || '').replace(/^(?:libur|acara)\s*[\/:]\s*/i, '').trim();
+            }).join(' • ');
+
+            rowsHtml += '<td class="' + cls + '" title="' + window.ksEscHtml(tooltip || iso) + '" onclick="window.ksKlikTanggalVisual(\'' + iso + '\')">' + d + '</td>';
+            col++;
+            if (col === 7 && d < totalDays) {
+                rowsHtml += '</tr><tr>';
+                col = 0;
+            }
+        }
+        while (col > 0 && col < 7) {
+            rowsHtml += '<td class="ks-empty"></td>';
+            col++;
+        }
+        rowsHtml += '</tr>';
+
+        return '<div class="ks-month-card">' +
+            '<div class="ks-month-head">' + namaBulan[m] + ' ' + y + '</div>' +
+            '<table class="ks-tbl">' +
+                '<thead><tr><th class="is-sun">M</th><th>S</th><th>S</th><th>R</th><th>K</th><th>J</th><th>S</th></tr></thead>' +
+                '<tbody>' + rowsHtml + '</tbody>' +
+            '</table>' +
+        '</div>';
+    }).join('');
+
+    gridHost.innerHTML = '<div class="ks-12-grid">' + cardsHtml + '</div>';
 };
 
 window.togglePanelImportLiburAcara = function(forceOpen) {
@@ -9383,18 +9899,11 @@ window.togglePanelImportLiburAcara = function(forceOpen) {
 window.parseBulanIndonesiaKeAngka = function(namaBulan) {
     let s = String(namaBulan || '').trim().toLowerCase();
     let peta = {
-        januari: 1, jan: 1,
-        februari: 2, feb: 2, pebruari: 2, peb: 2,
-        maret: 3, mar: 3,
-        april: 4, apr: 4,
-        mei: 5, may: 5,
-        juni: 6, jun: 6,
-        juli: 7, jul: 7,
-        agustus: 8, agu: 8, ags: 8, agust: 8, aug: 8,
-        september: 9, sep: 9, sept: 9,
-        oktober: 10, okt: 10, oct: 10,
-        november: 11, nov: 11, nop: 11, nopember: 11,
-        desember: 12, des: 12, dec: 12
+        januari: 1, jan: 1, februari: 2, feb: 2, pebruari: 2, peb: 2,
+        maret: 3, mar: 3, april: 4, apr: 4, mei: 5, may: 5,
+        juni: 6, jun: 6, juli: 7, jul: 7, agustus: 8, agu: 8, ags: 8, agust: 8, aug: 8,
+        september: 9, sep: 9, sept: 9, oktober: 10, okt: 10, oct: 10,
+        november: 11, nov: 11, nop: 11, nopember: 11, desember: 12, des: 12, dec: 12
     };
     return peta[s] || 0;
 };
@@ -9405,7 +9914,7 @@ window.prosesImportBatchLiburAcara = function() {
     let raw = ta.value.trim();
     if (!raw) return alert('Masukkan minimal 1 baris daftar hari libur atau acara terlebih dahulu.');
 
-    if (!window.adminJadwalKalenderData) window.adminJadwalKalenderData = { excelHtml: "", events: {} };
+    if (!window.adminJadwalKalenderData) window.adminJadwalKalenderData = { excelHtml: '', events: {} };
     if (!window.adminJadwalKalenderData.events) window.adminJadwalKalenderData.events = {};
 
     let lines = raw.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
@@ -9414,18 +9923,11 @@ window.prosesImportBatchLiburAcara = function() {
 
     lines.forEach(function(line) {
         let colonIdx = line.indexOf(':');
-        if (colonIdx === -1) {
-            gagalBaris.push(line);
-            return;
-        }
+        if (colonIdx === -1) { gagalBaris.push(line); return; }
         let datePart = line.slice(0, colonIdx).trim();
         let descPart = line.slice(colonIdx + 1).trim();
-        if (!datePart || !descPart) {
-            gagalBaris.push(line);
-            return;
-        }
+        if (!datePart || !descPart) { gagalBaris.push(line); return; }
 
-        // Deteksi kategori Libur/... atau Acara/...
         let kategori = 'agenda';
         let judul = descPart;
         let mKat = descPart.match(/^(libur|acara)\s*\/\s*(.+)/i);
@@ -9434,27 +9936,19 @@ window.prosesImportBatchLiburAcara = function() {
             judul = mKat[2].trim();
         }
 
-        // Parse format "10 Oktober 2026" atau rentang "13-14 November 2026" atau "2026-10-10"
         let daftarDateKey = [];
         let mIso = datePart.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
         let mIndo = datePart.match(/^(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\s+([a-zA-Z]+)\s+(\d{4})/);
 
         if (mIso) {
-            let y = parseInt(mIso[1], 10);
-            let m = parseInt(mIso[2], 10);
-            let d = parseInt(mIso[3], 10);
-            daftarDateKey.push(y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'));
+            daftarDateKey.push(parseInt(mIso[1], 10) + '-' + String(parseInt(mIso[2], 10)).padStart(2, '0') + '-' + String(parseInt(mIso[3], 10)).padStart(2, '0'));
         } else if (mIndo) {
             let dStart = parseInt(mIndo[1], 10);
             let dEnd = mIndo[2] ? parseInt(mIndo[2], 10) : dStart;
             let mNum = window.parseBulanIndonesiaKeAngka(mIndo[3]);
             let yNum = parseInt(mIndo[4], 10);
-            if (!mNum || dStart < 1 || dStart > 31) {
-                gagalBaris.push(line);
-                return;
-            }
-            let minD = Math.min(dStart, dEnd);
-            let maxD = Math.min(31, Math.max(dStart, dEnd));
+            if (!mNum || dStart < 1 || dStart > 31) { gagalBaris.push(line); return; }
+            let minD = Math.min(dStart, dEnd), maxD = Math.min(31, Math.max(dStart, dEnd));
             for (let d = minD; d <= maxD; d++) {
                 daftarDateKey.push(yNum + '-' + String(mNum).padStart(2, '0') + '-' + String(d).padStart(2, '0'));
             }
@@ -9463,86 +9957,47 @@ window.prosesImportBatchLiburAcara = function() {
             return;
         }
 
+        let rId = 'ksb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
         daftarDateKey.forEach(function(dk) {
             if (!Array.isArray(window.adminJadwalKalenderData.events[dk])) {
                 window.adminJadwalKalenderData.events[dk] = window.adminJadwalKalenderData.events[dk]
                     ? Object.values(window.adminJadwalKalenderData.events[dk])
                     : [];
             }
-            let arr = window.adminJadwalKalenderData.events[dk];
-            let sudahAda = arr.some(function(ev) {
-                return String(ev.title || '').toLowerCase() === judul.toLowerCase() && (ev.kategori || 'agenda') === kategori;
+            window.adminJadwalKalenderData.events[dk].push({
+                id: rId + '_' + dk,
+                rangeId: rId,
+                title: judul,
+                jam: '',
+                kategori: kategori,
+                type: kategori,
+                fromKaldik: false,
+                start: daftarDateKey[0],
+                end: daftarDateKey[daftarDateKey.length - 1],
+                dibuat: new Date().toISOString()
             });
-            if (!sudahAda) {
-                arr.push({
-                    id: 'cal_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-                    title: judul,
-                    jam: '',
-                    kategori: kategori,
-                    dibuat: new Date().toISOString()
-                });
-                berhasil++;
-            }
+            berhasil++;
         });
     });
 
     if (berhasil > 0) {
         if (typeof window.simpanJadwalKalenderKeDB === 'function') window.simpanJadwalKalenderKeDB();
         window.renderKalenderGuru();
+        if (typeof window.sinkronkanDanRenderRencana === 'function') {
+            try { window.sinkronkanDanRenderRencana(false); } catch (e) {}
+        }
+        if (typeof window.renderDashboardWS === 'function') {
+            try { window.renderDashboardWS(); } catch (e) {}
+        }
         ta.value = '';
         window.togglePanelImportLiburAcara(false);
     }
 
     if (gagalBaris.length > 0) {
-        alert('✅ ' + berhasil + ' tanggal tersimpan.\n⚠️ ' + gagalBaris.length + ' baris gagal dibaca (pastikan format: 10 Oktober 2026: Libur/Nama).');
+        alert('✅ ' + berhasil + ' tanggal tersimpan.\n⚠️ ' + gagalBaris.length + ' baris gagal dibaca.');
     } else {
-        alert('✅ Berhasil menyimpan ' + berhasil + ' agenda Libur/Acara ke Kalender & otomatis tersinkron ke Rencana Pembelajaran!');
+        alert('✅ Berhasil menyimpan ' + berhasil + ' tanggal ke Kalender Sekolah!');
     }
-};
-
-window.klikTanggalKalenderGuru = function(dateKey) {
-    window.tampilkanCustomDialog("prompt", "➕ Tambah Pengingat Agenda pada Tanggal " + dateKey + ":\n(Pengingat ini akan muncul di Lonceng Notifikasi Admin Anda)", "", function(judul) {
-        if (!judul || !judul.trim()) return;
-        
-        // Beri jeda sedikit agar modal pertama selesai ditutup sebelum membuka modal kedua
-        setTimeout(function() {
-            window.tampilkanCustomDialog("prompt", "Jam Agenda (Opsional, contoh: 08:00):", "", function(jam) {
-                if (!window.adminJadwalKalenderData) window.adminJadwalKalenderData = { excelHtml: "", events: {} };
-                if (!window.adminJadwalKalenderData.events) window.adminJadwalKalenderData.events = {};
-                if (!Array.isArray(window.adminJadwalKalenderData.events[dateKey])) {
-                    window.adminJadwalKalenderData.events[dateKey] = window.adminJadwalKalenderData.events[dateKey]
-                        ? Object.values(window.adminJadwalKalenderData.events[dateKey])
-                        : [];
-                }
-
-                window.adminJadwalKalenderData.events[dateKey].push({
-                    id: 'cal_' + Date.now(),
-                    title: judul.trim(),
-                    jam: (jam || '').trim(),
-                    dibuat: new Date().toISOString()
-                });
-
-                window.renderKalenderGuru();
-                if (typeof window.simpanJadwalKalenderKeDB === "function") window.simpanJadwalKalenderKeDB();
-            });
-        }, 400);
-    });
-};
-
-window.hapusAgendaKalenderGuru = function(dateKey, idx) {
-    if (!window.adminJadwalKalenderData || !window.adminJadwalKalenderData.events || !window.adminJadwalKalenderData.events[dateKey]) return;
-    let item = window.adminJadwalKalenderData.events[dateKey][idx];
-    if (!item) return;
-
-    window.tampilkanCustomDialog("confirm", 'Hapus agenda "' + item.title + '" pada tanggal ' + dateKey + '?', null, function(isYes) {
-        if (!isYes) return;
-        window.adminJadwalKalenderData.events[dateKey].splice(idx, 1);
-        if (window.adminJadwalKalenderData.events[dateKey].length === 0) {
-            delete window.adminJadwalKalenderData.events[dateKey];
-        }
-        window.renderKalenderGuru();
-        if (typeof window.simpanJadwalKalenderKeDB === "function") window.simpanJadwalKalenderKeDB();
-    });
 };
 
 /* =========================================================================

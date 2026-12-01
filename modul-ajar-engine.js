@@ -271,20 +271,6 @@
     // =========================================================================
     // 2. SINKRONISASI RENTANG TANGGAL KALDIK <-> PENJADWALAN / KALENDER GURU
     // =========================================================================
-    window.daTemukanObjekKalenderGuru = function() {
-        let kandidatNama = [
-            'kalenderGuruData', 'kalenderEventsData', 'adminKalenderData',
-            'guruCalendarEvents', 'calendarEventsData', 'kalenderData', 'calEventsData'
-        ];
-        for (let i = 0; i < kandidatNama.length; i++) {
-            let key = kandidatNama[i];
-            if (window[key] && typeof window[key] === 'object') {
-                return { key: key, ref: window[key] };
-            }
-        }
-        return null;
-    };
-
     window.daSinkronKaldikKePenjadwalan = function(isToast) {
         let events = window.DOC_ADMIN_STATE.kaldikEvents || [];
         let dateMap = {};
@@ -293,16 +279,14 @@
             days.forEach(function(iso) {
                 if (!dateMap[iso]) dateMap[iso] = [];
                 dateMap[iso].push({
-                    id: ev.id,
+                    id: 'kaldik_' + ev.id + '_' + iso,
+                    kaldikId: ev.id,
                     title: ev.title,
-                    judul: ev.title,
-                    nama: ev.title,
-                    text: ev.title,
-                    type: ev.type,
-                    jenis: ev.type,
-                    kategori: ev.type,
+                    jam: '',
+                    kategori: ev.type === 'libur' ? 'libur' : 'acara',
+                    type: ev.type === 'libur' ? 'libur' : 'acara',
                     isLibur: ev.type === 'libur',
-                    isAcara: ev.type === 'acara',
+                    isAcara: ev.type !== 'libur',
                     fromKaldik: true,
                     start: ev.start,
                     end: ev.end
@@ -310,128 +294,63 @@
             });
         });
 
-        // 1. Ekspos peta tanggal global agar Rencana Pembelajaran / Kalender mana pun bisa langsung membacanya
+        // 1. Simpan peta tanggal Kaldik (sumber kebenaran 1 arah)
         window.kaldikSyncedDateMap = dateMap;
         try {
             localStorage.setItem('mahardika_kaldik_synced_dates', JSON.stringify(dateMap));
+            localStorage.setItem('mahardika_kaldik_events_list', JSON.stringify(events));
         } catch (e) {}
 
-        // 2. Jika Kalender Guru main.js sudah aktif di memori, dorong event Kaldik ke dalamnya (tanpa menimpa catatan manual lain)
-        let target = window.daTemukanObjekKalenderGuru();
-        let jumlahTersinkron = 0;
-        if (target && target.ref && !Array.isArray(target.ref)) {
-            // Bersihkan dulu entri lama yang berasal dari Kaldik agar jika dihapus ikut bersih
-            Object.keys(target.ref).forEach(function(dtKey) {
-                let val = target.ref[dtKey];
-                if (Array.isArray(val)) {
-                    target.ref[dtKey] = val.filter(function(item) { return !(item && item.fromKaldik); });
-                    if (target.ref[dtKey].length === 0) delete target.ref[dtKey];
-                }
-            });
-            // Tambahkan entri terbaru dari Kaldik
-            Object.keys(dateMap).forEach(function(iso) {
-                if (!Array.isArray(target.ref[iso])) target.ref[iso] = [];
-                dateMap[iso].forEach(function(item) {
-                    let sudahAda = target.ref[iso].some(function(ex) {
-                        return ex && (ex.id === item.id || (ex.title === item.title && ex.type === item.type));
-                    });
-                    if (!sudahAda) {
-                        target.ref[iso].push(item);
-                        jumlahTersinkron++;
-                    }
-                });
-            });
-
-            // Panggil fungsi simpan & render Kalender/Rencana Pembelajaran milik main.js jika tersedia
-            ['simpanKalenderGuruKeDB', 'simpanKalenderKeDB', 'saveCalendarEventsToDB'].forEach(function(fn) {
-                if (typeof window[fn] === 'function') {
-                    try { window[fn](); } catch (e) {}
-                }
-            });
-            ['renderKalenderGuru', 'renderCalendarGrid', 'renderKalenderBulanan', 'renderRencanaPembelajaran', 'renderTabRencanaPembelajaran'].forEach(function(fn) {
-                if (typeof window[fn] === 'function') {
-                    try { window[fn](); } catch (e) {}
-                }
-            });
+        // 2. Dorong 1 arah ke Kalender Sekolah (window.adminJadwalKalenderData.events)
+        //    Hanya memperbarui entri bertanda fromKaldik:true; agenda mandiri Kalender Sekolah tetap utuh
+        if (!window.adminJadwalKalenderData || typeof window.adminJadwalKalenderData !== 'object') {
+            window.adminJadwalKalenderData = { excelHtml: '', events: {} };
+        }
+        if (!window.adminJadwalKalenderData.events || typeof window.adminJadwalKalenderData.events !== 'object') {
+            window.adminJadwalKalenderData.events = {};
         }
 
-        // Kirim juga ke path Firebase kalender_guru agar langsung terbaca saat jadwal dibuka di perangkat lain
+        let evMapSekolah = window.adminJadwalKalenderData.events;
+        Object.keys(evMapSekolah).forEach(function(dtKey) {
+            let rawList = Array.isArray(evMapSekolah[dtKey]) ? evMapSekolah[dtKey] : Object.values(evMapSekolah[dtKey] || {});
+            let sisaMandiri = rawList.filter(function(item) { return item && !item.fromKaldik; });
+            if (sisaMandiri.length > 0) evMapSekolah[dtKey] = sisaMandiri;
+            else delete evMapSekolah[dtKey];
+        });
+
+        Object.keys(dateMap).forEach(function(iso) {
+            if (!Array.isArray(evMapSekolah[iso])) evMapSekolah[iso] = [];
+            dateMap[iso].forEach(function(item) {
+                evMapSekolah[iso].push(item);
+            });
+        });
+
+        // 3. Simpan Kalender Sekolah & segarkan UI terkait (Kalender Sekolah, Rencana Pembelajaran, Dashboard)
+        if (typeof window.simpanJadwalKalenderKeDB === 'function') {
+            try { window.simpanJadwalKalenderKeDB(); } catch (e) {}
+        }
+        if (typeof window.renderKalenderGuru === 'function') {
+            try { window.renderKalenderGuru(); } catch (e) {}
+        }
+        if (typeof window.sinkronkanDanRenderRencana === 'function') {
+            try { window.sinkronkanDanRenderRencana(false); } catch (e) {}
+        }
+        if (typeof window.renderDashboardWS === 'function') {
+            try { window.renderDashboardWS(); } catch (e) {}
+        }
+
+        // 4. Simpan arsip daftar rentang Kaldik ke Firebase agar perangkat lain langsung tersinkron
         if (typeof window.kirimNilaiUjianAmanKeDB === 'function') {
             window.kirimNilaiUjianAmanKeDB('kaldik_penjadwalan_events', events, function() {}, function() {});
         }
 
-        // Dispatch custom event untuk listener di main.js bila ada
         try {
             window.dispatchEvent(new CustomEvent('kaldikEventsUpdated', { detail: { events: events, dateMap: dateMap } }));
         } catch (e) {}
 
         if (isToast) {
-            let infoExtra = target ? (' (tersambung ke ' + target.key + ')') : ' (tersimpan ke peta sinkron jadwal & cloud)';
-            daToast('🔗 ' + events.length + ' rentang tanggal Kaldik disinkronkan ke Penjadwalan' + infoExtra + '!');
+            daToast('🔗 ' + events.length + ' rentang Kaldik berhasil disinkronkan 1 arah ke Kalender Sekolah!');
         }
-    };
-
-    window.daTarikEventDariKalenderGuru = function() {
-        let target = window.daTemukanObjekKalenderGuru();
-        if (!target || !target.ref) {
-            return daToast('ℹ️ Belum ditemukan data kalender aktif di memori. Buka menu Kalender Guru dulu jika ingin menarik datanya.', true);
-        }
-
-        // Kelompokkan tanggal berurutan dengan judul & jenis sama menjadi rentang tanggal
-        let flatByKey = {};
-        Object.keys(target.ref).sort().forEach(function(dtKey) {
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(dtKey)) return;
-            let list = Array.isArray(target.ref[dtKey]) ? target.ref[dtKey] : [target.ref[dtKey]];
-            list.forEach(function(ev) {
-                if (!ev || ev.fromKaldik) return;
-                let title = String(ev.title || ev.judul || ev.nama || ev.text || '').trim();
-                if (!title) return;
-                let tipe = (ev.isLibur || ev.type === 'libur' || ev.jenis === 'libur' || ev.kategori === 'libur') ? 'libur' : 'acara';
-                let gKey = tipe + '::' + title.toLowerCase();
-                if (!flatByKey[gKey]) flatByKey[gKey] = { title: title, type: tipe, dates: [] };
-                if (flatByKey[gKey].dates.indexOf(dtKey) === -1) flatByKey[gKey].dates.push(dtKey);
-            });
-        });
-
-        let ditambahkan = 0;
-        Object.values(flatByKey).forEach(function(grp) {
-            grp.dates.sort();
-            let rangeStart = grp.dates[0];
-            let prev = grp.dates[0];
-
-            function pushRange(s, e) {
-                let dup = window.DOC_ADMIN_STATE.kaldikEvents.some(function(ex) {
-                    return ex.start === s && ex.end === e && ex.title.toLowerCase() === grp.title.toLowerCase();
-                });
-                if (!dup) {
-                    window.DOC_ADMIN_STATE.kaldikEvents.push({
-                        id: 'ke_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
-                        start: s,
-                        end: e,
-                        type: grp.type,
-                        title: grp.title,
-                        tidakEfektif: grp.type === 'libur'
-                    });
-                    ditambahkan++;
-                }
-            }
-
-            for (let i = 1; i < grp.dates.length; i++) {
-                let dPrev = new Date(prev + 'T00:00:00');
-                let dCur = new Date(grp.dates[i] + 'T00:00:00');
-                let diffDays = Math.round((dCur - dPrev) / 86400000);
-                if (diffDays > 1) {
-                    pushRange(rangeStart, prev);
-                    rangeStart = grp.dates[i];
-                }
-                prev = grp.dates[i];
-            }
-            pushRange(rangeStart, prev);
-        });
-
-        window.daSimpanKeCloud(true);
-        window.daRenderTab();
-        daToast(ditambahkan > 0 ? ('✅ ' + ditambahkan + ' jadwal berhasil ditarik dari Kalender Guru!') : 'ℹ️ Semua jadwal dari Kalender Guru sudah tersinkron.');
     };
 
     window.daTambahEventKaldik = function() {
@@ -1881,11 +1800,10 @@
 
                     '<div class="da-kaldik-cal-section">' +
                         '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">' +
-                            '<div style="font-size:13px; font-weight:800; color:#0b3954;">🗓️ Input Rentang Tanggal Libur / Kegiatan (Tersinkron ke Penjadwalan)</div>' +
+                            '<div style="font-size:13px; font-weight:800; color:#0b3954;">🗓️ Input Rentang Tanggal Libur / Kegiatan (Sinkron 1 Arah ➔ Kalender Sekolah)</div>' +
                             '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
-                                '<button type="button" class="da-mini-action" style="background:#7e22ce;" onclick="window.daTarikEventDariKalenderGuru()">📥 Tarik dari Kalender Guru</button>' +
                                 '<button type="button" class="da-mini-action" style="background:#0284c7;" onclick="window.daHitungRmeDariEventKaldik(false)">🔄 Hitung Ulang RME</button>' +
-                                '<button type="button" class="da-mini-action" style="background:#16a34a;" onclick="window.daSinkronKaldikKePenjadwalan(true)">🔗 Sinkron ke Jadwal</button>' +
+                                '<button type="button" class="da-mini-action" style="background:#16a34a;" onclick="window.daSinkronKaldikKePenjadwalan(true)">🔗 Sinkron ke Kalender Sekolah</button>' +
                             '</div>' +
                         '</div>' +
 

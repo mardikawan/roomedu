@@ -2288,21 +2288,27 @@ window.hitungStreakPublikSiswa = function(siswa) {
     }
 
     let selisih = (typeof window.hitungSelisihHariTanggal === "function")
-        ? window.hitungSelisihHariTanggal(m.lastStreakDate, hariIni)
+        ? Math.max(0, window.hitungSelisihHariTanggal(m.lastStreakDate, hariIni))
         : 0;
 
+    // Batas mutlak: jika sudah lebih dari 4 hari sejak terakhir streak aktif, streak beku otomatis hilang
+    if (selisih > 4) {
+        return { aktif: 0, rekor: rekor, frozen: false };
+    }
+
     if (m.isFrozen) {
-        let gapLogin = m.lastLoginDate && typeof window.hitungSelisihHariTanggal === "function"
-            ? window.hitungSelisihHariTanggal(m.lastLoginDate, hariIni)
+        let gapLogin = (m.lastLoginDate && typeof window.hitungSelisihHariTanggal === "function")
+            ? Math.max(0, window.hitungSelisihHariTanggal(m.lastLoginDate, hariIni))
             : selisih;
-        let totalMiss = (Number(m.freezeMissedDays) || 1) + Math.max(0, gapLogin - 1);
-        if (totalMiss >= 4) return { aktif: 0, rekor: rekor, frozen: false };
+        let totalMiss = Math.max(1, Number(m.freezeMissedDays) || 1) + Math.max(0, gapLogin - 1);
+        if (gapLogin > 4 || totalMiss >= 4) {
+            return { aktif: 0, rekor: rekor, frozen: false };
+        }
         return { aktif: rawStreak, rekor: rekor, frozen: true };
     }
 
     if (selisih <= 1) return { aktif: rawStreak, rekor: rekor, frozen: false };
-    if (selisih <= 4) return { aktif: rawStreak, rekor: rekor, frozen: true };
-    return { aktif: 0, rekor: rekor, frozen: false };
+    return { aktif: rawStreak, rekor: rekor, frozen: true };
 };
 
 window.buatBadgeStreakLeaderboard = function(siswa) {
@@ -3472,30 +3478,36 @@ window.ambilAtauInisialisasiMisiSiswa = function(simpanJikaBerubah) {
         adaPerubahan = true;
     }
 
-    // 2. Evaluasi Login Streak, Streak Freeze (1/2/3 hari terlewat), & Hangus (4+ hari terlewat)
+    // 2. Evaluasi Login Streak, Streak Freeze (Maksimal 4 hari sejak streak aktif), & Hangus (> 4 hari)
     let streakLama = Number(m.streak) || 0;
     let lastLogin = m.lastLoginDate || m.lastStreakDate || "";
+    let selisihDariStreakAktif = m.lastStreakDate
+        ? Math.max(0, window.hitungSelisihHariTanggal(m.lastStreakDate, hariIni))
+        : 0;
 
     if (m.isFrozen) {
-        if (lastLogin && lastLogin !== hariIni) {
-            let gapLogin = window.hitungSelisihHariTanggal(lastLogin, hariIni);
+        let gapLogin = lastLogin ? Math.max(0, window.hitungSelisihHariTanggal(lastLogin, hariIni)) : selisihDariStreakAktif;
+        let totalMiss = Math.max(1, Number(m.freezeMissedDays) || 1) + Math.max(0, gapLogin - 1);
+
+        // Wajib hangus jika sudah > 4 hari sejak terakhir streak aktif, tidak login > 4 hari, atau total bolong >= 4 hari
+        if (!m.lastStreakDate || selisihDariStreakAktif > 4 || gapLogin > 4 || totalMiss >= 4) {
+            let hangusAngka = streakLama;
+            m.isFrozen = false;
+            m.freezeMissedDays = 0;
+            m.freezeTarget = 0;
+            m.freezeProgress = 0;
+            m.streak = 1;
+            m.lastStreakDate = hariIni;
+            m.lastLoginDate = hariIni;
+            m.bestStreak = Math.max(Number(m.bestStreak) || 0, 1);
+            m.lastBurnedStreak = hangusAngka;
+            adaPerubahan = true;
+            notifPesan = "💔 Streak beku " + hangusAngka + " harimu hilang karena melewati batas 4 hari. Yuk mulai lagi dari Hari ke-1!";
+        } else if (lastLogin && lastLogin !== hariIni) {
             if (gapLogin >= 2) {
-                let tambahanLewat = gapLogin - 1;
-                m.freezeMissedDays = (Number(m.freezeMissedDays) || 1) + tambahanLewat;
-                if (m.freezeMissedDays >= 4) {
-                    let hangusAngka = streakLama;
-                    m.isFrozen = false;
-                    m.freezeMissedDays = 0;
-                    m.freezeTarget = 0;
-                    m.freezeProgress = 0;
-                    m.streak = 1;
-                    m.lastStreakDate = hariIni;
-                    m.lastBurnedStreak = hangusAngka;
-                    notifPesan = "💔 Streak " + hangusAngka + " hari hangus karena terlewat 4 hari. Yuk mulai lagi dari Hari ke-1!";
-                } else {
-                    m.freezeTarget = window.TARGET_SOAL_STREAK_FREEZE[m.freezeMissedDays] || 1500;
-                    notifPesan = "❄️ Streak Freeze diperpanjang (" + m.freezeMissedDays + " hari terlewat). Jawab benar " + m.freezeTarget + " soal untuk mencairkan!";
-                }
+                m.freezeMissedDays = totalMiss;
+                m.freezeTarget = window.TARGET_SOAL_STREAK_FREEZE[m.freezeMissedDays] || 1500;
+                notifPesan = "❄️ Streak Freeze (" + m.freezeMissedDays + " hari terlewat). Jawab benar " + m.freezeTarget + " soal sebelum melewati batas 4 hari!";
             }
             m.lastLoginDate = hariIni;
             adaPerubahan = true;
@@ -3613,6 +3625,56 @@ window.tambahProgresCairkanStreakFreeze = function(jmlSoalBenar, skipSave) {
         if (typeof window.tampilkanBadgeHadiahKuis === "function") {
             window.tampilkanBadgeHadiahKuis(null, "🔥 Streak Freeze CAIR! Login Streak lanjut ke Hari ke-" + m.streak + "!");
         }
+    }
+};
+
+window.resetStreakBekuSatuHari = function() {
+    let m = window.ambilAtauInisialisasiMisiSiswa(false);
+    if (!m) return;
+    if (m.isPreviewAdmin) {
+        return alert("ℹ️ Mode Pratinjau Admin: Reset streak hanya berfungsi untuk akun Siswa.");
+    }
+    if (!m.isFrozen || (Number(m.streak) || 0) > 1) {
+        return alert("ℹ️ Opsi reset hanya tersedia jika streak yang membeku masih 1 hari.");
+    }
+    if (!confirm("Reset streak beku 1 hari ini dan mulai streak aktif baru dari Hari ke-1 sekarang?\n\nKamu tidak perlu mengerjakan target soal pencairan.")) {
+        return;
+    }
+
+    let hariIni = window.dapatkanTanggalLokalYYYYMMDD(0);
+    m.isFrozen = false;
+    m.freezeMissedDays = 0;
+    m.freezeTarget = 0;
+    m.freezeProgress = 0;
+    m.streak = 1;
+    m.lastStreakDate = hariIni;
+    m.lastLoginDate = hariIni;
+    m.bestStreak = Math.max(Number(m.bestStreak) || 0, 1);
+
+    let rawU = sessionStorage.getItem("username") || "";
+    let cleanKey = window.normalisasiUsernameSiswa ? window.normalisasiUsernameSiswa(rawU) : rawU.trim().toLowerCase();
+    let lb = window.leaderboardSiswaData ? window.leaderboardSiswaData[cleanKey] : null;
+    if (lb) {
+        lb.loginStreak = 1;
+        lb.streak = 1;
+        if (typeof window.simpanLeaderboardSiswaKeDB === "function") {
+            window.simpanLeaderboardSiswaKeDB(cleanKey, lb);
+        }
+    }
+
+    if (typeof window.catatRiwayatAktivitasSiswa === "function") {
+        window.catatRiwayatAktivitasSiswa("soal", "🔄 Reset Streak Beku (1 Hari)", "Memulai kembali Login Streak aktif di Hari ke-1");
+    }
+
+    window.perbaruiBadgeTombolMisiHarian();
+    window.segarkanUIMisiDanStreakSemuaTempat();
+    let modalLB = document.getElementById("modal-leaderboard");
+    if (modalLB && modalLB.style.display === "flex" && typeof window.renderTabelLeaderboard === "function") {
+        window.renderTabelLeaderboard();
+    }
+
+    if (typeof window.tampilkanBadgeHadiahKuis === "function") {
+        window.tampilkanBadgeHadiahKuis(null, "🔥 Streak direset! Login Streak kembali aktif di Hari ke-1.");
     }
 };
 
@@ -3778,7 +3840,20 @@ window.bangunHTMLPanelStreakDanMisi = function(m, isCompactProfil) {
         let fProg = Math.min(fTarget, Number(m.freezeProgress) || 0);
         let fPct = Math.min(100, Math.round((fProg / fTarget) * 100));
         let sisaSoal = Math.max(0, fTarget - fProg);
-        let missDays = Number(m.freezeMissedDays) || 1;
+        let missDays = Math.min(3, Math.max(1, Number(m.freezeMissedDays) || 1));
+        let hariIniNow = window.dapatkanTanggalLokalYYYYMMDD(0);
+        let selisihAktif = m.lastStreakDate ? Math.max(0, window.hitungSelisihHariTanggal(m.lastStreakDate, hariIniNow)) : missDays + 1;
+        let sisaHariBatas = Math.max(0, 4 - selisihAktif);
+        let labelBatas = sisaHariBatas === 0
+            ? "⚠️ Hari Terakhir (Besok Hangus)"
+            : ("⏳ Sisa " + sisaHariBatas + " Hari (Maks 4 Hr)");
+
+        let resetSatuHariHtml = (streak <= 1)
+            ? '<div style="margin-top:10px; padding-top:10px; border-top:1px dashed rgba(186,230,253,0.45); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">' +
+                  '<span style="font-size:11px; color:#e0f2fe; flex:1; min-width:170px;">💡 Karena streak baru <b>1 Hari</b>, kamu bisa langsung meresetnya tanpa mengerjakan target soal.</span>' +
+                  '<button type="button" onclick="window.resetStreakBekuSatuHari()" style="background:#fef08a; color:#0c4a6e; border:none; border-radius:18px; padding:6px 12px; font-size:11.5px; font-weight:900; cursor:pointer; white-space:nowrap;">🔄 Reset Streak (Hari ke-1)</button>' +
+              '</div>'
+            : '';
 
         heroHtml =
             '<div style="background:linear-gradient(135deg,#0c4a6e,#0284c7); color:#ffffff; border:2px solid #7dd3fc; border-radius:12px; padding:14px; margin-bottom:12px;">' +
@@ -3788,7 +3863,7 @@ window.bangunHTMLPanelStreakDanMisi = function(m, isCompactProfil) {
                         '<div style="font-size:24px; font-weight:900; line-height:1.15; margin-top:2px;">❄️ ' + streak + ' Hari (Membeku)</div>' +
                         '<div style="font-size:11.5px; color:#e0f2fe; margin-top:3px;">Jawab benar <b>' + sisaSoal + ' soal lagi</b> di mana pun (Latihan / Kuis / Ujian) untuk mencairkan streak!</div>' +
                     '</div>' +
-                    '<span style="background:rgba(12,74,110,0.6); border:1px solid #bae6fd; padding:3px 9px; border-radius:14px; font-size:10.5px; font-weight:800;">Lewat 4 hari = Hangus</span>' +
+                    '<span style="background:rgba(12,74,110,0.65); border:1px solid #bae6fd; padding:3px 9px; border-radius:14px; font-size:10.5px; font-weight:800;">' + labelBatas + '</span>' +
                 '</div>' +
                 '<div style="margin-top:10px; background:rgba(255,255,255,0.22); height:10px; border-radius:999px; overflow:hidden;">' +
                     '<div style="width:' + fPct + '%; height:100%; background:#fde047; transition:width 0.3s;"></div>' +
@@ -3797,6 +3872,7 @@ window.bangunHTMLPanelStreakDanMisi = function(m, isCompactProfil) {
                     '<span>Progres Pencairan: ' + fProg.toLocaleString("id-ID") + ' / ' + fTarget.toLocaleString("id-ID") + ' Soal Benar</span>' +
                     '<span>' + fPct + '%</span>' +
                 '</div>' +
+                resetSatuHariHtml +
             '</div>';
     } else {
         let siklus7 = ((streak - 1) % 7) + 1;
