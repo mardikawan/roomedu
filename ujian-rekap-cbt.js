@@ -171,9 +171,6 @@ window.bukaModalMasukUjianSiswa = function() {
     if (typeof window.pastikanListenerBankUjianAktif === "function") {
         window.pastikanListenerBankUjianAktif();
     }
-    if (typeof window.muatDataEkskulDariServer === "function") {
-        window.muatDataEkskulDariServer(false);
-    }
     window.bukaModal('modal-enter-ujian');
     window.renderDropdownKelasUjian();
 };
@@ -291,24 +288,9 @@ window.updateDropdownNamaUjian = function() {
     }
 };
 
-window._lastExamTouchTime = Date.now();
-window._unfocusedSinceTime = 0;
-
-window.tampilkanToastAmanUjian = function(teks, warnaBg) {
-    let old = document.getElementById('ujian-safe-toast-banner');
-    if (old) old.remove();
-    let t = document.createElement('div');
-    t.id = 'ujian-safe-toast-banner';
-    t.style.cssText = 'position:fixed; top:68px; left:50%; transform:translateX(-50%); background:' + (warnaBg || '#0b3954') + '; color:#ffffff; border:2px solid #f1c40f; padding:9px 18px; border-radius:25px; font-family:\'Poppins\',sans-serif; font-size:12.5px; font-weight:800; z-index:10000002; box-shadow:0 6px 20px rgba(0,0,0,0.35); text-align:center; max-width:90vw; pointer-events:none;';
-    t.innerText = teks;
-    document.body.appendChild(t);
-    setTimeout(function() { if (t.parentNode) t.remove(); }, 3200);
-};
-
 window.aktifkanWakeLockUjian = async function() {
-    window._lastExamTouchTime = Date.now();
     try {
-        if ('wakeLock' in navigator && window.isStrictUjianActive && !window.ujianWakeLock) {
+        if ('wakeLock' in navigator && window.isStrictUjianActive) {
             window.ujianWakeLock = await navigator.wakeLock.request('screen');
             window.ujianWakeLock.addEventListener('release', function() {
                 window.ujianWakeLock = null;
@@ -327,12 +309,7 @@ window.aktifkanWakeLockUjian = async function() {
                 window.ujianWakeLock = await navigator.wakeLock.request('screen');
             } catch (e) {}
         }
-        // Fallback Anti-Sleep untuk HP dengan Mode Hemat Baterai: ingatkan sentuh layar jika 45 detik pasif
-        if (document.visibilityState === 'visible' && !window.isPenaltyActive && (Date.now() - (window._lastExamTouchTime || 0) > 45000)) {
-            window._lastExamTouchTime = Date.now();
-            window.tampilkanToastAmanUjian("💡 Sentuh atau geser layar sesekali agar layar HP Anda tidak mati/sleep otomatis.", "#16a085");
-        }
-    }, 8000);
+    }, 10000);
 };
 
 window.matikanWakeLockUjian = function() {
@@ -389,47 +366,24 @@ window.apakahTransisiZoomAktif = function() {
     return Date.now() < (window.graceZoomTime || 0);
 };
 
-// DETEKTOR CERDAS: MEMBEDAKAN KEYBOARD VIRTUAL VS FLOATING AI / SPLIT-SCREEN
-window.apakahKeyboardVirtualSedangTerbuka = function() {
-    let activeEl = document.activeElement;
-    let activeTag = (activeEl && activeEl.tagName) ? activeEl.tagName.toUpperCase() : '';
-    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT' || (activeEl && activeEl.isContentEditable)) {
-        return true;
-    }
-    if (window.apakahTransisiKeyboardAktif()) {
-        return true;
-    }
-    // Cek tanda geometri fisik Keyboard Virtual di Android/iOS:
-    // Lebar viewport tetap 100% utuh, dokumen tetap fokus, namun tinggi visualViewport menyusut dibanding tinggi awal ujian
-    if (window.visualViewport && document.hasFocus()) {
-        let vvW = window.visualViewport.width * (window.visualViewport.scale || 1);
-        let vvH = window.visualViewport.height * (window.visualViewport.scale || 1);
-        let refW = window.initUjianWidth || window.innerWidth;
-        let refH = window.initUjianHeight || window.screen.availHeight || window.innerHeight;
-        if (Math.abs(vvW - refW) <= 35 && vvH < refH * 0.78) {
-            return true;
-        }
-    }
-    return false;
-};
-
 window.cekKondisiLayarPenuhDanBersih = function() {
     // 1. Pelanggaran mutlak jika halaman disembunyikan (pindah tab, tekan Home, pindah aplikasi)
     if (document.visibilityState === 'hidden' || document.hidden) {
         return { aman: false, alasan: "Keluar dari ruang ujian atau membuka tab/aplikasi lain!" };
     }
 
-    // 2. Masa transisi masuk ujian, putar orientasi, keyboard aktif, atau sedang mencubit zoom -> AMAN
+    // 2. Masa transisi masuk ujian, putar orientasi, animasi keyboard, atau sedang mencubit zoom -> AMAN
     if (
         Date.now() < (window.ujianEntryShieldUntil || 0) ||
         Date.now() < (window.graceOrientationTime || 0) ||
-        window.apakahKeyboardVirtualSedangTerbuka() ||
+        window.apakahTransisiKeyboardAktif() ||
         window.apakahTransisiZoomAktif()
     ) {
         return { aman: true, alasan: "" };
     }
 
-    // 3. Khusus iPhone (iOS): iPhone tidak memiliki Split-Screen
+    // 3. Khusus iPhone (iOS): iPhone tidak memiliki fitur Split-Screen.
+    // Perubahan ukuran viewport di Safari iPhone murni berasal dari Pinch-to-Zoom / Page Zoom 'aA' & Address Bar.
     if (window.apakahPerangkatIPhone()) {
         return { aman: true, alasan: "" };
     }
@@ -441,10 +395,12 @@ window.cekKondisiLayarPenuhDanBersih = function() {
     let uw = window.outerWidth || iw;
     let uh = window.outerHeight || ih;
 
+    // Hitung lebar & tinggi efektif dengan memperhitungkan skala Zoom (agar Zoom In/Out tidak dianggap Split-Screen)
     let vScale = (window.visualViewport && window.visualViewport.scale) ? window.visualViewport.scale : 1;
     let vWidth = (window.visualViewport && window.visualViewport.width) ? window.visualViewport.width : iw;
     let effectiveWidth = Math.max(iw, vWidth * vScale);
 
+    // Sesuaikan orientasi layar acuan (Portrait vs Landscape)
     let isLandscape = iw > ih;
     let sw = isLandscape ? Math.max(rawSW, rawSH) : Math.min(rawSW, rawSH);
     let sh = isLandscape ? Math.min(rawSW, rawSH) : Math.max(rawSW, rawSH);
@@ -452,20 +408,24 @@ window.cekKondisiLayarPenuhDanBersih = function() {
     let isMobileOrTablet = /Android|iPad|iPhone|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
 
     if (isMobileOrTablet) {
-        // Split-Screen Samping: lebar layar menyempit drastis (< 68% lebar layar fisik)
+        // Di Android & iPad: deteksi Split-Screen samping jika lebar efektif menyempit drastis (< 68% lebar layar orientasi saat ini)
         if (effectiveWidth < sw * 0.68) {
             return { aman: false, alasan: "Terdeteksi mode Layar Terbelah (Split-Screen) atau Jendela Mengambang!" };
         }
-        // Split-Screen Atas-Bawah: tinggi layar menyempit (< 46% tinggi layar) DAN bukan karena keyboard
+        // Deteksi Split-Screen Atas-Bawah di Android jika sedang TIDAK mengetik di kotak input
+        let activeEl = document.activeElement;
+        let activeTag = (activeEl && activeEl.tagName) ? activeEl.tagName.toUpperCase() : '';
+        let sedangFokusKetik = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
         let effectiveHeight = (window.visualViewport && window.visualViewport.height) ? (window.visualViewport.height * vScale) : ih;
-        if (!window.apakahKeyboardVirtualSedangTerbuka() && effectiveHeight < sh * 0.46) {
-            return { aman: false, alasan: "Ukuran layar terlalu pendek (Terdeteksi Split-Screen Atas-Bawah)!" };
+        if (!sedangFokusKetik && !window.apakahTransisiKeyboardAktif() && effectiveHeight < sh * 0.50) {
+            return { aman: false, alasan: "Ukuran layar terlalu pendek (Terdeteksi Split-Screen Atas-Bawah / Pop-up App)!" };
         }
     } else {
+        // Di Laptop/PC: gunakan outerWidth & outerHeight agar Zoom Browser (Ctrl +/-) tetap aman
         if (uw > 0 && uw < sw * 0.72) {
             return { aman: false, alasan: "Jendela browser diperkecil (Terdeteksi Split-Screen Samping). Maksimalkan jendela Anda!" };
         }
-        if (uh > 0 && uh < sh * 0.65) {
+        if (uh > 0 && uh < sh * 0.68) {
             return { aman: false, alasan: "Tinggi jendela browser diperkecil (Terdeteksi Split-Screen Atas-Bawah)!" };
         }
     }
@@ -494,12 +454,13 @@ window.aktifkanFullscreenUjian = function() {
     } catch (e) {}
 };
 
-// Pengunci Tombol Back (2 State Bersih: Anti-Skip History Flood Chrome & Safari)
+// Pengunci Mati Tombol Back (15 Lapis Buffer Tanpa Pop-up & Tanpa Ruang Palsu)
 window.pasangKunciMatiTombolBack = function() {
     if (sessionStorage.getItem("statusLogin") === "admin") return;
     try {
-        window.history.pushState({ inExamLocked: true, step: 1 }, "", window.location.href);
-        window.history.pushState({ inExamLocked: true, step: 2 }, "", window.location.href);
+        for (let i = 0; i < 15; i++) {
+            window.history.pushState({ inExamLocked: true, step: i }, "", window.location.href);
+        }
     } catch (e) {}
 };
 
@@ -624,49 +585,19 @@ window.verifikasiMasukUjian = function() {
     if (!kode) return alert("Masukkan Kode Ujian!");
 
     let ujianAktif = window.adminUjianAktifData ? window.adminUjianAktifData[kode] : null;
-    let isEkskulExam = false;
-    let ekskulMeta = null;
-
-    if (!ujianAktif && typeof window.cariUjianAktifEkskulByKode === "function") {
-        let foundEk = window.cariUjianAktifEkskulByKode(kode);
-        if (foundEk) {
-            isEkskulExam = true;
-            ekskulMeta = foundEk;
-            ujianAktif = foundEk.ujian;
-        }
-    }
-
     if (!ujianAktif) return alert("❌ Kode Ujian tidak valid atau ujian belum diaktifkan oleh guru!");
 
-    if (ujianAktif.isPaused && statLogin !== "admin") {
-        return alert("⏸️ Ujian ini sedang DIJEDA (Paused) sementara oleh Guru.\n\nSilakan tunggu hingga Guru melanjutkannya kembali.");
-    }
-
-    if (isEkskulExam && ekskulMeta && statLogin !== "admin") {
-        if (typeof window.apakahSiswaAnggotaEkskul === "function" && !window.apakahSiswaAnggotaEkskul(ekskulMeta.ekskul, kelas, namaLengkap)) {
-            return alert('🔒 Akses Ditolak!\n\nKode ujian ini khusus untuk anggota Ekstrakurikuler "' + ekskulMeta.ekskul.nama + '". Nama Anda belum terdaftar sebagai anggota ekskul tersebut.');
-        }
-    }
-
-    if (!isEkskulExam && ujianAktif.kelas && ujianAktif.kelas !== kelas && kelas !== "Umum") {
+    if (ujianAktif.kelas && ujianAktif.kelas !== kelas && kelas !== "Umum") {
         return alert("⚠️ Kode ujian ini dikhususkan untuk kelas " + ujianAktif.kelas + "!");
     }
 
     let namaPaket = ujianAktif.paket;
-    let isRemedialExam = !isEkskulExam && Boolean(ujianAktif.isRemedial);
+    let isRemedialExam = Boolean(ujianAktif.isRemedial);
     let maxScoreRemedial = Number(ujianAktif.maxScore) || 0;
     let isResumeMode = false;
     let prevPelanggaran = 0;
 
     let safePaketLM = window.sanitasiKeyRekapFirebase(namaPaket);
-
-    if (isEkskulExam && ekskulMeta && statLogin !== "admin") {
-        let angKeyCek = window.buatKeyAnggotaEkskul(kelas, namaLengkap);
-        let rekapEk = (ekskulMeta.ekskul.rekapNilai && ekskulMeta.ekskul.rekapNilai[safePaketLM]) ? ekskulMeta.ekskul.rekapNilai[safePaketLM] : null;
-        if (rekapEk && rekapEk[angKeyCek]) {
-            return alert('✅ Anda sudah menyelesaikan ujian Ekstrakurikuler "' + namaPaket + '" (Nilai: ' + rekapEk[angKeyCek].nilaiAkhir + ').');
-        }
-    }
 
     if (isRemedialExam) {
         let rekapPaketCek = window.ambilObjekRekapPaket(kelas, namaPaket);
@@ -677,11 +608,9 @@ window.verifikasiMasukUjian = function() {
         }
     }
 
-    let monitorPaketKey = isEkskulExam
-        ? ("[Ekskul: " + ekskulMeta.ekskul.nama + "] " + namaPaket)
-        : ((typeof window.buatKeyPaketLiveMonitor === "function")
-            ? window.buatKeyPaketLiveMonitor(namaPaket, isRemedialExam)
-            : (isRemedialExam ? (namaPaket + " (Remedial)") : namaPaket));
+    let monitorPaketKey = (typeof window.buatKeyPaketLiveMonitor === "function")
+        ? window.buatKeyPaketLiveMonitor(namaPaket, isRemedialExam)
+        : (isRemedialExam ? (namaPaket + " (Remedial)") : namaPaket);
 
     let dataMonitorSiswa = window.ambilDataMonitorSiswaSinkron(monitorPaketKey, kelas, namaLengkap);
 
@@ -700,20 +629,6 @@ window.verifikasiMasukUjian = function() {
 
     let paketData = (window.adminBankUjianData && (window.adminBankUjianData[namaPaket] || window.adminBankUjianData[safePaketLM])) || null;
     if (!paketData || !paketData.soal) {
-        if (typeof window.muatSatuPaketBankUjianRest === "function") {
-            let btnMulai = document.querySelector('#modal-enter-ujian .btn-action');
-            let oldLabel = btnMulai ? btnMulai.innerText : "🚀 Mulai Ujian 🔒";
-            if (btnMulai) { btnMulai.disabled = true; btnMulai.innerText = "⏳ Menyiapkan Soal Ujian..."; }
-            window.muatSatuPaketBankUjianRest(namaPaket, function(hasilPaket) {
-                if (btnMulai) { btnMulai.disabled = false; btnMulai.innerText = oldLabel; }
-                if (hasilPaket && hasilPaket.soal) {
-                    window.verifikasiMasukUjian();
-                } else {
-                    alert("❌ Gagal memuat soal ujian \"" + namaPaket + "\". Periksa koneksi internet Anda lalu klik Mulai Ujian sekali lagi.");
-                }
-            });
-            return;
-        }
         return alert("⏳ Bank Soal untuk ujian \"" + namaPaket + "\" sedang dimuat dari server. Silakan tunggu 2 detik lalu tekan tombol Mulai Ujian sekali lagi!");
     }
 
@@ -752,10 +667,7 @@ window.verifikasiMasukUjian = function() {
         isResumeMode: isResumeMode,
         prevPelanggaran: prevPelanggaran,
         isRemedial: isRemedialExam,
-        maxScore: maxScoreRemedial,
-        isEkskul: isEkskulExam,
-        ekskulId: ekskulMeta ? ekskulMeta.ekskulId : '',
-        ekskulNama: ekskulMeta ? ekskulMeta.ekskul.nama : ''
+        maxScore: maxScoreRemedial
     };
 
     window.tutupModal('modal-enter-ujian');
@@ -998,43 +910,28 @@ window.bukaRuangUjianStrict = function() {
         };
     }
 
-    window._unfocusedSinceTime = 0;
     clearInterval(window.screenGuardInterval);
     window.screenGuardInterval = setInterval(function() {
         if (!window.isStrictUjianActive || window.isPenaltyActive || window.sedangDialogSistem) return;
         if (sessionStorage.getItem("statusLogin") === "admin") return;
 
-        // 1. Pengecekan Mutlak: Jika tab/aplikasi berada di latar belakang (keluar ujian / tekan Home)
+        // 1. Pengecekan Mutlak: Jika tab/aplikasi berada di latar belakang (keluar ujian)
         if (document.visibilityState === 'hidden' || document.hidden) {
-            window._unfocusedSinceTime = 0;
             window.triggerPelanggaran("Keluar dari ruang ujian atau membuka aplikasi lain!");
             return;
         }
 
-        if (Date.now() < (window.ujianEntryShieldUntil || 0) || Date.now() < (window.graceOrientationTime || 0)) {
-            window._unfocusedSinceTime = 0;
-            return;
-        }
+        if (Date.now() < (window.ujianEntryShieldUntil || 0) || Date.now() < (window.graceOrientationTime || 0)) return;
 
-        // Abaikan pengecekan fokus/split-screen saat siswa sedang membuka Keyboard Virtual atau Zoom
-        if (window.apakahKeyboardVirtualSedangTerbuka() || window.apakahTransisiZoomAktif()) {
-            window._unfocusedSinceTime = 0;
-            return;
-        }
+        // Abaikan pengecekan fokus/split-screen saat siswa sedang aktif mengetik di kotak Isian/Essay
+        let activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
+        let isTypingInput = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
+        if (isTypingInput || window.apakahTransisiKeyboardAktif() || window.apakahTransisiZoomAktif()) return;
 
-        // 2. Pembeda AI Mengambang (Floating App) vs Gangguan Notifikasi Sesaat:
-        // Jika fokus hilang, tunggu hingga 3.8 detik berturut-turut sebelum menjatuhkan pelanggaran!
+        // 2. Pengecekan Kehilangan Fokus (Membuka Floating App / Jendela Lain)
         if (!document.hasFocus()) {
-            if (!window._unfocusedSinceTime) {
-                window._unfocusedSinceTime = Date.now();
-                window.tampilkanToastAmanUjian("⚠️ Fokus layar terdeteksi keluar! Sentuh layar ujian sekarang agar tidak terkena pelanggaran.", "#d35400");
-            } else if (Date.now() - window._unfocusedSinceTime >= 3800) {
-                window._unfocusedSinceTime = 0;
-                window.triggerPelanggaran("Terdeteksi berinteraksi dengan aplikasi mengambang (Floating AI / Pop-up) di atas layar ujian!");
-            }
+            window.triggerPelanggaran("Fokus layar berpindah ke aplikasi mengambang atau ke luar ruang ujian!");
             return;
-        } else {
-            window._unfocusedSinceTime = 0;
         }
 
         // 3. Pengecekan Split-Screen
@@ -1044,7 +941,7 @@ window.bukaRuangUjianStrict = function() {
         } else {
             window.setTiraiPrivasiUjian(false);
         }
-    }, 1200);
+    }, 1500);
 
     // Simpan ke memori lokal & kirim ke Firebase Live Monitor (Terpisah antara Reguler & Remedial)
     let monPkt = pkt.monitorPaket || window.buatKeyPaketLiveMonitor(pkt.paket, pkt.isRemedial);
@@ -1167,7 +1064,7 @@ window.renderSoalUjianSiswa = function() {
     html += '<div id="banner-status-koneksi-ujian" style="margin:0 auto 15px auto; padding:8px 15px; border-radius:8px; background:#eafaf1; border:1px solid #a9dfbf; color:#1e8449; font-size:12px; font-weight:bold; text-align:center;">🛡️ Mode Ujian Mandiri & Layar Anti-Sleep Aktif: Jawaban Anda tersimpan otomatis di perangkat.</div>';
 
     soalArr.forEach(function(q, idx) {
-        let qEditAttr = isAdmin ? 'class="latihan-editable-field" contenteditable="true" style="border-bottom:1px dashed #e67e22; outline:none; cursor:text;" onblur="window.inlineEditSoal(\'ujian\', ' + idx + ', \'question\', null, this.innerHTML.replace(/^\\d+\\.\\s*/, \'\'))"' : '';
+        let qEditAttr = isAdmin ? 'contenteditable="true" style="border-bottom:1px dashed #e67e22; outline:none; cursor:text;" onblur="window.inlineEditSoal(\'ujian\', ' + idx + ', \'question\', null, this.innerText)"' : '';
         let ansLama = jawabanTersimpan[idx];
         let opsiArr = Array.isArray(q.options) ? q.options : [];
 
@@ -1185,7 +1082,7 @@ window.renderSoalUjianSiswa = function() {
         } else {
             html += '<div class="quiz-options">';
             opsiArr.forEach(function(opt) {
-                let optEditAttr = isAdmin ? 'class="latihan-editable-field" contenteditable="true" style="border-bottom:1px dashed #e67e22; outline:none; cursor:text; padding:2px;" onclick="event.stopPropagation()" onblur="window.inlineEditSoal(\'ujian\', ' + idx + ', \'option\', \'' + opt.label + '\', this.innerHTML)"' : '';
+                let optEditAttr = isAdmin ? 'contenteditable="true" style="border-bottom:1px dashed #e67e22; outline:none; cursor:text; padding:2px;" onclick="event.stopPropagation()" onblur="window.inlineEditSoal(\'ujian\', ' + idx + ', \'option\', \'' + opt.label + '\', this.innerText)"' : '';
 
                 if (q.type === 'PG') {
                     let isSelected = (ansLama === opt.label);
@@ -1289,16 +1186,8 @@ window.mulaiTimerUjian = function() {
             clearInterval(window.timerIntervalUjian);
             if (timerEl) timerEl.innerText = "00:00:00";
             window.isStrictUjianActive = false;
-            // Jeda acak 0 - 3.5 detik agar 200 siswa yang habis waktu serentak tidak menabrak server di milidetik yang sama
-            let jedaAcakKumpul = Math.floor(Math.random() * 3500);
-            let btnKumpul = document.getElementById("btn-kumpul-ujian-utama");
-            if (btnKumpul) {
-                btnKumpul.disabled = true;
-                btnKumpul.innerText = "⏳ Waktu Habis! Mengumpulkan...";
-            }
-            setTimeout(function() {
-                window.kumpulkanUjianSiswa(true);
-            }, jedaAcakKumpul);
+            window.alertAmanUjian("⌛ WAKTU HABIS! Jawaban Anda akan dikumpulkan secara otomatis.");
+            window.kumpulkanUjianSiswa(true);
             return;
         }
 
@@ -1485,18 +1374,11 @@ window.kumpulkanUjianSiswa = function(isForce, isKicked) {
             }
         }
 
-        let isEkskulSubmit = Boolean(pkt.isEkskul && pkt.ekskulId);
-        let pathRekap = isEkskulSubmit
-            ? ("admin_ekskul_data/" + pkt.ekskulId + "/rekapNilai/" + safePaket + "/" + (typeof window.buatKeyAnggotaEkskul === "function" ? window.buatKeyAnggotaEkskul(pkt.kelas, pkt.nama) : (safeKelas + "__" + safeNama)))
-            : ("admin_rekap_nilai/" + safeKelas + "/" + safePaket + "/" + safeNama);
-
+        let pathRekap = "admin_rekap_nilai/" + safeKelas + "/" + safePaket + "/" + safeNama;
         let payloadRekap = {
             namaAsli: pkt.nama,
             kelasAsli: pkt.kelas,
             paketAsli: pkt.paket,
-            ekskulId: pkt.ekskulId || "",
-            ekskulNama: pkt.ekskulNama || "",
-            isEkskul: isEkskulSubmit,
             usernameSiswa: sessionStorage.getItem("username") || "",
             nilaiAkhir: nilaiAkhir,
             xpSudahDiberikan: totalXPUjian,
@@ -1508,21 +1390,10 @@ window.kumpulkanUjianSiswa = function(isForce, isKicked) {
             detail: hasilDetail
         };
 
-        // Nilai ujian Ekstrakurikuler disimpan terpisah di adminEkskulData, TIDAK masuk ke Rekap Nilai kelas reguler
-        if (isEkskulSubmit) {
-            if (window.adminEkskulData && window.adminEkskulData[pkt.ekskulId]) {
-                let ekTarget = window.adminEkskulData[pkt.ekskulId];
-                let angKeySub = (typeof window.buatKeyAnggotaEkskul === "function") ? window.buatKeyAnggotaEkskul(pkt.kelas, pkt.nama) : (safeKelas + "__" + safeNama);
-                if (!ekTarget.rekapNilai) ekTarget.rekapNilai = {};
-                if (!ekTarget.rekapNilai[safePaket]) ekTarget.rekapNilai[safePaket] = {};
-                ekTarget.rekapNilai[safePaket][angKeySub] = payloadRekap;
-            }
-        } else {
-            if (!window.adminRekapNilaiData) window.adminRekapNilaiData = {};
-            if (!window.adminRekapNilaiData[safeKelas]) window.adminRekapNilaiData[safeKelas] = {};
-            if (!window.adminRekapNilaiData[safeKelas][safePaket]) window.adminRekapNilaiData[safeKelas][safePaket] = {};
-            window.adminRekapNilaiData[safeKelas][safePaket][safeNama] = payloadRekap;
-        }
+        if (!window.adminRekapNilaiData) window.adminRekapNilaiData = {};
+        if (!window.adminRekapNilaiData[safeKelas]) window.adminRekapNilaiData[safeKelas] = {};
+        if (!window.adminRekapNilaiData[safeKelas][safePaket]) window.adminRekapNilaiData[safeKelas][safePaket] = {};
+        window.adminRekapNilaiData[safeKelas][safePaket][safeNama] = payloadRekap;
 
         function selesaikanKeluarRuangUjian() {
             let loadingKumpul = document.getElementById("loading-kumpul-ujian");
@@ -1663,24 +1534,22 @@ document.addEventListener('selectstart', function(e) {
     }
 });
 
-// 1. Kunci Mati Tombol Kembali (1 PushState per Popstate — Aman dari History Flood Protection Chrome)
+// 1. Kunci Mati Tombol Kembali (Hardware Back / Swipe Back) Tanpa Pop-up & Tanpa Ruang Palsu
 window.addEventListener('popstate', function(e) {
     if (window.isStrictUjianActive && sessionStorage.getItem("statusLogin") !== "admin") {
         try {
-            window.history.pushState({ inExamLocked: true, t: Date.now() }, "", window.location.href);
+            for (let i = 0; i < 5; i++) {
+                window.history.pushState({ inExamLocked: true, t: Date.now() }, "", window.location.href);
+            }
         } catch (err) {}
     }
 });
 
-// 2. Catat Sentuhan Aktif Siswa (Reset Timer Anti-Sleep & Reset Ghost-Blur)
-window._edgeTouchStart = false;
+// 2. Blokir Tarikan Jari dari Tepi Bawah (Home Bar), Tepi Atas (Notifikasi), & Tepi Samping (Swipe Back)
 document.addEventListener('touchstart', function(e) {
     if (!window.isStrictUjianActive || sessionStorage.getItem("statusLogin") === "admin") return;
 
-    window._lastExamTouchTime = Date.now();
-    window._unfocusedSinceTime = 0;
-    clearTimeout(window.blurCheckTimer);
-
+    // Paksa kembali ke Immersive Fullscreen & WakeLock setiap kali layar disentuh
     if (!window.apakahPerangkatIPhone() && !document.fullscreenElement && !document.webkitFullscreenElement) {
         window.aktifkanFullscreenUjian();
     }
@@ -1691,17 +1560,19 @@ document.addEventListener('touchstart', function(e) {
     if (e.touches && e.touches.length === 1) {
         let touch = e.touches[0];
         let x = touch.clientX;
+        let y = touch.clientY;
         let w = window.innerWidth;
-        // Tandai hanya jika jari mulai tepat di bibir layar (<= 14px) untuk mencegah gestur swipe-back OS
-        window._edgeTouchStart = (x <= 14 || x >= w - 14);
-    } else {
-        window._edgeTouchStart = false;
-    }
-}, { passive: true, capture: true });
+        let h = window.innerHeight;
 
-document.addEventListener('touchmove', function(e) {
-    if (window.isStrictUjianActive && window._edgeTouchStart && e.touches && e.touches.length === 1) {
-        e.preventDefault();
+        // Matikan tarikan dari tepi kiri/kanan (<= 28px) dan tepi bawah/atas (<= 28px)
+        let isEdgeSwipeBack = (x <= 28 || x >= w - 28);
+        let isBottomHomeSwipe = (y >= h - 32);
+        let isTopBarSwipe = (y <= 24);
+
+        if (isEdgeSwipeBack || isBottomHomeSwipe || isTopBarSwipe) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
     }
 }, { passive: false, capture: true });
 
@@ -1960,47 +1831,40 @@ window.addEventListener("pagehide", function() {
     }
 });
 
-// 4. DETEKSI KEHILANGAN FOKUS (Bebas False-Positive Keyboard & Tangkap Floating AI > 3.8 Detik)
+// 4. DETEKSI KEHILANGAN FOKUS (Dilengkapi Proteksi Mengetik Isian/Essay & Shield Transisi 4 Detik)
 window.addEventListener("blur", function() {
     if (!window.isStrictUjianActive || window.sedangDialogSistem) return;
     if (Date.now() < (window.ujianEntryShieldUntil || 0) || Date.now() < (window.graceOrientationTime || 0)) return;
 
     clearTimeout(window.blurCheckTimer);
-    if (window.apakahKeyboardVirtualSedangTerbuka() || window.apakahTransisiZoomAktif()) return;
-
-    if (!window._unfocusedSinceTime) {
-        window._unfocusedSinceTime = Date.now();
-    }
+    let activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
+    let isTyping = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
+    let toleransiDelay = isTyping ? 2200 : 1100;
 
     window.blurCheckTimer = setTimeout(function() {
         if (!window.isStrictUjianActive || window.sedangDialogSistem) return;
         if (Date.now() < (window.ujianEntryShieldUntil || 0)) return;
 
         if (document.visibilityState === 'hidden' || document.hidden) {
-            window._unfocusedSinceTime = 0;
             window.triggerPelanggaran("Keluar dari aplikasi ujian / membuka tab peramban lain!");
             return;
         }
 
         if (
             Date.now() < (window.graceOrientationTime || 0) ||
-            window.apakahKeyboardVirtualSedangTerbuka() ||
+            window.apakahTransisiKeyboardAktif() ||
             window.apakahTransisiZoomAktif()
         ) {
-            window._unfocusedSinceTime = 0;
             return;
         }
 
-        // Hanya hukum jika fokus benar-benar hilang terus-menerus selama >= 3.8 detik (Floating AI aktif)
-        if (!document.hasFocus() && window._unfocusedSinceTime && (Date.now() - window._unfocusedSinceTime >= 3700)) {
-            window._unfocusedSinceTime = 0;
-            window.triggerPelanggaran("Fokus layar berpindah ke aplikasi mengambang (Floating AI / Pop-up) di atas layar ujian!");
+        if (!document.hasFocus() && !isTyping) {
+            window.triggerPelanggaran("Fokus layar berpindah ke luar ruang ujian (Membuka Aplikasi Mengambang / Panel Sistem)!");
         }
-    }, 3800);
+    }, toleransiDelay);
 });
 
 window.addEventListener("focus", function() {
-    window._unfocusedSinceTime = 0;
     clearTimeout(window.blurCheckTimer);
     if (window.isStrictUjianActive && !window.isPenaltyActive) {
         window.setTiraiPrivasiUjian(false);
@@ -2778,15 +2642,6 @@ window.exportCSVSpreadsheet = function() {
         csv.push(row.join(','));
     }
 
-    if (typeof window.bukaPreviewSpreadsheetUniversal === "function") {
-        window.bukaPreviewSpreadsheetUniversal({
-            title: "Spreadsheet Nilai – " + kls,
-            subtitle: "Kelas " + kls + (pkt ? (" • " + pkt) : " • Semua Paket"),
-            filenameBase: "Spreadsheet_Nilai_" + kls + (pkt ? "_" + pkt : "_Semua"),
-            rawHtmlExcel: "<html><head><meta charset='utf-8'><style>table{border-collapse:collapse;font-family:Calibri,sans-serif;font-size:12px;}th,td{border:1px solid #000;padding:5px;text-align:center;}</style></head><body>" + table.outerHTML + "</body></html>"
-        });
-        return;
-    }
     let csvString = csv.join('\n');
     let blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
     let url = URL.createObjectURL(blob);
@@ -2957,16 +2812,6 @@ window.exportExcelRekapNilai = function() {
         html += '<td style="font-weight:bold;">' + (!isNaN(n) ? n.toFixed(1) : '-') + '</td></tr>';
     });
     html += '</table></body></html>';
-
-    if (typeof window.bukaPreviewSpreadsheetUniversal === "function") {
-        window.bukaPreviewSpreadsheetUniversal({
-            title: "Analisis Rekap (0-1) – " + namaPaketAsli,
-            subtitle: "Kelas " + selKelas + " • " + namaPaketAsli,
-            filenameBase: "Analisis_01_Ujian_" + selKelas + "_" + namaPaketAsli.replace(/\s+/g, "_"),
-            rawHtmlExcel: html
-        });
-        return;
-    }
 
     let blob = new Blob([html], { type: 'application/vnd.ms-excel' });
     let url = URL.createObjectURL(blob);
@@ -3213,7 +3058,477 @@ window.simpanNilaiManual = function(kelas, paket, nama, nilaiRaw, inputId) {
 
 window._ljkPreviewPhotoMap = window._ljkPreviewPhotoMap || {};
 
-// Tetap dipertahankan untuk pengecekan otomatis saat edit manual Isian di Modal Koreksi
+window.triggerUploadLJK = function(kelas, paket, nama) {
+    window.targetUploadLJK = { kelas: kelas, paket: paket, nama: nama };
+    let inputLJK = document.getElementById('input-file-ljk');
+    if (inputLJK) inputLJK.click();
+};
+
+// --- MESIN PENGOLAH CITRA & OMR LOKAL KHUSUS LEMBAR KUNCI JAWABAN ---
+window.buatIntegralImageGray = function(gray, w, h) {
+    let stride = w + 1;
+    let sat = new Int32Array(stride * (h + 1));
+    for (let y = 0; y < h; y++) {
+        let rowSum = 0;
+        let yOff = y * w;
+        let satRow = (y + 1) * stride;
+        let satPrev = y * stride;
+        for (let x = 0; x < w; x++) {
+            rowSum += gray[yOff + x];
+            sat[satRow + x + 1] = sat[satPrev + x + 1] + rowSum;
+        }
+    }
+    return sat;
+};
+
+window.binarisasiAdaptifLJK = function(gray, sat, w, h, radius, offsetC) {
+    let stride = w + 1;
+    let bin = new Uint8Array(w * h);
+    let r = radius || 18;
+    let c = offsetC || 16;
+
+    for (let y = 0; y < h; y++) {
+        let y1 = y - r; if (y1 < 0) y1 = 0;
+        let y2 = y + r; if (y2 >= h) y2 = h - 1;
+        let rowY1 = y1 * stride;
+        let rowY2 = (y2 + 1) * stride;
+        let dy = y2 - y1 + 1;
+        let outRow = y * w;
+
+        for (let x = 0; x < w; x++) {
+            let x1 = x - r; if (x1 < 0) x1 = 0;
+            let x2 = x + r; if (x2 >= w) x2 = w - 1;
+            let sum = sat[rowY2 + x2 + 1] - sat[rowY1 + x2 + 1] - sat[rowY2 + x1] + sat[rowY1 + x1];
+            let mean = sum / (dy * (x2 - x1 + 1));
+            bin[outRow + x] = (gray[outRow + x] < (mean - c)) ? 1 : 0;
+        }
+    }
+    return bin;
+};
+
+window.cariPuncakProyeksi = function(arr, startIdx, endIdx, threshold, minGap) {
+    let peaks = [];
+    let s = Math.max(0, startIdx);
+    let e = Math.min(arr.length - 1, endIdx);
+    let i = s;
+    while (i <= e) {
+        if (arr[i] >= threshold) {
+            let bestIdx = i;
+            let bestVal = arr[i];
+            let j = i + 1;
+            while (j <= e && (j - bestIdx) <= minGap) {
+                if (arr[j] > bestVal) {
+                    bestVal = arr[j];
+                    bestIdx = j;
+                }
+                j++;
+            }
+            peaks.push({ idx: bestIdx, val: bestVal });
+            i = bestIdx + minGap;
+        } else {
+            i++;
+        }
+    }
+    return peaks;
+};
+
+window.snapGarisKePuncak = function(peaks, expected, tol) {
+    let best = expected;
+    let bestScore = -1;
+    for (let i = 0; i < peaks.length; i++) {
+        let dist = Math.abs(peaks[i].idx - expected);
+        if (dist <= tol && peaks[i].val > bestScore) {
+            bestScore = peaks[i].val;
+            best = peaks[i].idx;
+        }
+    }
+    return Math.round(best);
+};
+
+window.deteksiGridLJK = function(bin, w, h) {
+    let yBand1 = Math.round(h * 0.22);
+    let yBand2 = Math.round(h * 0.84);
+    let bandH = Math.max(1, yBand2 - yBand1);
+
+    // Proyeksi vertikal keseluruhan pada area tengah-vertikal halaman
+    let vProj = new Float32Array(w);
+    for (let x = 0; x < w; x++) {
+        let cnt = 0;
+        for (let y = yBand1; y < yBand2; y++) {
+            if (bin[y * w + x]) cnt++;
+        }
+        vProj[x] = cnt / bandH;
+    }
+
+    // --- 1. DETEKSI TABEL KIRI: PILIHAN GANDA (40 BARIS x 6 KOLOM) ---
+    let pgPeaksV = window.cariPuncakProyeksi(vProj, Math.round(w * 0.015), Math.round(w * 0.46), 0.34, Math.max(6, Math.round(w * 0.012)));
+    let pgLeft = Math.round(w * 0.06);
+    let pgRight = Math.round(w * 0.40);
+
+    if (pgPeaksV.length >= 2) {
+        let validL = pgPeaksV.filter(function(p) { return p.idx >= w * 0.02 && p.idx <= w * 0.44; });
+        if (validL.length >= 2) {
+            let candL = validL[0].idx;
+            let candR = validL[validL.length - 1].idx;
+            if ((candR - candL) >= w * 0.24 && (candR - candL) <= w * 0.43) {
+                pgLeft = candL;
+                pgRight = candR;
+            }
+        }
+    }
+
+    let pgW = Math.max(60, pgRight - pgLeft);
+    // Rasio 7 garis vertikal PG: [kiri, batas NO|A, A|B, B|C, C|D, D|E, kanan]
+    let pgColFrac = [0, 0.142, 0.314, 0.486, 0.657, 0.829, 1.0];
+    let pgColX = pgColFrac.map(function(fr) {
+        return window.snapGarisKePuncak(pgPeaksV, pgLeft + fr * pgW, pgW * 0.065);
+    });
+
+    // Hitung kemiringan horizontal (slant) tabel PG antara sepertiga atas & bawah
+    let cariBatasKiriRentang = function(yA, yB, xCenter) {
+        let bestX = xCenter, bestV = -1;
+        let rX = Math.max(8, Math.round(w * 0.025));
+        for (let x = Math.max(0, xCenter - rX); x <= Math.min(w - 1, xCenter + rX); x++) {
+            let c = 0;
+            for (let y = yA; y < yB; y++) if (bin[y * w + x]) c++;
+            if (c > bestV) { bestV = c; bestX = x; }
+        }
+        return bestX;
+    };
+    let pgTopX = cariBatasKiriRentang(Math.round(h * 0.20), Math.round(h * 0.40), pgColX[0]);
+    let pgBotX = cariBatasKiriRentang(Math.round(h * 0.65), Math.round(h * 0.85), pgColX[0]);
+    let pgSlantPerY = (pgBotX - pgTopX) / Math.max(1, h * 0.45);
+    if (Math.abs(pgSlantPerY) > 0.08) pgSlantPerY = 0;
+    let pgRefY = h * 0.52;
+
+    // Proyeksi horizontal dalam tabel PG untuk mencari batas atas (pgTop) & bawah (pgBottom)
+    let hProjPG = new Float32Array(h);
+    for (let y = Math.round(h * 0.08); y < Math.round(h * 0.98); y++) {
+        let shift = Math.round((y - pgRefY) * pgSlantPerY);
+        let x1 = Math.max(0, pgLeft + shift + 4);
+        let x2 = Math.min(w - 1, pgRight + shift - 4);
+        let cnt = 0;
+        for (let x = x1; x <= x2; x++) if (bin[y * w + x]) cnt++;
+        hProjPG[y] = cnt / Math.max(1, x2 - x1);
+    }
+
+    let pgPeaksH = window.cariPuncakProyeksi(hProjPG, Math.round(h * 0.09), Math.round(h * 0.97), 0.46, Math.max(5, Math.round(h * 0.008)));
+    let pgTop = Math.round(h * 0.14);
+    let pgBottom = Math.round(h * 0.92);
+    if (pgPeaksH.length >= 10) {
+        pgTop = pgPeaksH[0].idx;
+        pgBottom = pgPeaksH[pgPeaksH.length - 1].idx;
+    }
+
+    // Cek apakah tabel PG punya 40 baris standar (tanpa header di dalam tabel)
+    let pgRowY = [];
+    let pgStep = (pgBottom - pgTop) / 40;
+    for (let r = 0; r <= 40; r++) {
+        pgRowY.push(window.snapGarisKePuncak(pgPeaksH, pgTop + r * pgStep, pgStep * 0.30));
+    }
+
+    // --- 2. DETEKSI TABEL KANAN: ISIAN (HEADER + 40 BARIS) ---
+    let isSearchLeft = Math.min(w - 40, pgRight + Math.round(w * 0.015));
+    let isPeaksV = window.cariPuncakProyeksi(vProj, isSearchLeft, Math.round(w * 0.985), 0.32, Math.max(6, Math.round(w * 0.012)));
+
+    let isLeft = Math.min(w - 100, pgRight + Math.round(w * 0.03));
+    let isRight = Math.round(w * 0.94);
+    if (isPeaksV.length >= 2) {
+        let candIL = isPeaksV[0].idx;
+        let candIR = isPeaksV[isPeaksV.length - 1].idx;
+        if ((candIR - candIL) >= w * 0.35) {
+            isLeft = candIL;
+            isRight = candIR;
+        }
+    }
+    let isW = Math.max(120, isRight - isLeft);
+    // Garis pemisah kolom NO | JAWABAN berada di sekitar 8% - 13% lebar tabel isian
+    let isColSplit = window.snapGarisKePuncak(isPeaksV, isLeft + isW * 0.10, isW * 0.06);
+
+    let isTopX = cariBatasKiriRentang(Math.round(h * 0.20), Math.round(h * 0.40), isLeft);
+    let isBotX = cariBatasKiriRentang(Math.round(h * 0.65), Math.round(h * 0.85), isLeft);
+    let isSlantPerY = (isBotX - isTopX) / Math.max(1, h * 0.45);
+    if (Math.abs(isSlantPerY) > 0.08) isSlantPerY = pgSlantPerY;
+
+    let hProjIS = new Float32Array(h);
+    for (let y = Math.round(h * 0.08); y < Math.round(h * 0.98); y++) {
+        let shift = Math.round((y - pgRefY) * isSlantPerY);
+        let x1 = Math.max(0, isLeft + shift + 4);
+        let x2 = Math.min(w - 1, isRight + shift - 4);
+        let cnt = 0;
+        for (let x = x1; x <= x2; x++) if (bin[y * w + x]) cnt++;
+        hProjIS[y] = cnt / Math.max(1, x2 - x1);
+    }
+
+    let isPeaksH = window.cariPuncakProyeksi(hProjIS, Math.round(h * 0.09), Math.round(h * 0.975), 0.46, Math.max(5, Math.round(h * 0.008)));
+    let isTop = pgTop;
+    let isBottom = Math.min(h - 4, Math.round(pgBottom + pgStep * 1.1));
+    if (isPeaksH.length >= 10) {
+        isTop = isPeaksH[0].idx;
+        isBottom = isPeaksH[isPeaksH.length - 1].idx;
+    }
+
+    // Lewati baris header "NO | JAWABAN" (baris paling atas tabel kanan)
+    let isRow1Top = isTop + (isBottom - isTop) / 41.3;
+    if (isPeaksH.length >= 2) {
+        let firstGap = isPeaksH[1].idx - isPeaksH[0].idx;
+        let expectedH = (isBottom - isTop) / 41;
+        if (firstGap >= expectedH * 0.7 && firstGap <= expectedH * 2.1) {
+            isRow1Top = isPeaksH[1].idx;
+        }
+    }
+
+    let isRowY = [];
+    let isStep = (isBottom - isRow1Top) / 40;
+    for (let r = 0; r <= 40; r++) {
+        isRowY.push(window.snapGarisKePuncak(isPeaksH, isRow1Top + r * isStep, isStep * 0.30));
+    }
+
+    return {
+        pgColX: pgColX,
+        pgRowY: pgRowY,
+        pgSlantPerY: pgSlantPerY,
+        pgRefY: pgRefY,
+        isLeft: isLeft,
+        isColSplit: isColSplit,
+        isRight: isRight,
+        isRowY: isRowY,
+        isSlantPerY: isSlantPerY
+    };
+};
+
+// Deteksi tanda silang (X) di 5 kotak A-E sekaligus mengabaikan kotak yang diarsir rapat/batal
+window.deteksiSilangPGRow = function(bin, w, h, grid, rowIdx, isPGK) {
+    if (rowIdx < 0 || rowIdx >= 40) return isPGK ? [] : "-";
+    let y0 = grid.pgRowY[rowIdx];
+    let y1 = grid.pgRowY[rowIdx + 1];
+    let rowH = Math.max(8, y1 - y0);
+    let yMid = (y0 + y1) / 2;
+    let slantShift = Math.round((yMid - grid.pgRefY) * grid.pgSlantPerY);
+
+    let padY = Math.max(2, Math.round(rowH * 0.16));
+    let cy1 = Math.max(0, y0 + padY);
+    let cy2 = Math.min(h - 1, y1 - padY);
+    let huruf = ["A", "B", "C", "D", "E"];
+    let stats = [];
+
+    for (let c = 0; c < 5; c++) {
+        let x0 = grid.pgColX[c + 1] + slantShift;
+        let x1 = grid.pgColX[c + 2] + slantShift;
+        let colW = Math.max(10, x1 - x0);
+        let padX = Math.max(2, Math.round(colW * 0.12));
+        let cx1 = Math.max(0, x0 + padX);
+        let cx2 = Math.min(w - 1, x1 - padX);
+
+        let innerW = Math.max(1, cx2 - cx1 + 1);
+        let innerH = Math.max(1, cy2 - cy1 + 1);
+        let centerX1 = cx1 + Math.round(innerW * 0.33);
+        let centerX2 = cx1 + Math.round(innerW * 0.67);
+        let centerY1 = cy1 + Math.round(innerH * 0.16);
+        let centerY2 = cy1 + Math.round(innerH * 0.84);
+
+        let totalPx = 0, totalDark = 0;
+        let outerPx = 0, outerDark = 0;
+
+        for (let y = cy1; y <= cy2; y++) {
+            let yOff = y * w;
+            let inCenterY = (y >= centerY1 && y <= centerY2);
+            for (let x = cx1; x <= cx2; x++) {
+                totalPx++;
+                let isDark = bin[yOff + x];
+                if (isDark) totalDark++;
+                if (!(inCenterY && x >= centerX1 && x <= centerX2)) {
+                    outerPx++;
+                    if (isDark) outerDark++;
+                }
+            }
+        }
+
+        stats.push({
+            label: huruf[c],
+            cx1: cx1, cy1: cy1, cx2: cx2, cy2: cy2,
+            totalInk: totalDark / Math.max(1, totalPx),
+            outerInk: outerDark / Math.max(1, outerPx)
+        });
+    }
+
+    let sortedTotal = stats.map(function(s) { return s.totalInk; }).sort(function(a, b) { return a - b; });
+    let sortedOuter = stats.map(function(s) { return s.outerInk; }).sort(function(a, b) { return a - b; });
+    // Gunakan kuartil bawah/median dari 5 kotak sebagai baseline huruf cetak polos
+    let baseTotal = (sortedTotal[1] + sortedTotal[2]) / 2;
+    let baseOuter = (sortedOuter[1] + sortedOuter[2]) / 2;
+
+    stats.forEach(function(s) {
+        s.excessTotal = Math.max(0, s.totalInk - baseTotal);
+        s.excessOuter = Math.max(0, s.outerInk - baseOuter);
+        s.score = s.excessTotal + (1.35 * s.excessOuter);
+    });
+
+    let kandidat = stats.filter(function(s) {
+        return s.score >= 0.032 && (s.excessTotal >= 0.022 || s.excessOuter >= 0.022);
+    }).sort(function(a, b) { return b.score - a.score; });
+
+    if (kandidat.length === 0) {
+        return { jawaban: isPGK ? [] : "-", boxes: [] };
+    }
+
+    // Jika ada kotak diarsir penuh (ralat/batal, misal totalInk > 0.36) dan ada kotak silang X yang bersih -> abaikan yang diarsir penuh
+    if (kandidat.length >= 2) {
+        let nonScribble = kandidat.filter(function(s) { return s.totalInk <= 0.36; });
+        let heavyScribble = kandidat.filter(function(s) { return s.totalInk > 0.36; });
+        if (heavyScribble.length > 0 && nonScribble.length > 0) {
+            kandidat = nonScribble;
+        }
+    }
+
+    if (isPGK) {
+        let dipilih = kandidat.filter(function(s) { return s.score >= 0.038; });
+        let labels = dipilih.map(function(s) { return s.label; }).sort();
+        return { jawaban: labels, boxes: dipilih };
+    }
+
+    return { jawaban: kandidat[0].label, boxes: [kandidat[0]] };
+};
+
+// Siapkan potongan gambar 1 baris isian: deteksi kosong, hapus coretan ralat, & perbesar 2.5x untuk Tesseract
+window.siapkanKanvasBarisIsian = function(gray, bin, w, h, grid, rowIdx) {
+    if (rowIdx < 0 || rowIdx >= 40) return { kosong: true };
+    let y0 = grid.isRowY[rowIdx];
+    let y1 = grid.isRowY[rowIdx + 1];
+    let rowH = Math.max(10, y1 - y0);
+    let yMid = (y0 + y1) / 2;
+    let slantShift = Math.round((yMid - grid.pgRefY) * grid.isSlantPerY);
+
+    let xStart = Math.max(0, grid.isColSplit + slantShift + 6);
+    let xRightBorder = grid.isRight + slantShift;
+    // Perluas sedikit ke kanan (3%) untuk tulisan siswa yang keluar garis tepi kanan
+    let xEnd = Math.min(w - 2, xRightBorder + Math.round(w * 0.03));
+    let yStart = Math.max(0, y0 + Math.max(2, Math.round(rowH * 0.12)));
+    let yEnd = Math.min(h - 1, y1 - Math.max(2, Math.round(rowH * 0.12)));
+
+    let cw = xEnd - xStart + 1;
+    let ch = yEnd - yStart + 1;
+    if (cw < 20 || ch < 8) return { kosong: true };
+
+    // Salin biner lokal dan hapus garis vertikal kanan tabel jika ikut terpotong
+    let localBin = new Uint8Array(cw * ch);
+    let localBorderX = xRightBorder - xStart;
+
+    for (let y = 0; y < ch; y++) {
+        let srcRow = (yStart + y) * w;
+        let dstRow = y * cw;
+        for (let x = 0; x < cw; x++) {
+            if (Math.abs(x - localBorderX) <= 2) {
+                localBin[dstRow + x] = 0;
+            } else {
+                localBin[dstRow + x] = bin[srcRow + xStart + x];
+            }
+        }
+    }
+
+    // Hapus blok coretan ralat yang pekat (misal kata dicoret tebal di kiri lalu ditulis ulang di kanan)
+    let colDensity = new Float32Array(cw);
+    for (let x = 0; x < cw; x++) {
+        let c = 0;
+        for (let y = 0; y < ch; y++) if (localBin[y * cw + x]) c++;
+        colDensity[x] = c / ch;
+    }
+
+    let runStart = -1;
+    let denseRanges = [];
+    for (let x = 0; x < cw; x++) {
+        if (colDensity[x] >= 0.46) {
+            if (runStart === -1) runStart = x;
+        } else {
+            if (runStart !== -1 && (x - runStart) >= Math.max(16, Math.round(ch * 0.85))) {
+                denseRanges.push([runStart, x - 1]);
+            }
+            runStart = -1;
+        }
+    }
+    if (runStart !== -1 && (cw - runStart) >= Math.max(16, Math.round(ch * 0.85))) {
+        denseRanges.push([runStart, cw - 1]);
+    }
+
+    // Hanya hapus blok coretan jika masih ada tulisan normal di bagian lain baris tersebut
+    if (denseRanges.length > 0) {
+        let nonDenseDark = 0;
+        for (let x = 0; x < cw; x++) {
+            let inDense = denseRanges.some(function(rg) { return x >= rg[0] - 2 && x <= rg[1] + 2; });
+            if (!inDense) {
+                for (let y = 0; y < ch; y++) if (localBin[y * cw + x]) nonDenseDark++;
+            }
+        }
+        if (nonDenseDark >= 24) {
+            denseRanges.forEach(function(rg) {
+                let a = Math.max(0, rg[0] - 2);
+                let b = Math.min(cw - 1, rg[1] + 2);
+                for (let y = 0; y < ch; y++) {
+                    for (let x = a; x <= b; x++) localBin[y * cw + x] = 0;
+                }
+            });
+        }
+    }
+
+    // Hitung jumlah tinta & bounding box teks
+    let darkCount = 0;
+    let minX = cw, maxX = -1, minY = ch, maxY = -1;
+    for (let y = 1; y < ch - 1; y++) {
+        for (let x = 1; x < cw - 1; x++) {
+            if (localBin[y * cw + x]) {
+                darkCount++;
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+        }
+    }
+
+    if (darkCount < 24 || (maxX - minX) < 8 || (maxY - minY) < 4) {
+        return { kosong: true, box: { x1: xStart, y1: yStart, x2: xRightBorder, y2: yEnd } };
+    }
+
+    let cropW = maxX - minX + 1;
+    let cropH = maxY - minY + 1;
+
+    // Render teks biner bersih lalu upscale 2.4x + padding putih agar Tesseract PSM 7 optimal
+    let rawCanv = document.createElement('canvas');
+    rawCanv.width = cropW;
+    rawCanv.height = cropH;
+    let rCtx = rawCanv.getContext('2d');
+    let imgData = rCtx.createImageData(cropW, cropH);
+    for (let y = 0; y < cropH; y++) {
+        for (let x = 0; x < cropW; x++) {
+            let v = localBin[(minY + y) * cw + (minX + x)] ? 15 : 255;
+            let p = (y * cropW + x) * 4;
+            imgData.data[p] = v;
+            imgData.data[p + 1] = v;
+            imgData.data[p + 2] = v;
+            imgData.data[p + 3] = 255;
+        }
+    }
+    rCtx.putImageData(imgData, 0, 0);
+
+    let scale = Math.min(3.0, Math.max(1.8, 56 / Math.max(10, cropH)));
+    let pad = 22;
+    let outCanv = document.createElement('canvas');
+    outCanv.width = Math.round(cropW * scale) + pad * 2;
+    outCanv.height = Math.round(cropH * scale) + pad * 2;
+    let oCtx = outCanv.getContext('2d');
+    oCtx.fillStyle = '#ffffff';
+    oCtx.fillRect(0, 0, outCanv.width, outCanv.height);
+    oCtx.imageSmoothingEnabled = true;
+    oCtx.drawImage(rawCanv, pad, pad, Math.round(cropW * scale), Math.round(cropH * scale));
+
+    return {
+        kosong: false,
+        canvas: outCanv,
+        box: { x1: xStart, y1: yStart, x2: xRightBorder, y2: yEnd }
+    };
+};
+
+// Jarak Levenshtein untuk toleransi typo ringan istilah Biologi pada IS
 window.hitungJarakLevenshtein = function(a, b) {
     let s1 = String(a || '').toLowerCase();
     let s2 = String(b || '').toLowerCase();
@@ -3265,1609 +3580,273 @@ window.cocokkanJawabanIsianLJK = function(ansSiswa, kunciArr) {
     return false;
 };
 
-/* =========================================================================
-   MESIN SCANNER OMR LOKAL AUTO-DETECT (LJK 1: PG 1-40 & LJK 2: PG 1-80)
-   - Mendukung deteksi otomatis 1 tabel (LJK 1) & 2 tabel kiri-kanan (LJK 2)
-   - Jumlah PG (1-80) & Jumlah Isian (0-40) dapat ditetapkan & diisi sendiri
-   ========================================================================= */
-window._omrState = {
-    kelas: '',
-    paket: '',
-    nama: '',
-    jenisLjk: 'ljk1',
-    soalArr: [],
-    basePgItems: [],
-    baseIsItems: [],
-    pgItems: [],
-    isItems: [],
-    jumlahPgAktif: 40,
-    jumlahIsianAktif: 0,
-    bobot: {},
-    baseCanvas: null,
-    cornersLeft: null,
-    cornersRight: null,
-    snappedColLeft: null,
-    snappedRowLeft: null,
-    snappedColRight: null,
-    snappedRowRight: null,
-    autoDetected: false,
-    manualEditMode: false,
-    modeBarisLjk: 'auto',
-    rowsPerCol: 40,
-    sensitivitas: 3,
-    detectedAns: {},
-    customPgKeys: {},
-    manualIsianData: {},
-    dragTarget: null
+// Saring teks OCR agar tulisan yang tidak terbaca jelas langsung dikosongkan ("")
+window.bersihkanDanValidasiTeksOCRLJK = function(rawText, confidence, kunciArr) {
+    let cleaned = String(rawText || '')
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/[|_~=`{}\[\]<>\\^]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    // Hapus tanda baca liar di awal & akhir kalimat
+    while (cleaned.length > 0 && /^[\.\-\:\;\,\!\?\'\"]/.test(cleaned)) {
+        cleaned = cleaned.slice(1).trim();
+    }
+    while (cleaned.length > 0 && /[\-\:\;\,\'\"]$/.test(cleaned.slice(-1))) {
+        cleaned = cleaned.slice(0, -1).trim();
+    }
+
+    if (!cleaned) return '';
+
+    let nonSpace = cleaned.replace(/\s+/g, '');
+    let alnumOnly = cleaned.replace(/[^a-zA-Z0-9]/g, '');
+    if (alnumOnly.length === 0) return '';
+
+    let alphaRatio = alnumOnly.length / Math.max(1, nonSpace.length);
+    let cocokKunci = window.cocokkanJawabanIsianLJK(cleaned, kunciArr);
+
+    // Jika cocok dekat dengan kunci soal, langsung loloskan
+    if (cocokKunci) return cleaned;
+
+    // Jika terlalu pendek (1 huruf bukan angka), terlalu banyak simbol aneh, atau confidence rendah -> kosongkan!
+    let hanyaSatuHurufBukanAngka = (alnumOnly.length < 2 && !/^\d$/.test(alnumOnly));
+    if (hanyaSatuHurufBukanAngka || alphaRatio < 0.65 || (Number(confidence) || 0) < 42) {
+        return '';
+    }
+
+    return cleaned;
 };
 
-window._OMR_PG_COL_FRAC = [0.0, 0.155, 0.324, 0.493, 0.662, 0.831, 1.0];
-window.hitungBarisTabelOMR = function() {
-    let st = window._omrState;
-    let maxPerCol = Math.max(5, Math.min(50, Number(st.rowsPerCol) || 40));
-    let jmlPg = Math.max(1, Number(st.jumlahPgAktif) || 1);
-
-    if (st.modeBarisLjk === 'fixed') {
-        return {
-            rowsLeft: maxPerCol,
-            rowsRight: (st.jenisLjk === 'ljk2') ? maxPerCol : 0
-        };
-    }
-
-    if (st.jenisLjk === 'ljk2') {
-        let rLeft = Math.min(maxPerCol, jmlPg);
-        let rRight = Math.max(0, Math.min(maxPerCol, jmlPg - maxPerCol));
-        return { rowsLeft: rLeft, rowsRight: rRight };
-    }
-    return { rowsLeft: Math.min(maxPerCol, jmlPg), rowsRight: 0 };
-};
-
-window.ambilPaketDanKunciRekapOMR = function(kelas, paket) {
-    let safePkt = window.sanitasiKeyRekapFirebase(paket);
-    let bankMap = window.adminBankUjianData || {};
-    let paketData = bankMap[paket] || bankMap[safePkt] || null;
-
-    if (!paketData) {
-        let targetLow = String(paket || '').trim().toLowerCase();
-        let safeLow = safePkt.toLowerCase();
-        let foundKey = Object.keys(bankMap).find(function(k) {
-            return k.trim().toLowerCase() === targetLow || window.sanitasiKeyRekapFirebase(k).toLowerCase() === safeLow;
-        });
-        if (foundKey) paketData = bankMap[foundKey];
-    }
-
-    if (!paketData || !paketData.soal || paketData.soal.length === 0) {
-        let rekapPaket = window.ambilObjekRekapPaket(kelas, paket);
-        let siswaList = Object.values(rekapPaket || {});
-        let refDetail = [];
-        let paketAsliRef = '';
-
-        for (let i = 0; i < siswaList.length; i++) {
-            let s = siswaList[i];
-            if (!s) continue;
-            if (!paketAsliRef && s.paketAsli) paketAsliRef = s.paketAsli;
-            let det = Array.isArray(s.detail) ? s.detail : (Array.isArray(s.rincian) ? s.rincian : []);
-            if (det.length > refDetail.length) refDetail = det;
-        }
-
-        if (paketAsliRef && bankMap[paketAsliRef] && bankMap[paketAsliRef].soal) {
-            paketData = bankMap[paketAsliRef];
-        } else if (refDetail.length > 0) {
-            let urut = refDetail.slice().sort(function(a, b) {
-                return (Number(a.nomor) || 0) - (Number(b.nomor) || 0);
-            });
-            let bobotRef = { PG: 0, PGK: 0, IS: 0, Essay: 0 };
-            let soalRef = urut.map(function(item, idx) {
-                let tRaw = String(item.tipe || item.type || 'PG').toUpperCase();
-                let tNorm = (tRaw === 'PGK') ? 'PGK' : ((tRaw === 'IS' || tRaw === 'ISIAN' || tRaw === 'SHORT_ANSWER') ? 'IS' : ((tRaw === 'ESSAY' || tRaw === 'ESAI') ? 'Essay' : 'PG'));
-                if (Number(item.maxPoin) > 0 && !bobotRef[tNorm]) bobotRef[tNorm] = Number(item.maxPoin);
-                return {
-                    originalIndex: idx,
-                    question: item.soal || ('Soal ' + (idx + 1)),
-                    type: tNorm,
-                    options: ['A', 'B', 'C', 'D', 'E'].map(function(l) { return { label: l, text: '' }; }),
-                    correct: Array.isArray(item.kunci) ? item.kunci : [item.kunci || ''],
-                    explanation: item.pembahasan || ''
-                };
-            });
-            paketData = { soal: soalRef, bobot: bobotRef };
-        }
-    }
-
-    if (!paketData || !paketData.soal) return null;
-
-    let soalArr = window.normalisasiSoalUjianCBT(paketData.soal);
-    let bobot = window.hitungBobotIdealUjian(paketData, soalArr);
-    let hurufValid = ['A', 'B', 'C', 'D', 'E'];
-    let pgItemsRaw = [];
-    let isItemsRaw = [];
-
-    soalArr.forEach(function(q, idx) {
-        if (q.type === 'PG' || q.type === 'PGK') {
-            let kunciValid = window.normalisasiKunciPGK(q.correct, q.options).filter(function(k) {
-                return hurufValid.indexOf(String(k || '').toUpperCase().trim()) !== -1;
-            });
-            pgItemsRaw.push({
-                soalIdx: idx,
-                nomorPG: pgItemsRaw.length + 1,
-                nomorAsli: idx + 1,
-                type: q.type,
-                question: q.question || '',
-                kunci: kunciValid,
-                maxPoin: bobot[q.type] || 0,
-                isCustom: false
-            });
-        } else {
-            isItemsRaw.push({
-                soalIdx: idx,
-                nomorIS: isItemsRaw.length + 1,
-                nomorAsli: idx + 1,
-                type: q.type,
-                question: q.question || '',
-                kunci: Array.isArray(q.correct) ? q.correct : [q.correct || ''],
-                maxPoin: bobot[q.type] || 0,
-                isCustom: false
-            });
-        }
-    });
-
-    let lastKeyedIdx = -1;
-    for (let i = pgItemsRaw.length - 1; i >= 0; i--) {
-        if (pgItemsRaw[i].kunci && pgItemsRaw[i].kunci.length > 0) {
-            lastKeyedIdx = i;
-            break;
-        }
-    }
-    let pgItems = (lastKeyedIdx >= 0) ? pgItemsRaw.slice(0, lastKeyedIdx + 1) : pgItemsRaw;
-
-    return { soalArr: soalArr, pgItems: pgItems, isItems: isItemsRaw, bobot: bobot };
-};
-
-window.sesuaikanDaftarItemAktifOMR = function() {
-    let st = window._omrState;
-    let rowsPerCol = Math.max(5, Math.min(50, Number(st.rowsPerCol) || 40));
-    let maxPg = (st.jenisLjk === 'ljk2') ? (rowsPerCol * 2) : rowsPerCol;
-    let targetPg = Math.max(1, Math.min(maxPg, Number(st.jumlahPgAktif) || 1));
-    let targetIs = Math.max(0, Math.min(40, Number(st.jumlahIsianAktif) || 0));
-
-    st.rowsPerCol = rowsPerCol;
-    st.jumlahPgAktif = targetPg;
-    st.jumlahIsianAktif = targetIs;
-
-    let defBobotPG = (st.bobot && Number(st.bobot.PG) > 0) ? Number(st.bobot.PG) : (100 / Math.max(1, targetPg + targetIs));
-    let defBobotIS = (st.bobot && Number(st.bobot.IS) > 0) ? Number(st.bobot.IS) : (100 / Math.max(1, targetPg + targetIs));
-
-    let nextPg = [];
-    for (let i = 0; i < targetPg; i++) {
-        let src = st.basePgItems[i];
-        let customK = st.customPgKeys[i];
-        if (src) {
-            let kList = (customK && customK !== '') ? [customK] : (src.kunci || []);
-            nextPg.push(Object.assign({}, src, { nomorPG: i + 1, kunci: kList }));
-        } else {
-            nextPg.push({
-                soalIdx: -1,
-                nomorPG: i + 1,
-                nomorAsli: i + 1,
-                type: 'PG',
-                question: 'Soal PG Tambahan No. ' + (i + 1),
-                kunci: (customK && customK !== '' && customK !== '-') ? [customK] : [],
-                maxPoin: defBobotPG,
-                isCustom: true
-            });
-        }
-    }
-    st.pgItems = nextPg;
-
-    let nextIs = [];
-    for (let j = 0; j < targetIs; j++) {
-        let srcIs = st.baseIsItems[j];
-        if (srcIs) {
-            nextIs.push(Object.assign({}, srcIs, { nomorIS: j + 1 }));
-        } else {
-            nextIs.push({
-                soalIdx: -1,
-                nomorIS: j + 1,
-                nomorAsli: targetPg + j + 1,
-                type: 'IS',
-                question: 'Isian Tambahan No. ' + (j + 1),
-                kunci: [],
-                maxPoin: defBobotIS,
-                isCustom: true
-            });
-        }
-    }
-    st.isItems = nextIs;
-};
-
-window.pastikanModalScannerOMRAda = function() {
-    let modal = document.getElementById('modal-scanner-omr');
-    if (modal) return modal;
-
-    modal = document.createElement('div');
-    modal.id = 'modal-scanner-omr';
-    modal.className = 'modal-overlay';
-    modal.onclick = function(e) {
-        if (e.target === modal) window.tutupModal('modal-scanner-omr');
-    };
-
-    modal.innerHTML =
-        '<div class="modal-box omr-modal-box">' +
-            '<div class="modal-header omr-modal-header">' +
-                '<div>' +
-                    '<h3 style="margin:0;">📷 Scanner Foto LJK (Versi 1 &amp; Versi 2)</h3>' +
-                    '<div id="omr-subtitle-paket" class="omr-subtitle">Kunci otomatis mengikuti paket Rekap Nilai yang sedang dipilih</div>' +
-                '</div>' +
-                '<button type="button" class="close-btn" onclick="window.tutupModal(\'modal-scanner-omr\')">✕</button>' +
-            '</div>' +
-            '<div class="modal-body omr-modal-body">' +
-                '<div class="omr-toolbar" style="gap:8px;">' +
-                    '<div class="omr-tool-group" style="flex-wrap:wrap;">' +
-                        '<label for="omr-select-siswa">👤 Siswa:</label>' +
-                        '<select id="omr-select-siswa" class="input-box omr-input-sm" style="min-width:175px;" onchange="window.ubahSiswaScannerOMR(this.value)"></select>' +
-                        '<label for="omr-select-jenis-ljk">📑 LJK:</label>' +
-                        '<select id="omr-select-jenis-ljk" class="input-box omr-input-sm" style="min-width:195px; font-weight:700;" onchange="window.ubahJenisLjkScannerOMR(this.value)">' +
-                            '<option value="ljk1">LJK 1 (PG 1–40 + Isian)</option>' +
-                            '<option value="ljk2">LJK 2 (PG 1–80: Kiri &amp; Kanan)</option>' +
-                        '</select>' +
-                        '<button type="button" class="aws-quick-btn is-primary" onclick="document.getElementById(\'input-file-ljk\').click()">📁 Pilih Foto</button>' +
-                    '</div>' +
-                    '<div class="omr-tool-group" style="flex-wrap:wrap;">' +
-                        '<label for="omr-input-jml-pg" title="Jumlah soal PG yang dibaca dari foto">Jml PG:</label>' +
-                        '<input type="number" id="omr-input-jml-pg" class="input-box omr-input-sm" style="width:56px; text-align:center; font-weight:800;" min="1" max="80" value="40" onchange="window.ubahPengaturanOMR()">' +
-                        '<label for="omr-input-jml-isian" title="Tetapkan jumlah soal Isian untuk diisi sendiri di panel kanan">Jml Isian:</label>' +
-                        '<input type="number" id="omr-input-jml-isian" class="input-box omr-input-sm" style="width:56px; text-align:center; font-weight:800;" min="0" max="40" value="0" onchange="window.ubahPengaturanOMR()">' +
-                        '<label for="omr-select-mode-baris" title="Otomatis mengikuti jumlah soal cetak, atau Tetap 40 untuk LJK lama">Baris Cetak:</label>' +
-                        '<select id="omr-select-mode-baris" class="input-box omr-input-sm" style="width:auto; font-weight:700;" onchange="window.ubahPengaturanOMR()">' +
-                            '<option value="auto" selected>Otomatis (Sesuai Soal)</option>' +
-                            '<option value="fixed">Tetap 40 Baris (LJK Lama)</option>' +
-                        '</select>' +
-                        '<input type="hidden" id="omr-input-rows" value="40">' +
-                        '<label for="omr-input-sens">Sens:</label>' +
-                        '<input type="range" id="omr-input-sens" min="1" max="5" step="1" value="3" style="width:72px; accent-color:#2370A1;" oninput="window.ubahPengaturanOMR()">' +
-                        '<button type="button" class="aws-quick-btn" onclick="window.putarFotoOMR()" title="Putar Foto 90 Derajat">🔄 Putar</button>' +
-                        '<button type="button" id="btn-omr-toggle-manual" class="aws-quick-btn" onclick="window.toggleModeSudutManualOMR()" title="Geser titik sudut manual jika perlu">🔧 Sudut</button>' +
-                    '</div>' +
-                '</div>' +
-
-                '<div class="omr-split-grid">' +
-                    '<div class="omr-canvas-pane">' +
-                        '<div id="omr-canvas-hint" class="omr-canvas-hint">✨ Unggah foto LJK — mesin otomatis mendeteksi tabel <b>PILIHAN GANDA</b> sesuai versi LJK yang dipilih.</div>' +
-                        '<div id="omr-canvas-stage" class="omr-canvas-stage">' +
-                            '<div id="omr-empty-photo" class="omr-empty-photo">' +
-                                '<div style="font-size:40px; margin-bottom:8px;">📷</div>' +
-                                '<strong>Belum ada foto lembar jawaban</strong>' +
-                                '<p>Pilih versi LJK (<b>LJK 1</b> untuk PG 1–40 + Isian, atau <b>LJK 2</b> untuk PG 1–80 Kiri &amp; Kanan), lalu unggah foto.</p>' +
-                                '<button type="button" class="aws-quick-btn is-primary" onclick="document.getElementById(\'input-file-ljk\').click()">📁 Pilih Foto LJK</button>' +
-                            '</div>' +
-                            '<canvas id="omr-photo-canvas" class="omr-photo-canvas" style="display:none;"></canvas>' +
-                        '</div>' +
-                    '</div>' +
-
-                    '<div class="omr-result-pane">' +
-                        '<div class="omr-score-summary">' +
-                            '<div class="omr-stat-card"><span>PG Terbaca</span><b id="omr-stat-terbaca">0/0</b></div>' +
-                            '<div class="omr-stat-card is-ok"><span>Benar</span><b id="omr-stat-benar">0</b></div>' +
-                            '<div class="omr-stat-card is-err"><span>Salah</span><b id="omr-stat-salah">0</b></div>' +
-                            '<div class="omr-stat-card is-score"><span id="omr-stat-skor-lbl">Skor</span><b id="omr-stat-skor">0</b></div>' +
-                        '</div>' +
-                        '<div id="omr-result-list" class="omr-result-list"></div>' +
-                        '<div class="omr-result-footer">' +
-                            '<button type="button" class="aws-quick-btn" onclick="window.resetSudutOMR()">🔍 Deteksi Ulang</button>' +
-                            '<button type="button" id="btn-simpan-omr-rekap" class="aws-quick-btn is-primary" style="flex:1; justify-content:center;" onclick="window.simpanHasilOMRKeRekap()">💾 Simpan ke Rekap Nilai</button>' +
-                        '</div>' +
-                    '</div>' +
-                '</div>' +
-            '</div>' +
-        '</div>';
-
-    document.body.appendChild(modal);
-    window.pasangEventDragSudutOMR();
-    return modal;
-};
-
-window.perbaruiInfoBatasBacaOMR = function() {
-    let st = window._omrState;
-    let subEl = document.getElementById('omr-subtitle-paket');
-    let hintEl = document.getElementById('omr-canvas-hint');
-    let btnMan = document.getElementById('btn-omr-toggle-manual');
-    let jmlPg = st.pgItems ? st.pgItems.length : 0;
-    let jmlIs = st.isItems ? st.isItems.length : 0;
-    let isLjk2 = (st.jenisLjk === 'ljk2');
-    let labelVersi = isLjk2 ? 'LJK 2 (PG Kiri 1–' + st.rowsPerCol + ' & Kanan ' + (st.rowsPerCol + 1) + '–' + (st.rowsPerCol * 2) + ')' : 'LJK 1 (PG 1–' + st.rowsPerCol + ' + Isian)';
-
-    if (subEl) {
-        subEl.innerText = '🏫 ' + st.kelas + ' • 📝 ' + st.paket + ' • ' + labelVersi + ' • Baca PG 1–' + jmlPg + (jmlIs > 0 ? (' + ' + jmlIs + ' Isian') : '');
-    }
-
-    if (btnMan) {
-        btnMan.style.background = st.manualEditMode ? '#060608' : '';
-        btnMan.style.color = st.manualEditMode ? '#00E1FF' : '';
-        btnMan.innerText = st.manualEditMode ? '🔒 Kunci Sudut' : '🔧 Sudut';
-    }
-
-    if (hintEl) {
-        if (!st.baseCanvas) {
-            hintEl.innerHTML = '✨ Mode aktif: <b>' + labelVersi + '</b>. Membaca PG <b>No. 1–' + jmlPg + '</b>' + (jmlIs > 0 ? (' + <b>' + jmlIs + ' Isian</b> (isi manual di kanan)') : '') + '.';
-        } else if (st.manualEditMode) {
-            hintEl.innerHTML = isLjk2
-                ? '🔧 <b>Mode Sudut Manual (LJK 2):</b> Geser titik <b style="color:#0284c7;">L1–L4</b> ke sudut tabel kiri (1–' + st.rowsPerCol + ') dan <b style="color:#d97706;">R1–R4</b> ke sudut tabel kanan (' + (st.rowsPerCol + 1) + '–' + (st.rowsPerCol * 2) + ').'
-                : '🔧 <b>Mode Sudut Manual (LJK 1):</b> Geser 4 titik (L1–L4) ke 4 sudut tabel <b>PILIHAN GANDA (1–' + st.rowsPerCol + ')</b>.';
-        } else if (st.autoDetected) {
-            hintEl.innerHTML = '✅ <b>' + (isLjk2 ? '2 Tabel PG (Kiri &amp; Kanan)' : 'Tabel PG') + ' Terdeteksi Otomatis!</b> Membaca <b>No. 1–' + jmlPg + '</b>. Klik <b>🔧 Sudut</b> bila garis perlu digeser.';
-        } else {
-            hintEl.innerHTML = '⚠️ Sebagian sudut tabel belum terdeteksi otomatis — geser titik sudut ke ujung tabel <b>PILIHAN GANDA</b> agar akurat.';
-        }
-    }
-};
-
-window.toggleModeSudutManualOMR = function(forceVal) {
-    let st = window._omrState;
-    st.manualEditMode = (typeof forceVal === 'boolean') ? forceVal : !st.manualEditMode;
-    window.perbaruiInfoBatasBacaOMR();
-    if (st.baseCanvas) window.gambarKanvasOMR();
-};
-
-window.muatIsianTersimpanSiswaOMR = function() {
-    let st = window._omrState;
-    st.manualIsianData = {};
-    if (!st.kelas || !st.paket || !st.nama) return;
-
-    let rekapPaketObj = window.ambilObjekRekapPaket(st.kelas, st.paket);
-    let dataLama = window.ambilDataSiswaDiObjekRekap(rekapPaketObj, st.nama);
-    if (!dataLama) return;
-
-    let arrDetail = Array.isArray(dataLama.detail) ? dataLama.detail : (Array.isArray(dataLama.rincian) ? dataLama.rincian : []);
-    let isDet = arrDetail.filter(function(x) {
-        let t = String(x && (x.tipe || x.type) || '').toUpperCase();
-        return t === 'IS' || t === 'ISIAN' || t === 'SHORT_ANSWER' || t === 'ESSAY' || t === 'ESAI';
-    });
-
-    isDet.forEach(function(item, idx) {
-        let maxP = Number(item.maxPoin) || 1;
-        let pGot = Number(item.poinDidapat !== undefined ? item.poinDidapat : (item.poin || 0)) || 0;
-        let frak = maxP > 0 ? Math.max(0, Math.min(1, pGot / maxP)) : 0;
-        st.manualIsianData[idx] = {
-            jawaban: String(item.jawabSiswa !== undefined ? item.jawabSiswa : (item.jawabanSiswa || '')),
-            benar: pGot > 0,
-            fraksi: frak
-        };
-    });
-};
-
-window.bukaModalScannerOMR = function(kelasParam, paketParam, namaParam, autoTriggerFile) {
-    let selKls = document.getElementById('filter-rekap-kelas');
-    let selPkt = document.getElementById('filter-rekap-paket');
-
-    let kelas = kelasParam || (selKls ? selKls.value : '');
-    let paket = paketParam || (selPkt ? selPkt.value : '');
-
-    if (!kelas || !paket) {
-        return alert("⚠️ Pilih Kelas dan Spesifik 1 Paket Ujian di Rekap Nilai terlebih dahulu agar kunci jawaban sesuai!");
-    }
-
-    let dataKunci = window.ambilPaketDanKunciRekapOMR(kelas, paket);
-    if (!dataKunci) {
-        return alert("⚠️ Tidak ditemukan Bank Soal / kunci jawaban untuk paket \"" + paket + "\".");
-    }
-
-    window.pastikanModalScannerOMRAda();
-
-    let st = window._omrState;
-    let paketBerubah = (st.kelas !== kelas || st.paket !== paket);
-    st.kelas = kelas;
-    st.paket = paket;
-    st.soalArr = dataKunci.soalArr;
-    st.basePgItems = dataKunci.pgItems;
-    st.baseIsItems = dataKunci.isItems || [];
-    st.bobot = dataKunci.bobot;
-
-    if (paketBerubah) {
-        st.customPgKeys = {};
-        st.rowsPerCol = 40;
-        st.jenisLjk = (st.basePgItems.length > 40) ? 'ljk2' : 'ljk1';
-        st.jumlahPgAktif = Math.max(1, Math.min(st.jenisLjk === 'ljk2' ? 80 : 40, st.basePgItems.length || 40));
-        st.jumlahIsianAktif = st.baseIsItems.length;
-    }
-
-    let selJenis = document.getElementById('omr-select-jenis-ljk');
-    let inpJmlPg = document.getElementById('omr-input-jml-pg');
-    let inpJmlIs = document.getElementById('omr-input-jml-isian');
-    let inpRows = document.getElementById('omr-input-rows');
-
-    if (selJenis) selJenis.value = st.jenisLjk;
-    if (inpRows) inpRows.value = String(st.rowsPerCol);
-    if (inpJmlPg) {
-        inpJmlPg.max = String(st.jenisLjk === 'ljk2' ? (st.rowsPerCol * 2) : st.rowsPerCol);
-        inpJmlPg.value = String(st.jumlahPgAktif);
-    }
-    if (inpJmlIs) inpJmlIs.value = String(st.jumlahIsianAktif);
-
-    window.sesuaikanDaftarItemAktifOMR();
-
-    let selSiswa = document.getElementById('omr-select-siswa');
-    let daftarSiswa = (window.adminData && Array.isArray(window.adminData[kelas])) ? window.adminData[kelas].slice().sort() : [];
-    let rekapPaketObj = window.ambilObjekRekapPaket(kelas, paket);
-
-    if (namaParam && daftarSiswa.indexOf(namaParam) === -1) {
-        daftarSiswa.unshift(namaParam);
-    }
-
-    let targetNama = namaParam || st.nama || '';
-    if (!targetNama && daftarSiswa.length > 0) {
-        let belum = daftarSiswa.find(function(n) { return !window.ambilDataSiswaDiObjekRekap(rekapPaketObj, n); });
-        targetNama = belum || daftarSiswa[0];
-    }
-    st.nama = targetNama;
-    window.muatIsianTersimpanSiswaOMR();
-
-    if (selSiswa) {
-        let htmlS = '';
-        daftarSiswa.forEach(function(n) {
-            let sudah = Boolean(window.ambilDataSiswaDiObjekRekap(rekapPaketObj, n));
-            let selAttr = (n === targetNama) ? ' selected' : '';
-            htmlS += '<option value="' + n.replace(/"/g, '&quot;') + '"' + selAttr + '>' + n + (sudah ? ' (Sudah Ada Nilai)' : '') + '</option>';
-        });
-        selSiswa.innerHTML = htmlS || '<option value="">-- Tidak ada siswa --</option>';
-    }
-
-    window.targetUploadLJK = { kelas: kelas, paket: paket, nama: targetNama };
-    window.perbaruiInfoBatasBacaOMR();
-    window.bukaModal('modal-scanner-omr');
-    window.renderDaftarHasilOMR();
-
-    if (st.baseCanvas) {
-        window.gambarKanvasOMR();
-    }
-
-    if (autoTriggerFile) {
-        let inputLJK = document.getElementById('input-file-ljk');
-        if (inputLJK) inputLJK.click();
-    }
-};
-
-window.triggerUploadLJK = function(kelas, paket, nama) {
-    let st = window._omrState;
-    st.baseCanvas = null;
-    st.cornersLeft = null;
-    st.cornersRight = null;
-    st.snappedColLeft = null;
-    st.snappedRowLeft = null;
-    st.snappedColRight = null;
-    st.snappedRowRight = null;
-    st.detectedAns = {};
-    st.autoDetected = false;
-    st.manualEditMode = false;
-
-    let emptyEl = document.getElementById('omr-empty-photo');
-    let canvEl = document.getElementById('omr-photo-canvas');
-    if (emptyEl) emptyEl.style.display = 'flex';
-    if (canvEl) canvEl.style.display = 'none';
-
-    window.bukaModalScannerOMR(kelas, paket, nama, true);
-};
-
-window.ubahSiswaScannerOMR = function(namaBaru) {
-    window._omrState.nama = namaBaru;
-    window.targetUploadLJK = {
-        kelas: window._omrState.kelas,
-        paket: window._omrState.paket,
-        nama: namaBaru
-    };
-    window.muatIsianTersimpanSiswaOMR();
-    window.renderDaftarHasilOMR();
-};
-
-window.ubahJenisLjkScannerOMR = function(jenisBaru) {
-    let st = window._omrState;
-    st.jenisLjk = (jenisBaru === 'ljk2') ? 'ljk2' : 'ljk1';
-
-    let maxPg = (st.jenisLjk === 'ljk2') ? (st.rowsPerCol * 2) : st.rowsPerCol;
-    let inpJmlPg = document.getElementById('omr-input-jml-pg');
-    if (inpJmlPg) {
-        inpJmlPg.max = String(maxPg);
-        if (st.jenisLjk === 'ljk2' && st.basePgItems.length > 40) {
-            st.jumlahPgAktif = Math.min(maxPg, st.basePgItems.length);
-            inpJmlPg.value = String(st.jumlahPgAktif);
-        } else if (st.jumlahPgAktif > maxPg) {
-            st.jumlahPgAktif = maxPg;
-            inpJmlPg.value = String(maxPg);
-        }
-    }
-
-    window.sesuaikanDaftarItemAktifOMR();
-    window.perbaruiInfoBatasBacaOMR();
-
-    if (st.baseCanvas) {
-        window.resetSudutOMR();
-    } else {
-        window.renderDaftarHasilOMR();
-    }
-};
-
-window.ubahPengaturanOMR = function() {
-    let st = window._omrState;
-    let inpRows = document.getElementById('omr-input-rows');
-    let inpSens = document.getElementById('omr-input-sens');
-    let inpJmlPg = document.getElementById('omr-input-jml-pg');
-    let inpJmlIs = document.getElementById('omr-input-jml-isian');
-
-    let selModeBaris = document.getElementById('omr-select-mode-baris');
-    if (selModeBaris) st.modeBarisLjk = (selModeBaris.value === 'fixed') ? 'fixed' : 'auto';
-
-    let rVal = inpRows ? parseInt(inpRows.value, 10) : 40;
-    if (isNaN(rVal) || rVal < 5) rVal = 40;
-    if (rVal > 50) rVal = 50;
-    st.rowsPerCol = rVal;
-
-    let maxPg = (st.jenisLjk === 'ljk2') ? (rVal * 2) : rVal;
-    let pgVal = inpJmlPg ? parseInt(inpJmlPg.value, 10) : st.jumlahPgAktif;
-    if (isNaN(pgVal) || pgVal < 1) pgVal = 1;
-    if (pgVal > maxPg) pgVal = maxPg;
-    st.jumlahPgAktif = pgVal;
-    if (inpJmlPg) {
-        inpJmlPg.max = String(maxPg);
-        inpJmlPg.value = String(pgVal);
-    }
-
-    let isVal = inpJmlIs ? parseInt(inpJmlIs.value, 10) : st.jumlahIsianAktif;
-    if (isNaN(isVal) || isVal < 0) isVal = 0;
-    if (isVal > 40) isVal = 40;
-    st.jumlahIsianAktif = isVal;
-    if (inpJmlIs) inpJmlIs.value = String(isVal);
-
-    st.sensitivitas = inpSens ? (parseInt(inpSens.value, 10) || 3) : 3;
-
-    window.sesuaikanDaftarItemAktifOMR();
-    window.perbaruiInfoBatasBacaOMR();
-
-    if (st.baseCanvas) {
-        window.jalankanScanOMRPilihanGanda();
-    } else {
-        window.renderDaftarHasilOMR();
-    }
-};
-
-window.hitungHomografiUnitKeQuad = function(pts) {
-    let x0 = pts[0].x, y0 = pts[0].y;
-    let x1 = pts[1].x, y1 = pts[1].y;
-    let x2 = pts[2].x, y2 = pts[2].y;
-    let x3 = pts[3].x, y3 = pts[3].y;
-
-    let dx1 = x1 - x2, dy1 = y1 - y2;
-    let dx2 = x3 - x2, dy2 = y3 - y2;
-    let sx = x0 - x1 + x2 - x3;
-    let sy = y0 - y1 + y2 - y3;
-    let det = dx1 * dy2 - dx2 * dy1;
-    let g = 0, h = 0;
-    if (Math.abs(det) > 1e-6) {
-        g = (sx * dy2 - dx2 * sy) / det;
-        h = (dx1 * sy - sx * dy1) / det;
-    }
-
-    return {
-        a: x1 - x0 + g * x1, b: x3 - x0 + h * x3, c: x0,
-        d: y1 - y0 + g * y1, e: y3 - y0 + h * y3, f: y0,
-        g: g, h: h
-    };
-};
-
-window.terapkanHomografiUV = function(H, u, v) {
-    let denom = (H.g * u) + (H.h * v) + 1;
-    if (Math.abs(denom) < 1e-6) denom = 1;
-    return {
-        x: (H.a * u + H.b * v + H.c) / denom,
-        y: (H.d * u + H.e * v + H.f) / denom
-    };
-};
-
-// DETEKSI OTOMATIS 1 TABEL (LJK 1) ATAU 2 TABEL KIRI-KANAN (LJK 2)
-window.deteksiOtomatisTabelPGGanda = function(canvas, jenisLjk) {
-    let w = canvas.width;
-    let h = canvas.height;
-    let sw = 500;
-    let sh = Math.max(250, Math.round((h / w) * sw));
-
-    try {
-        let tmp = document.createElement('canvas');
-        tmp.width = sw;
-        tmp.height = sh;
-        let tCtx = tmp.getContext('2d', { willReadFrequently: true });
-        tCtx.drawImage(canvas, 0, 0, sw, sh);
-        let rgba = tCtx.getImageData(0, 0, sw, sh).data;
-
-        let gray = new Uint8Array(sw * sh);
-        let stride = sw + 1;
-        let sat = new Int32Array(stride * (sh + 1));
-
-        for (let y = 0; y < sh; y++) {
-            let rs = 0, yOff = y * sw, sCur = (y + 1) * stride, sPrv = y * stride;
-            for (let x = 0; x < sw; x++) {
-                let p = (yOff + x) * 4;
-                let gVal = Math.round(0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2]);
-                gray[yOff + x] = gVal;
-                rs += gVal;
-                sat[sCur + x + 1] = sat[sPrv + x + 1] + rs;
-            }
-        }
-
-        let rad = 11, offC = 11;
-        let bin = new Uint8Array(sw * sh);
-        for (let y = 0; y < sh; y++) {
-            let y1 = Math.max(0, y - rad), y2 = Math.min(sh - 1, y + rad);
-            let dy = y2 - y1 + 1, r1 = y1 * stride, r2 = (y2 + 1) * stride, yOff = y * sw;
-            for (let x = 0; x < sw; x++) {
-                let x1 = Math.max(0, x - rad), x2 = Math.min(sw - 1, x + rad);
-                let sum = sat[r2 + x2 + 1] - sat[r1 + x2 + 1] - sat[r2 + x1] + sat[r1 + x1];
-                bin[yOff + x] = (gray[yOff + x] < (sum / (dy * (x2 - x1 + 1))) - offC) ? 1 : 0;
-            }
-        }
-
-        let dil = new Uint8Array(sw * sh);
-        for (let y = 1; y < sh - 1; y++) {
-            let rP = (y - 1) * sw, rC = y * sw, rN = (y + 1) * sw;
-            for (let x = 1; x < sw - 1; x++) {
-                if (bin[rC + x] || bin[rC + x - 1] || bin[rC + x + 1] || bin[rP + x] || bin[rN + x] || bin[rP + x - 1] || bin[rP + x + 1] || bin[rN + x - 1] || bin[rN + x + 1]) {
-                    dil[rC + x] = 1;
-                }
-            }
-        }
-
-        let visited = new Uint8Array(sw * sh);
-        let queue = new Int32Array(sw * sh);
-        let candidates = [];
-
-        for (let startIdx = 0; startIdx < sw * sh; startIdx++) {
-            if (!dil[startIdx] || visited[startIdx]) continue;
-            let head = 0, tail = 0;
-            queue[tail++] = startIdx;
-            visited[startIdx] = 1;
-
-            let count = 0, minX = sw, maxX = 0, minY = sh, maxY = 0;
-            let minSum = 999999, maxSum = -999999, maxDiff = -999999, minDiff = 999999;
-            let tlX = 0, tlY = 0, trX = 0, trY = 0, brX = 0, brY = 0, blX = 0, blY = 0;
-            let touchesEdge = false;
-
-            while (head < tail) {
-                let cur = queue[head++];
-                let cx = cur % sw, cy = (cur - cx) / sw;
-                count++;
-                if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
-                if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
-                if (cx <= 2 || cx >= sw - 3 || cy <= 2 || cy >= sh - 3) touchesEdge = true;
-
-                let s = cx + cy, d = cx - cy;
-                if (s < minSum) { minSum = s; tlX = cx; tlY = cy; }
-                if (s > maxSum) { maxSum = s; brX = cx; brY = cy; }
-                if (d > maxDiff) { maxDiff = d; trX = cx; trY = cy; }
-                if (d < minDiff) { minDiff = d; blX = cx; blY = cy; }
-
-                if (cx > 0 && dil[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
-                if (cx < sw - 1 && dil[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
-                if (cy > 0 && dil[cur - sw] && !visited[cur - sw]) { visited[cur - sw] = 1; queue[tail++] = cur - sw; }
-                if (cy < sh - 1 && dil[cur + sw] && !visited[cur + sw]) { visited[cur + sw] = 1; queue[tail++] = cur + sw; }
-            }
-
-            let bw = maxX - minX, bh = maxY - minY;
-            if (bw < sw * 0.15 || bh < sh * 0.07) continue;
-            let area = bw * bh;
-            let fillRatio = count / Math.max(1, area);
-            if (fillRatio < 0.04 || fillRatio > 0.75) continue;
-            let aspect = bh / Math.max(1, bw);
-            if (aspect < 0.22 || aspect > 4.4) continue;
-
-            let centerXNorm = (minX + maxX) / (2 * sw);
-            let widthNorm = bw / sw;
-            let baseScore = (area / (sw * sh)) * 100 + (!touchesEdge ? 600 : 0) + (aspect >= 1.5 && aspect <= 3.3 ? 350 : 0);
-
-            let midX = (tlX + trX + brX + blX) / 4;
-            let midY = (tlY + trY + brY + blY) / 4;
-            let shrink = function(px, py) {
-                let dx = midX - px, dy = midY - py, len = Math.sqrt(dx * dx + dy * dy) || 1;
-                return {
-                    x: Math.max(0.005, Math.min(0.995, (px + dx / len) / sw)),
-                    y: Math.max(0.005, Math.min(0.995, (py + dy / len) / sh))
-                };
-            };
-
-            candidates.push({
-                centerXNorm: centerXNorm,
-                widthNorm: widthNorm,
-                baseScore: baseScore,
-                corners: [shrink(tlX, tlY), shrink(trX, trY), shrink(brX, brY), shrink(blX, blY)]
-            });
-        }
-
-        let bestLeft = null, bestLeftScore = -1;
-        let bestRight = null, bestRightScore = -1;
-
-        candidates.forEach(function(c) {
-            if (c.centerXNorm >= 0.06 && c.centerXNorm <= 0.49 && c.widthNorm <= 0.50) {
-                let sc = c.baseScore + (c.widthNorm >= 0.22 && c.widthNorm <= 0.48 ? 300 : 0);
-                if (sc > bestLeftScore) { bestLeftScore = sc; bestLeft = c.corners; }
-            }
-            if (jenisLjk === 'ljk2' && c.centerXNorm >= 0.51 && c.centerXNorm <= 0.94 && c.widthNorm <= 0.50) {
-                let scR = c.baseScore + (c.widthNorm >= 0.22 && c.widthNorm <= 0.48 ? 300 : 0);
-                if (scR > bestRightScore) { bestRightScore = scR; bestRight = c.corners; }
-            }
-        });
-
-        if (jenisLjk === 'ljk2') {
-            return {
-                left: bestLeft,
-                right: bestRight,
-                autoDetected: Boolean(bestLeft && bestRight)
-            };
-        }
-        return {
-            left: bestLeft,
-            right: null,
-            autoDetected: Boolean(bestLeft)
-        };
-    } catch (e) {
-        console.warn('Auto-detect tabel PG fallback:', e);
-        return { left: null, right: null, autoDetected: false };
-    }
-};
-
-window.deteksiOtomatisTabelPG = function(canvas) {
-    return window.deteksiOtomatisTabelPGGanda(canvas, 'ljk1').left;
-};
-
-window.estimasiSudutAwalTabelPG = function(jenisLjk) {
-    let b = window.hitungBarisTabelOMR();
-    let botL = Math.min(0.92, 0.215 + (0.685 * Math.max(4, b.rowsLeft) / 40));
-    if (jenisLjk === 'ljk2') {
-        let botR = Math.min(0.92, 0.215 + (0.685 * Math.max(4, b.rowsRight) / 40));
-        return {
-            left:  [{ x: 0.065, y: 0.215 }, { x: 0.475, y: 0.215 }, { x: 0.475, y: botL }, { x: 0.065, y: botL }],
-            right: b.rowsRight > 0 ? [{ x: 0.525, y: 0.215 }, { x: 0.935, y: 0.215 }, { x: 0.935, y: botR }, { x: 0.525, y: botR }] : null
-        };
-    }
-    return {
-        left:  [{ x: 0.085, y: 0.215 }, { x: 0.415, y: 0.215 }, { x: 0.415, y: botL }, { x: 0.085, y: botL }],
-        right: null
-    };
-};
-
-window.resetSudutOMR = function() {
-    let st = window._omrState;
-    if (!st.baseCanvas) return;
-    let b = window.hitungBarisTabelOMR();
-    let butuhKanan = (st.jenisLjk === 'ljk2' && b.rowsRight > 0);
-    let res = window.deteksiOtomatisTabelPGGanda(st.baseCanvas, butuhKanan ? 'ljk2' : 'ljk1');
-    let est = window.estimasiSudutAwalTabelPG(butuhKanan ? 'ljk2' : 'ljk1');
-
-    st.cornersLeft = res.left || est.left;
-    st.cornersRight = butuhKanan ? (res.right || est.right) : null;
-    st.autoDetected = butuhKanan ? Boolean(res.left && res.right) : Boolean(res.left);
-    st.manualEditMode = !st.autoDetected;
-
-    window.perbaruiInfoBatasBacaOMR();
-    window.jalankanScanOMRPilihanGanda();
-};
-
-window.putarFotoOMR = function() {
-    let st = window._omrState;
-    if (!st.baseCanvas) return;
-    let oldC = st.baseCanvas;
-    let rotC = document.createElement('canvas');
-    rotC.width = oldC.height;
-    rotC.height = oldC.width;
-    let rCtx = rotC.getContext('2d', { willReadFrequently: true });
-    rCtx.translate(rotC.width / 2, rotC.height / 2);
-    rCtx.rotate(Math.PI / 2);
-    rCtx.drawImage(oldC, -oldC.width / 2, -oldC.height / 2);
-
-    st.baseCanvas = rotC;
-    window.resetSudutOMR();
-};
-
-window.prosesUploadLJK = function(inputElem) {
-    let file = inputElem && inputElem.files ? inputElem.files[0] : null;
-    if (inputElem) inputElem.value = "";
+window.prosesUploadLJK = async function(inputElem) {
+    let file = inputElem.files[0];
     if (!file) return;
 
-    let st = window._omrState;
-    if (!st.kelas || !st.paket) {
-        let t = window.targetUploadLJK || {};
-        window.bukaModalScannerOMR(t.kelas, t.paket, t.nama, false);
-    }
+    let t = window.targetUploadLJK;
+    inputElem.value = "";
+    if (!t) return;
 
-    let reader = new FileReader();
-    reader.onload = function(ev) {
-        let img = new Image();
-        img.onload = function() {
-            let maxDim = 1500;
-            let scale = Math.max(img.naturalWidth, img.naturalHeight) > maxDim
-                ? (maxDim / Math.max(img.naturalWidth, img.naturalHeight))
-                : 1;
-            let cw = Math.max(300, Math.round(img.naturalWidth * scale));
-            let ch = Math.max(300, Math.round(img.naturalHeight * scale));
+    let toast = document.createElement('div');
+    toast.style.cssText = "position:fixed; top:20px; left:50%; transform:translateX(-50%); background:#e67e22; color:white; padding:12px 24px; border-radius:26px; font-family:'Poppins', sans-serif; font-size:13px; font-weight:bold; box-shadow:0 6px 20px rgba(0,0,0,0.28); z-index:9999999; text-align:center; max-width:92vw;";
+    toast.innerHTML = "⏳ Menyiapkan Mesin Scanner Lokal...<br><span style='font-size:11px; font-weight:normal;'>Memindai LJK: " + t.nama + "</span>";
+    document.body.appendChild(toast);
 
-            let baseC = document.createElement('canvas');
-            baseC.width = cw;
-            baseC.height = ch;
-            baseC.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, cw, ch);
+    let worker = null;
+    try {
+        let safeKelas = window.sanitasiKeyRekapFirebase(t.kelas);
+        let safePaket = window.sanitasiKeyRekapFirebase(t.paket);
+        let safeNama = window.sanitasiKeyRekapFirebase(t.nama);
 
-            st.baseCanvas = baseC;
+        let paketData = (window.adminBankUjianData && (window.adminBankUjianData[t.paket] || window.adminBankUjianData[safePaket])) || null;
+        if (!paketData || !paketData.soal) throw new Error("Data bank soal tidak ditemukan untuk paket ini.");
 
-            let emptyEl = document.getElementById('omr-empty-photo');
-            let canvEl = document.getElementById('omr-photo-canvas');
-            if (emptyEl) emptyEl.style.display = 'none';
-            if (canvEl) canvEl.style.display = 'block';
+        let soalArr = window.normalisasiSoalUjianCBT(paketData.soal);
+        let bobot = window.hitungBobotIdealUjian(paketData, soalArr);
 
-            window.resetSudutOMR();
-        };
-        img.onerror = function() {
-            alert("❌ Gagal membaca file gambar foto LJK.");
-        };
-        img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-};
+        // 1. Muat gambar ke kanvas lokal (maks. lebar 1500px untuk keseimbangan akurasi & kecepatan)
+        toast.innerHTML = "🖼️ Menganalisis Garis Tabel & Pencahayaan...<br><span style='font-size:11px; font-weight:normal;'>Mendeteksi kolom PG & Isian</span>";
+        let imgObj = await new Promise(function(resolve, reject) {
+            let reader = new FileReader();
+            reader.onload = function(ev) {
+                let im = new Image();
+                im.onload = function() { resolve(im); };
+                im.onerror = function() { reject(new Error("Gagal membaca file gambar.")); };
+                im.src = ev.target.result;
+            };
+            reader.onerror = function() { reject(new Error("Gagal membuka file.")); };
+            reader.readAsDataURL(file);
+        });
 
-// PEMINDAI 1 TABEL PG (DIPAKAI OLEH LJK 1 DAN SISI KIRI/KANAN LJK 2)
-window.scanSatuTabelOMR = function(srcData, sw, sh, corners, rowsPerCol, startPgIdx, pgItems, sens, detectedAnsOut) {
-    let ptsPx = corners.map(function(p) { return { x: p.x * sw, y: p.y * sh }; });
-    let H = window.hitungHomografiUnitKeQuad(ptsPx);
+        let maxW = 1500;
+        let scaleImg = imgObj.naturalWidth > maxW ? (maxW / imgObj.naturalWidth) : 1;
+        let cw = Math.max(400, Math.round(imgObj.naturalWidth * scaleImg));
+        let ch = Math.max(400, Math.round(imgObj.naturalHeight * scaleImg));
 
-    let warpW = 480;
-    let rowH = 36;
-    let warpH = rowsPerCol * rowH;
+        let mainCanv = document.createElement('canvas');
+        mainCanv.width = cw;
+        mainCanv.height = ch;
+        let mCtx = mainCanv.getContext('2d');
+        mCtx.drawImage(imgObj, 0, 0, cw, ch);
 
-    let gray = new Uint8Array(warpW * warpH);
-    for (let y = 0; y < warpH; y++) {
-        let v = (y + 0.5) / warpH;
-        let rowOff = y * warpW;
-        for (let x = 0; x < warpW; x++) {
-            let u = (x + 0.5) / warpW;
-            let pt = window.terapkanHomografiUV(H, u, v);
-            let sx = Math.round(pt.x), sy = Math.round(pt.y);
-            if (sx >= 0 && sx < sw && sy >= 0 && sy < sh) {
-                let pIdx = (sy * sw + sx) * 4;
-                gray[rowOff + x] = Math.round(0.299 * srcData[pIdx] + 0.587 * srcData[pIdx + 1] + 0.114 * srcData[pIdx + 2]);
-            } else {
-                gray[rowOff + x] = 255;
+        let rawRGBA = mCtx.getImageData(0, 0, cw, ch).data;
+        let gray = new Uint8Array(cw * ch);
+        for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+            gray[i] = Math.round(0.299 * rawRGBA[p] + 0.587 * rawRGBA[p + 1] + 0.114 * rawRGBA[p + 2]);
+        }
+
+        let sat = window.buatIntegralImageGray(gray, cw, ch);
+        let bin = window.binarisasiAdaptifLJK(gray, sat, cw, ch, Math.max(14, Math.round(cw * 0.014)), 15);
+        let grid = window.deteksiGridLJK(bin, cw, ch);
+
+        // Siapkan kanvas pratinjau beranotasi agar guru bisa mengecek deteksi langsung di modal Koreksi
+        let annotCanv = document.createElement('canvas');
+        annotCanv.width = cw;
+        annotCanv.height = ch;
+        let aCtx = annotCanv.getContext('2d');
+        aCtx.drawImage(mainCanv, 0, 0);
+
+        // 2. Pastikan Tesseract lokal siap hanya jika paket memiliki soal IS / Essay
+        let adaIsianAtauEssay = soalArr.some(function(q) { return q.type === 'IS' || q.type === 'Essay'; });
+        if (adaIsianAtauEssay) {
+            if (!window.Tesseract && typeof window.pastikanMesinDokumenSiap === 'function') {
+                toast.innerHTML = "⏳ Memuat Mesin Tesseract Lokal...<br><span style='font-size:11px; font-weight:normal;'>Hanya sekali muat pada sesi ini</span>";
+                await window.pastikanMesinDokumenSiap('ocr');
             }
-        }
-    }
-
-    let stride = warpW + 1;
-    let sat = new Int32Array(stride * (warpH + 1));
-    for (let y = 0; y < warpH; y++) {
-        let rSum = 0, gOff = y * warpW, sCur = (y + 1) * stride, sPrv = y * stride;
-        for (let x = 0; x < warpW; x++) {
-            rSum += gray[gOff + x];
-            sat[sCur + x + 1] = sat[sPrv + x + 1] + rSum;
-        }
-    }
-
-    let offsetC = 21 - (sens * 3);
-    let rad = 14;
-    let bin = new Uint8Array(warpW * warpH);
-    for (let y = 0; y < warpH; y++) {
-        let y1 = Math.max(0, y - rad), y2 = Math.min(warpH - 1, y + rad);
-        let dy = y2 - y1 + 1, r1 = y1 * stride, r2 = (y2 + 1) * stride, outRow = y * warpW;
-        for (let x = 0; x < warpW; x++) {
-            let x1 = Math.max(0, x - rad), x2 = Math.min(warpW - 1, x + rad);
-            let sum = sat[r2 + x2 + 1] - sat[r1 + x2 + 1] - sat[r2 + x1] + sat[r1 + x1];
-            bin[outRow + x] = (gray[outRow + x] < (sum / (dy * (x2 - x1 + 1))) - offsetC) ? 1 : 0;
-        }
-    }
-
-    let vProj = new Float32Array(warpW);
-    for (let x = 0; x < warpW; x++) {
-        let cnt = 0;
-        for (let y = 0; y < warpH; y += 2) if (bin[y * warpW + x]) cnt++;
-        vProj[x] = cnt / (warpH / 2);
-    }
-
-    let baseColFrac = window._OMR_PG_COL_FRAC;
-    let colX = [0];
-    let colTol = Math.round(warpW * 0.055);
-    for (let c = 1; c < 6; c++) {
-        let expX = Math.round(baseColFrac[c] * warpW);
-        let bestX = expX, bestVal = -1;
-        let xA = Math.max(colX[c - 1] + 24, expX - colTol);
-        let xB = Math.min(warpW - 24, expX + colTol);
-        for (let x = xA; x <= xB; x++) {
-            let vScore = vProj[x] + 0.5 * (vProj[Math.max(0, x - 1)] + vProj[Math.min(warpW - 1, x + 1)]);
-            if (vProj[x] >= 0.34 && vScore > bestVal) { bestVal = vScore; bestX = x; }
-        }
-        colX.push(bestX);
-    }
-    colX.push(warpW);
-
-    let hProj = new Float32Array(warpH);
-    for (let y = 0; y < warpH; y++) {
-        let cnt = 0, rOff = y * warpW;
-        for (let x = 4; x < warpW - 4; x += 2) if (bin[rOff + x]) cnt++;
-        hProj[y] = cnt / ((warpW - 8) / 2);
-    }
-
-    let rowY = [0];
-    let rowTol = Math.round(rowH * 0.34);
-    for (let r = 1; r < rowsPerCol; r++) {
-        let expY = Math.round(r * rowH);
-        let bestY = expY, bestVal = -1;
-        let yA = Math.max(rowY[r - 1] + Math.round(rowH * 0.55), expY - rowTol);
-        let yB = Math.min(warpH - Math.round(rowH * 0.55), expY + rowTol);
-        for (let y = yA; y <= yB; y++) {
-            let hScore = hProj[y] + 0.5 * (hProj[Math.max(0, y - 1)] + hProj[Math.min(warpH - 1, y + 1)]);
-            if (hProj[y] >= 0.40 && hScore > bestVal) { bestVal = hScore; bestY = y; }
-        }
-        rowY.push(bestY);
-    }
-    rowY.push(warpH);
-
-    let huruf = ['A', 'B', 'C', 'D', 'E'];
-    let thresholdScore = 0.092 - (sens * 0.013);
-
-    for (let r = 0; r < rowsPerCol; r++) {
-        let globalIdx = startPgIdx + r;
-        if (globalIdx >= pgItems.length) break;
-        let item = pgItems[globalIdx];
-
-        let y0 = rowY[r], y1 = rowY[r + 1];
-        let padY = Math.max(3, Math.round(Math.max(10, y1 - y0) * 0.17));
-        let cy1 = y0 + padY, cy2 = y1 - padY;
-        let innerH = Math.max(1, cy2 - cy1 + 1);
-
-        let stats = [];
-        for (let c = 0; c < 5; c++) {
-            let x0 = colX[c + 1], x1 = colX[c + 2];
-            let padX = Math.max(3, Math.round(Math.max(12, x1 - x0) * 0.13));
-            let cx1 = x0 + padX, cx2 = x1 - padX;
-            let innerW = Math.max(1, cx2 - cx1 + 1);
-
-            let totalPx = 0, totalDark = 0, outerPx = 0, outerDark = 0;
-            for (let y = cy1; y <= cy2; y++) {
-                let ny = (y - cy1) / innerH;
-                let inCoreY = (ny >= 0.24 && ny <= 0.76);
-                let rowOff = y * warpW;
-                for (let x = cx1; x <= cx2; x++) {
-                    let nx = (x - cx1) / innerW;
-                    let isDark = bin[rowOff + x];
-                    totalPx++;
-                    if (isDark) totalDark++;
-                    if (!(inCoreY && nx >= 0.37 && nx <= 0.63)) {
-                        outerPx++;
-                        if (isDark) outerDark++;
-                    }
+            if (window.Tesseract) {
+                worker = await window.Tesseract.createWorker('ind');
+                if (typeof worker.setParameters === 'function') {
+                    await worker.setParameters({ tessedit_pageseg_mode: '7' });
                 }
             }
-            stats.push({
-                label: huruf[c],
-                totalInk: totalDark / Math.max(1, totalPx),
-                outerInk: outerDark / Math.max(1, outerPx)
+        }
+
+        let totalNilai = 0;
+        let totalMax = 0;
+        let hasilDetail = [];
+        let pgRowCursor = 0;
+        let isRowCursor = 0;
+        let totalISCount = soalArr.filter(function(q) { return q.type === 'IS' || q.type === 'Essay'; }).length;
+        let isDiproses = 0;
+
+        for (let idx = 0; idx < soalArr.length; idx++) {
+            let q = soalArr[idx];
+            let noSoal = idx + 1;
+            let ansSiswa = "";
+            let poin = 0;
+            let maxP = bobot[q.type] || 0;
+            let status = "Salah";
+
+            if (q.type === 'PG' || q.type === 'PGK') {
+                let det = window.deteksiSilangPGRow(bin, cw, ch, grid, pgRowCursor, q.type === 'PGK');
+                pgRowCursor++;
+
+                // Gambar kotak hijau di foto anotasi pada opsi yang terdeteksi
+                aCtx.strokeStyle = '#16a34a';
+                aCtx.lineWidth = 3;
+                (det.boxes || []).forEach(function(bx) {
+                    aCtx.strokeRect(bx.cx1, bx.cy1, bx.cx2 - bx.cx1, bx.cy2 - bx.cy1);
+                });
+
+                if (q.type === 'PG') {
+                    ansSiswa = det.jawaban || "-";
+                    let normKey = window.normalisasiKunciPGK(q.correct, q.options);
+                    if (ansSiswa !== "-" && normKey.length > 0 && ansSiswa === normKey[0]) {
+                        poin = maxP;
+                        status = "Benar";
+                    }
+                } else {
+                    let ansArr = Array.isArray(det.jawaban) ? det.jawaban : [];
+                    ansSiswa = ansArr.length > 0 ? ansArr.join(", ") : "-";
+                    if (window.apakahJawabanPGKBenar(ansArr, q.correct, q.options)) {
+                        poin = maxP;
+                        status = "Benar Sempurna";
+                    }
+                }
+            } else {
+                isDiproses++;
+                toast.innerHTML = "🔍 Membaca Tulisan Tangan (" + isDiproses + "/" + totalISCount + ")...<br><span style='font-size:11px; font-weight:normal;'>Baris Isian #" + (isRowCursor + 1) + " • Yang buram otomatis dikosongkan</span>";
+                let prep = window.siapkanKanvasBarisIsian(gray, bin, cw, ch, grid, isRowCursor);
+                isRowCursor++;
+
+                if (prep.box) {
+                    aCtx.strokeStyle = prep.kosong ? 'rgba(148,163,184,0.45)' : '#f59e0b';
+                    aCtx.lineWidth = 2;
+                    aCtx.strokeRect(prep.box.x1, prep.box.y1, prep.box.x2 - prep.box.x1, prep.box.y2 - prep.box.y1);
+                }
+
+                if (prep.kosong || !worker) {
+                    ansSiswa = "";
+                } else {
+                    let ocrRes = await worker.recognize(prep.canvas);
+                    let rawTxt = (ocrRes && ocrRes.data && ocrRes.data.text) ? ocrRes.data.text : "";
+                    let conf = (ocrRes && ocrRes.data && typeof ocrRes.data.confidence === 'number') ? ocrRes.data.confidence : 0;
+                    ansSiswa = window.bersihkanDanValidasiTeksOCRLJK(rawTxt, conf, q.correct);
+                }
+
+                if (q.type === 'IS') {
+                    if (ansSiswa && window.cocokkanJawabanIsianLJK(ansSiswa, q.correct)) {
+                        poin = maxP;
+                        status = "Benar";
+                    } else {
+                        poin = 0;
+                        status = ansSiswa ? "Salah" : "Menunggu Guru";
+                    }
+                } else {
+                    poin = 0;
+                    status = "Menunggu Guru";
+                }
+            }
+
+            totalNilai += poin;
+            totalMax += maxP;
+            hasilDetail.push({
+                nomor: noSoal,
+                soal: q.question || "",
+                tipe: q.type,
+                kunci: q.correct || [],
+                jawabSiswa: ansSiswa,
+                jawabanSiswa: ansSiswa,
+                pembahasan: q.explanation || "Tidak ada pembahasan.",
+                poin: poin,
+                poinDidapat: poin,
+                maxPoin: maxP,
+                status: status
             });
         }
 
-        let sTot = stats.map(function(s) { return s.totalInk; }).sort(function(a, b) { return a - b; });
-        let sOut = stats.map(function(s) { return s.outerInk; }).sort(function(a, b) { return a - b; });
-        let baseTot = (sTot[0] + sTot[1]) / 2;
-        let baseOut = (sOut[0] + sOut[1]) / 2;
-
-        stats.forEach(function(s) {
-            s.score = (Math.max(0, s.totalInk - baseTot) * 1.4) + (Math.max(0, s.outerInk - baseOut) * 1.4);
-        });
-
-        let kandidat = stats.filter(function(s) { return s.score >= thresholdScore; }).sort(function(a, b) { return b.score - a.score; });
-        if (kandidat.length >= 2) {
-            let bukanArsir = kandidat.filter(function(s) { return s.totalInk <= 0.38; });
-            let arsirPenuh = kandidat.filter(function(s) { return s.totalInk > 0.38; });
-            if (arsirPenuh.length > 0 && bukanArsir.length > 0) kandidat = bukanArsir;
+        if (worker) {
+            await worker.terminate();
+            worker = null;
         }
 
-        detectedAnsOut[globalIdx] = (item.type === 'PGK')
-            ? kandidat.map(function(k) { return k.label; }).sort()
-            : (kandidat.length > 0 ? kandidat[0].label : '-');
-    }
-
-    return {
-        colFrac: colX.map(function(x) { return x / warpW; }),
-        rowFrac: rowY.map(function(y) { return y / warpH; })
-    };
-};
-
-window.jalankanScanOMRPilihanGanda = function() {
-    let st = window._omrState;
-    if (!st.baseCanvas || !st.cornersLeft || !st.pgItems) return;
-
-    let srcC = st.baseCanvas;
-    let sw = srcC.width, sh = srcC.height;
-    let srcData = srcC.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sw, sh).data;
-    let sens = Number(st.sensitivitas) || 3;
-    let b = window.hitungBarisTabelOMR();
-
-    st.detectedAns = {};
-
-    let resLeft = window.scanSatuTabelOMR(srcData, sw, sh, st.cornersLeft, b.rowsLeft, 0, st.pgItems, sens, st.detectedAns);
-    st.snappedColLeft = resLeft.colFrac;
-    st.snappedRowLeft = resLeft.rowFrac;
-
-    if (st.jenisLjk === 'ljk2' && b.rowsRight > 0 && st.cornersRight) {
-        let resRight = window.scanSatuTabelOMR(srcData, sw, sh, st.cornersRight, b.rowsRight, b.rowsLeft, st.pgItems, sens, st.detectedAns);
-        st.snappedColRight = resRight.colFrac;
-        st.snappedRowRight = resRight.rowFrac;
-    } else {
-        st.snappedColRight = null;
-        st.snappedRowRight = null;
-    }
-
-    window.gambarKanvasOMR();
-    window.renderDaftarHasilOMR();
-};
-
-window.gambarSatuTabelOverlayOMR = function(ctx, w, h, corners, snappedCol, snappedRow, rowsPerCol, startPgIdx, sideKey) {
-    let st = window._omrState;
-    let pts = corners.map(function(p) { return { x: p.x * w, y: p.y * h }; });
-    let H = window.hitungHomografiUnitKeQuad(pts);
-    let colFrac = (snappedCol && snappedCol.length === 7) ? snappedCol : window._OMR_PG_COL_FRAC;
-    let rowFrac = (snappedRow && snappedRow.length === rowsPerCol + 1) ? snappedRow : null;
-    let getRowV = function(r) { return rowFrac ? rowFrac[r] : (r / rowsPerCol); };
-
-    let totalPgAktif = st.pgItems ? st.pgItems.length : 0;
-    let activeInTable = Math.max(0, Math.min(rowsPerCol, totalPgAktif - startPgIdx));
-    let vCut = Math.min(1, getRowV(activeInTable));
-    let huruf = ['A', 'B', 'C', 'D', 'E'];
-    let accentColor = (sideKey === 'right') ? '#f59e0b' : '#00E1FF';
-
-    // 1. Sorot kotak jawaban terdeteksi (Hijau = Benar, Merah = Salah, Biru = Belum ada kunci)
-    for (let r = 0; r < activeInTable; r++) {
-        let globalIdx = startPgIdx + r;
-        let item = st.pgItems[globalIdx];
-        if (!item) continue;
-        let ans = st.detectedAns[globalIdx];
-        let pickedList = Array.isArray(ans) ? ans : ((ans && ans !== '-') ? [ans] : []);
-        if (pickedList.length === 0) continue;
-
-        let hasKey = item.kunci && item.kunci.length > 0;
-        let isBenar = hasKey && ((item.type === 'PGK')
-            ? window.apakahJawabanPGKBenar(pickedList, item.kunci, [])
-            : (pickedList[0] === item.kunci[0]));
-
-        let v0 = getRowV(r), v1 = getRowV(r + 1);
-        pickedList.forEach(function(lbl) {
-            let cIdx = huruf.indexOf(lbl);
-            if (cIdx === -1) return;
-            let p0 = window.terapkanHomografiUV(H, colFrac[cIdx + 1], v0);
-            let p1 = window.terapkanHomografiUV(H, colFrac[cIdx + 2], v0);
-            let p2 = window.terapkanHomografiUV(H, colFrac[cIdx + 2], v1);
-            let p3 = window.terapkanHomografiUV(H, colFrac[cIdx + 1], v1);
-
-            ctx.beginPath();
-            ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
-            ctx.closePath();
-            ctx.fillStyle = !hasKey ? 'rgba(56, 189, 248, 0.35)' : (isBenar ? 'rgba(34, 197, 94, 0.36)' : 'rgba(239, 68, 68, 0.36)');
-            ctx.fill();
-            ctx.strokeStyle = !hasKey ? '#0284c7' : (isBenar ? '#16a34a' : '#dc2626');
-            ctx.lineWidth = Math.max(2, w * 0.0024);
-            ctx.stroke();
-        });
-    }
-
-    // 2. Garis kisi zona aktif
-    if (activeInTable > 0) {
-        ctx.strokeStyle = (sideKey === 'right') ? 'rgba(245, 158, 11, 0.6)' : 'rgba(0, 225, 255, 0.6)';
-        ctx.lineWidth = Math.max(1.1, w * 0.0013);
-        for (let c = 1; c < colFrac.length - 1; c++) {
-            let pT = window.terapkanHomografiUV(H, colFrac[c], 0);
-            let pB = window.terapkanHomografiUV(H, colFrac[c], vCut);
-            ctx.beginPath(); ctx.moveTo(pT.x, pT.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
-        }
-        ctx.strokeStyle = 'rgba(35, 112, 161, 0.42)';
-        ctx.lineWidth = Math.max(0.9, w * 0.001);
-        for (let r = 1; r < activeInTable; r++) {
-            let v = getRowV(r);
-            let pL = window.terapkanHomografiUV(H, 0, v), pR = window.terapkanHomografiUV(H, 1, v);
-            ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
-        }
-    }
-
-    // 3. Masker gelap baris diabaikan
-    let pCutL = window.terapkanHomografiUV(H, 0, vCut);
-    let pCutR = window.terapkanHomografiUV(H, 1, vCut);
-    if (activeInTable < rowsPerCol) {
-        ctx.beginPath();
-        ctx.moveTo(pCutL.x, pCutL.y); ctx.lineTo(pCutR.x, pCutR.y);
-        ctx.lineTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(6, 6, 8, 0.56)';
-        ctx.fill();
-
-        if (activeInTable > 0) {
-            ctx.save();
-            ctx.setLineDash([10, 6]);
-            ctx.strokeStyle = '#facc15';
-            ctx.lineWidth = Math.max(2.2, w * 0.0028);
-            ctx.beginPath(); ctx.moveTo(pCutL.x, pCutL.y); ctx.lineTo(pCutR.x, pCutR.y); ctx.stroke();
-            ctx.restore();
-        }
-
-        let noMulaiAbai = startPgIdx + activeInTable + 1;
-        let noAkhirAbai = startPgIdx + rowsPerCol;
-        let pCtr = window.terapkanHomografiUV(H, 0.5, (vCut + 1) / 2);
-        let lbl = '⛔ DIABAIKAN (' + noMulaiAbai + '–' + noAkhirAbai + ')';
-        let fSz = Math.max(11, Math.round(w * 0.013));
-        ctx.font = 'bold ' + fSz + 'px Poppins, sans-serif';
-        let tw = ctx.measureText(lbl).width, px = Math.round(fSz * 0.6), bh = Math.round(fSz * 1.85);
-        ctx.fillStyle = 'rgba(6, 6, 8, 0.86)';
-        ctx.fillRect(pCtr.x - tw / 2 - px, pCtr.y - bh / 2, tw + px * 2, bh);
-        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.5;
-        ctx.strokeRect(pCtr.x - tw / 2 - px, pCtr.y - bh / 2, tw + px * 2, bh);
-        ctx.fillStyle = '#fef08a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(lbl, pCtr.x, pCtr.y);
-    }
-
-    // 4. Bingkai luar tabel
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y);
-    ctx.lineTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y);
-    ctx.closePath();
-    ctx.strokeStyle = accentColor;
-    ctx.lineWidth = Math.max(2.2, w * 0.0026);
-    ctx.stroke();
-
-    // 5. Titik sudut manual jika mode penyesuaian aktif
-    if (st.manualEditMode) {
-        let prefix = (sideKey === 'right') ? 'R' : 'L';
-        let handleR = Math.max(13, Math.round(w * 0.016));
-        pts.forEach(function(pt, i) {
-            let isDrag = st.dragTarget && st.dragTarget.side === sideKey && st.dragTarget.idx === i;
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, handleR, 0, Math.PI * 2);
-            ctx.fillStyle = isDrag ? '#060608' : accentColor;
-            ctx.fill();
-            ctx.lineWidth = Math.max(2.2, w * 0.0028);
-            ctx.strokeStyle = '#ffffff';
-            ctx.stroke();
-
-            ctx.fillStyle = isDrag ? accentColor : '#060608';
-            ctx.font = 'bold ' + Math.round(handleR * 0.85) + 'px Poppins, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(prefix + (i + 1), pt.x, pt.y);
-        });
-    }
-};
-
-window.gambarKanvasOMR = function() {
-    let st = window._omrState;
-    let canv = document.getElementById('omr-photo-canvas');
-    if (!canv || !st.baseCanvas || !st.cornersLeft) return;
-
-    let srcC = st.baseCanvas;
-    let w = srcC.width, h = srcC.height;
-    if (canv.width !== w || canv.height !== h) { canv.width = w; canv.height = h; }
-
-    let ctx = canv.getContext('2d');
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(srcC, 0, 0);
-
-    let b = window.hitungBarisTabelOMR();
-    window.gambarSatuTabelOverlayOMR(ctx, w, h, st.cornersLeft, st.snappedColLeft, st.snappedRowLeft, b.rowsLeft, 0, 'left');
-
-    if (st.jenisLjk === 'ljk2' && b.rowsRight > 0 && st.cornersRight) {
-        window.gambarSatuTabelOverlayOMR(ctx, w, h, st.cornersRight, st.snappedColRight, st.snappedRowRight, b.rowsRight, b.rowsLeft, 'right');
-    }
-};
-
-window.pasangEventDragSudutOMR = function() {
-    let canv = document.getElementById('omr-photo-canvas');
-    if (!canv || canv.getAttribute('data-omr-bound') === '1') return;
-    canv.setAttribute('data-omr-bound', '1');
-
-    function ambilNormXY(ev) {
-        let rect = canv.getBoundingClientRect();
-        return {
-            x: Math.max(0.005, Math.min(0.995, (ev.clientX - rect.left) / Math.max(1, rect.width))),
-            y: Math.max(0.005, Math.min(0.995, (ev.clientY - rect.top) / Math.max(1, rect.height))),
-            rectW: rect.width,
-            rectH: rect.height
-        };
-    }
-
-    canv.addEventListener('pointerdown', function(ev) {
-        let st = window._omrState;
-        if (!st.cornersLeft || !st.manualEditMode) return;
-        let pt = ambilNormXY(ev);
-        let best = null, bestDist = 9999;
-
-        function cekSet(arr, side) {
-            if (!arr) return;
-            arr.forEach(function(c, i) {
-                let d = Math.hypot((c.x - pt.x) * pt.rectW, (c.y - pt.y) * pt.rectH);
-                if (d < 36 && d < bestDist) { bestDist = d; best = { side: side, idx: i }; }
-            });
-        }
-        cekSet(st.cornersLeft, 'left');
-        if (st.jenisLjk === 'ljk2') cekSet(st.cornersRight, 'right');
-
-        if (best) {
-            ev.preventDefault();
-            st.dragTarget = best;
-            try { canv.setPointerCapture(ev.pointerId); } catch (e) {}
-            window.gambarKanvasOMR();
-        }
-    });
-
-    canv.addEventListener('pointermove', function(ev) {
-        let st = window._omrState;
-        if (!st.dragTarget) return;
-        ev.preventDefault();
-        let pt = ambilNormXY(ev);
-        let arr = (st.dragTarget.side === 'right') ? st.cornersRight : st.cornersLeft;
-        if (arr && arr[st.dragTarget.idx]) {
-            arr[st.dragTarget.idx].x = pt.x;
-            arr[st.dragTarget.idx].y = pt.y;
-            window.gambarKanvasOMR();
-        }
-    });
-
-    function selesaiDrag(ev) {
-        let st = window._omrState;
-        if (!st.dragTarget) return;
-        st.dragTarget = null;
-        try { canv.releasePointerCapture(ev.pointerId); } catch (e) {}
-        window.jalankanScanOMRPilihanGanda();
-    }
-
-    canv.addEventListener('pointerup', selesaiDrag);
-    canv.addEventListener('pointercancel', selesaiDrag);
-};
-
-window.koreksiManualSatuOMR = function(rowIdx, hurufBaru) {
-    let st = window._omrState;
-    if (!st.pgItems || !st.pgItems[rowIdx]) return;
-    let item = st.pgItems[rowIdx];
-
-    if (item.type === 'PGK') {
-        let cur = Array.isArray(st.detectedAns[rowIdx]) ? st.detectedAns[rowIdx].slice() : [];
-        if (hurufBaru === '-') cur = [];
-        else {
-            let pos = cur.indexOf(hurufBaru);
-            if (pos === -1) cur.push(hurufBaru); else cur.splice(pos, 1);
-            cur.sort();
-        }
-        st.detectedAns[rowIdx] = cur;
-    } else {
-        st.detectedAns[rowIdx] = hurufBaru;
-    }
-
-    window.gambarKanvasOMR();
-    window.renderDaftarHasilOMR();
-};
-
-window.ubahKunciCustomOMR = function(rowIdx, hurufKunci) {
-    let st = window._omrState;
-    st.customPgKeys[rowIdx] = hurufKunci;
-    window.sesuaikanDaftarItemAktifOMR();
-    window.gambarKanvasOMR();
-    window.renderDaftarHasilOMR();
-};
-
-window.ubahInputIsianOMR = function(isIdx, field, val) {
-    let st = window._omrState;
-    if (!st.manualIsianData[isIdx]) st.manualIsianData[isIdx] = { jawaban: '', benar: false, fraksi: 0 };
-    let entry = st.manualIsianData[isIdx];
-    let item = st.isItems && st.isItems[isIdx];
-
-    if (field === 'jawaban') {
-        entry.jawaban = String(val || '');
-        if (item && item.type !== 'Essay' && item.kunci && item.kunci.length > 0) {
-            let cocok = window.cocokkanJawabanIsianLJK(entry.jawaban, item.kunci);
-            entry.benar = cocok;
-            entry.fraksi = cocok ? 1 : 0;
-            let chkEl = document.getElementById('omr-is-chk-' + isIdx);
-            if (chkEl) chkEl.checked = cocok;
-        }
-    } else if (field === 'benar') {
-        entry.benar = Boolean(val);
-        entry.fraksi = entry.benar ? 1 : 0;
-    } else if (field === 'fraksi') {
-        let num = Math.max(0, Math.min(1, parseFloat(val) || 0));
-        entry.fraksi = num;
-        entry.benar = num > 0;
-    }
-
-    window.perbaruiStatistikSkorOMR();
-};
-
-window.perbaruiStatistikSkorOMR = function() {
-    let st = window._omrState;
-    let totalPG = st.pgItems.length;
-    let terbaca = 0, benar = 0, salah = 0;
-    let poinTotal = 0, maxTotal = 0;
-
-    st.pgItems.forEach(function(item, idx) {
-        let ans = st.detectedAns[idx];
-        let isPGK = (item.type === 'PGK');
-        let ansList = isPGK ? (Array.isArray(ans) ? ans : []) : ((ans && ans !== '-') ? [ans] : []);
-        let adaJawab = ansList.length > 0;
-        if (adaJawab) terbaca++;
-
-        let isBenar = isPGK
-            ? window.apakahJawabanPGKBenar(ansList, item.kunci, [])
-            : (adaJawab && item.kunci.length > 0 && ansList[0] === item.kunci[0]);
-
-        maxTotal += Number(item.maxPoin) || 0;
-        if (isBenar) { benar++; poinTotal += Number(item.maxPoin) || 0; }
-        else { salah++; }
-    });
-
-    st.isItems.forEach(function(item, idx) {
-        let entry = st.manualIsianData[idx] || { benar: false, fraksi: 0 };
-        let mp = Number(item.maxPoin) || 0;
-        maxTotal += mp;
-        if (item.type === 'Essay') {
-            let frak = Math.max(0, Math.min(1, Number(entry.fraksi) || 0));
-            poinTotal += frak * mp;
-            if (frak > 0) benar++; else salah++;
-        } else {
-            if (entry.benar) { benar++; poinTotal += mp; } else { salah++; }
-        }
-    });
-
-    let skorSkala = maxTotal > 0 ? ((poinTotal / maxTotal) * 100) : 0;
-    let elT = document.getElementById('omr-stat-terbaca');
-    let elB = document.getElementById('omr-stat-benar');
-    let elS = document.getElementById('omr-stat-salah');
-    let elSk = document.getElementById('omr-stat-skor');
-    let elLbl = document.getElementById('omr-stat-skor-lbl');
-
-    if (elT) elT.innerText = terbaca + '/' + totalPG;
-    if (elB) elB.innerText = String(benar);
-    if (elS) elS.innerText = String(salah);
-    if (elSk) elSk.innerText = skorSkala.toFixed(1);
-    if (elLbl) elLbl.innerText = (st.isItems.length > 0) ? 'Skor Total' : 'Skor PG';
-};
-
-window.renderDaftarHasilOMR = function() {
-    let st = window._omrState;
-    let listEl = document.getElementById('omr-result-list');
-    if (!listEl) return;
-
-    let html = '';
-    let opsiList = ['A', 'B', 'C', 'D', 'E', '-'];
-
-    st.pgItems.forEach(function(item, idx) {
-        if (st.jenisLjk === 'ljk2' && idx === st.rowsPerCol) {
-            html += '<div style="font-size:11px; font-weight:800; color:#b45309; background:#fef3c7; border:1px solid #fcd34d; padding:5px 10px; border-radius:7px; margin:6px 0;">📑 Kolom Kanan (No. ' + (st.rowsPerCol + 1) + ' – ' + st.pgItems.length + ')</div>';
-        }
-
-        let ans = st.detectedAns[idx];
-        let isPGK = (item.type === 'PGK');
-        let ansList = isPGK ? (Array.isArray(ans) ? ans : []) : ((ans && ans !== '-') ? [ans] : []);
-        let adaJawab = ansList.length > 0;
-
-        let isBenar = isPGK
-            ? window.apakahJawabanPGKBenar(ansList, item.kunci, [])
-            : (adaJawab && item.kunci.length > 0 && ansList[0] === item.kunci[0]);
-
-        let kunciStr = item.kunci.length > 0 ? item.kunci.join(',') : '-';
-        let btnsHtml = opsiList.map(function(opt) {
-            let isPicked = (opt === '-') ? !adaJawab : (ansList.indexOf(opt) !== -1);
-            let cls = 'omr-opt-btn';
-            if (isPicked) cls += (opt === '-') ? ' is-empty-pick' : (isBenar ? ' is-right' : ' is-wrong');
-            return '<button type="button" class="' + cls + '" onclick="window.koreksiManualSatuOMR(' + idx + ', \'' + opt + '\')">' + opt + '</button>';
-        }).join('');
-
-        let kunciElHtml = item.isCustom
-            ? '<select title="Pilih Kunci PG Tambahan" onchange="window.ubahKunciCustomOMR(' + idx + ', this.value)" style="padding:2px 4px; font-size:11px; font-weight:800; border:1px solid #f59e0b; border-radius:5px; background:#fffbeb; color:#b45309;">' +
-                  ['-', 'A', 'B', 'C', 'D', 'E'].map(function(k) {
-                      return '<option value="' + k + '"' + (kunciStr === k ? ' selected' : '') + '>🔑 ' + k + '</option>';
-                  }).join('') +
-              '</select>'
-            : '<div class="omr-row-key" title="Kunci Rekap Nilai">🔑 ' + kunciStr + '</div>';
-
-        html +=
-            '<div class="omr-row-item ' + (isBenar ? 'is-ok' : (adaJawab ? 'is-err' : 'is-blank')) + '">' +
-                '<div class="omr-row-no">' + item.nomorPG + '</div>' +
-                '<div class="omr-row-opts">' + btnsHtml + '</div>' +
-                kunciElHtml +
-                '<div class="omr-row-stat">' + (isBenar ? '✅' : '❌') + '</div>' +
-            '</div>';
-    });
-
-    if (st.isItems && st.isItems.length > 0) {
-        html += '<div style="font-size:11.5px; font-weight:800; color:#0b3954; background:#e0f2fe; border:1px solid #7dd3fc; padding:6px 10px; border-radius:8px; margin:10px 0 4px 0;">✍️ Isian / Essay (Input Manual Guru — ' + st.isItems.length + ' Soal)</div>';
-
-        st.isItems.forEach(function(item, idx) {
-            let entry = st.manualIsianData[idx] || { jawaban: '', benar: false, fraksi: 0 };
-            let safeJwb = String(entry.jawaban || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-            let kunciHint = (item.kunci && item.kunci.length > 0) ? item.kunci.join(' | ') : '-';
-            let safeHint = String(kunciHint).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-            let ctrlNilai = (item.type === 'Essay')
-                ? '<input type="number" step="0.1" min="0" max="1" value="' + (Number(entry.fraksi) || 0).toFixed(1) + '" title="Skor fraksi 0.0 - 1.0" onchange="window.ubahInputIsianOMR(' + idx + ', \'fraksi\', this.value)" style="width:52px; padding:4px; text-align:center; border:1.5px solid #d97706; border-radius:6px; font-weight:800; font-size:11.5px;">'
-                : '<label style="display:inline-flex; align-items:center; gap:4px; background:#ecfdf5; border:1px solid #6ee7b7; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:800; color:#047857; cursor:pointer; flex-shrink:0;">' +
-                      '<input type="checkbox" id="omr-is-chk-' + idx + '" ' + (entry.benar ? 'checked' : '') + ' onchange="window.ubahInputIsianOMR(' + idx + ', \'benar\', this.checked)" style="width:15px; height:15px; accent-color:#16a34a; cursor:pointer;"> Benar' +
-                  '</label>';
-
-            html +=
-                '<div style="display:flex; flex-direction:column; gap:4px; background:#ffffff; border:1px solid #cbd5e1; border-left:3.5px solid #0284c7; border-radius:8px; padding:7px 9px; margin-bottom:6px;">' +
-                    '<div style="display:flex; align-items:center; gap:6px;">' +
-                        '<span style="font-weight:800; font-size:11.5px; color:#0b3954; min-width:34px;">IS ' + item.nomorIS + '</span>' +
-                        '<input type="text" value="' + safeJwb + '" placeholder="Ketik jawaban isian siswa..." oninput="window.ubahInputIsianOMR(' + idx + ', \'jawaban\', this.value)" style="flex:1; min-width:0; padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:600;">' +
-                        ctrlNilai +
-                    '</div>' +
-                    (kunciHint !== '-' ? '<div style="font-size:10px; color:#64748b; padding-left:40px;">🔑 Kunci: <b>' + safeHint + '</b></div>' : '') +
-                '</div>';
-        });
-    }
-
-    listEl.innerHTML = html || '<div style="text-align:center; padding:24px; color:#64748b;">Tidak ada item soal aktif. Atur Jml PG atau Jml Isian di atas.</div>';
-    window.perbaruiStatistikSkorOMR();
-};
-
-window.simpanHasilOMRKeRekap = function() {
-    let st = window._omrState;
-    if (!st.kelas || !st.paket || !st.nama) {
-        return alert("⚠️ Pilih nama siswa terlebih dahulu!");
-    }
-    if ((!st.pgItems || st.pgItems.length === 0) && (!st.isItems || st.isItems.length === 0)) {
-        return alert("⚠️ Tidak ada item soal untuk disimpan.");
-    }
-
-    let safeKelas = window.sanitasiKeyRekapFirebase(st.kelas);
-    let safePaket = window.sanitasiKeyRekapFirebase(st.paket);
-    let safeNama = window.sanitasiKeyRekapFirebase(st.nama);
-
-    let rekapPaketObj = window.ambilObjekRekapPaket(st.kelas, st.paket);
-    let dataLama = window.ambilDataSiswaDiObjekRekap(rekapPaketObj, st.nama);
-
-    let totalNilai = 0, totalMax = 0;
-    let hasilDetail = [];
-    let noUrut = 1;
-
-    st.pgItems.forEach(function(item, idx) {
-        let maxP = Number(item.maxPoin) || 0;
-        let detVal = st.detectedAns[idx];
-        let poin = 0, ansStr = '-', status = 'Salah';
-
-        if (item.type === 'PGK') {
-            let arrAns = Array.isArray(detVal) ? detVal : [];
-            ansStr = arrAns.length > 0 ? arrAns.join(', ') : '-';
-            if (window.apakahJawabanPGKBenar(arrAns, item.kunci, [])) {
-                poin = maxP; status = 'Benar Sempurna';
-            }
-        } else {
-            ansStr = (detVal && detVal !== '-') ? String(detVal) : '-';
-            if (ansStr !== '-' && item.kunci.length > 0 && ansStr === item.kunci[0]) {
-                poin = maxP; status = 'Benar';
-            }
-        }
-
-        totalNilai += poin;
-        totalMax += maxP;
-        hasilDetail.push({
-            nomor: noUrut++,
-            soal: item.question || ('Soal PG ' + item.nomorPG),
-            tipe: item.type,
-            kunci: item.kunci || [],
-            jawabSiswa: ansStr,
-            jawabanSiswa: ansStr,
-            pembahasan: 'Hasil Scan OMR (' + (st.jenisLjk === 'ljk2' ? 'LJK 2' : 'LJK 1') + ').',
-            poin: poin,
-            poinDidapat: poin,
-            maxPoin: maxP,
-            status: status
-        });
-    });
-
-    st.isItems.forEach(function(item, idx) {
-        let maxP = Number(item.maxPoin) || 0;
-        let entry = st.manualIsianData[idx] || { jawaban: '', benar: false, fraksi: 0 };
-        let ansStr = String(entry.jawaban || '').trim() || '-';
-        let poin = 0, status = 'Salah';
-
-        if (item.type === 'Essay') {
-            let frak = Math.max(0, Math.min(1, Number(entry.fraksi) || 0));
-            poin = frak * maxP;
-            status = frak >= 1 ? 'Benar Sempurna' : (frak > 0 ? 'Benar Parsial' : 'Salah');
-        } else {
-            poin = entry.benar ? maxP : 0;
-            status = entry.benar ? 'Benar' : 'Salah';
-        }
-
-        totalNilai += poin;
-        totalMax += maxP;
-        hasilDetail.push({
-            nomor: noUrut++,
-            soal: item.question || ('Isian ' + item.nomorIS),
-            tipe: item.type,
-            kunci: item.kunci || [],
-            jawabSiswa: ansStr,
-            jawabanSiswa: ansStr,
-            pembahasan: 'Input Manual Scanner LJK.',
-            poin: poin,
-            poinDidapat: poin,
-            maxPoin: maxP,
-            status: status
-        });
-    });
-
-    let canv = document.getElementById('omr-photo-canvas');
-    if (canv && st.baseCanvas) {
+        // Simpan pratinjau foto LJK beranotasi di memori sesi agar guru bisa melihatnya saat koreksi
+        let previewKey = safeKelas + "__" + safePaket + "__" + safeNama;
         try {
-            window._ljkPreviewPhotoMap[safeKelas + '__' + safePaket + '__' + safeNama] = canv.toDataURL('image/jpeg', 0.72);
+            window._ljkPreviewPhotoMap[previewKey] = annotCanv.toDataURL('image/jpeg', 0.72);
         } catch (e) {}
-    }
 
-    let nilaiSkala = totalMax > 0 ? ((totalNilai / totalMax) * 100) : 0;
-    let sampelPaket = Object.values(rekapPaketObj || {})[0];
-    let paketAsliLabel = (sampelPaket && sampelPaket.paketAsli) ? sampelPaket.paketAsli : st.paket;
+        let nilaiAkhirSkala = totalMax > 0 ? ((totalNilai / totalMax) * 100) : totalNilai;
+        let payload = {
+            namaAsli: t.nama,
+            kelasAsli: t.kelas,
+            paketAsli: t.paket,
+            nilaiAkhir: parseFloat(nilaiAkhirSkala.toFixed(2)),
+            waktuKumpul: new Date().toISOString(),
+            detail: hasilDetail,
+            rincian: hasilDetail,
+            pelanggaran: 0,
+            sudahDikoreksi: false
+        };
 
-    let payload = {
-        namaAsli: st.nama,
-        kelasAsli: st.kelas,
-        paketAsli: paketAsliLabel,
-        nilaiAkhir: parseFloat(nilaiSkala.toFixed(2)),
-        waktuKumpul: new Date().toISOString(),
-        detail: hasilDetail,
-        rincian: hasilDetail,
-        pelanggaran: (dataLama && dataLama.pelanggaran) ? dataLama.pelanggaran : 0,
-        sudahDikoreksi: true
-    };
+        let pathDB = 'admin_rekap_nilai/' + safeKelas + '/' + safePaket + '/' + safeNama;
+        window.kirimNilaiUjianAmanKeDB(pathDB, payload, function() {
+            if (!window.adminRekapNilaiData[safeKelas]) window.adminRekapNilaiData[safeKelas] = {};
+            if (!window.adminRekapNilaiData[safeKelas][safePaket]) window.adminRekapNilaiData[safeKelas][safePaket] = {};
+            window.adminRekapNilaiData[safeKelas][safePaket][safeNama] = payload;
 
-    let btnSimpan = document.getElementById('btn-simpan-omr-rekap');
-    let oldTxt = btnSimpan ? btnSimpan.innerHTML : '💾 Simpan ke Rekap Nilai';
-    if (btnSimpan) { btnSimpan.disabled = true; btnSimpan.innerHTML = '⏳ Menyimpan...'; }
+            window.renderRekapNilai();
+            if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
+            if (typeof window.renderRemedialTabAdmin === "function") window.renderRemedialTabAdmin();
 
-    let pathDB = 'admin_rekap_nilai/' + safeKelas + '/' + safePaket + '/' + safeNama;
+            toast.style.background = "#27ae60";
+            toast.innerHTML = "✅ LJK Selesai Dipindai! Nilai Sementara: <b>" + payload.nilaiAkhir + "</b><br><span style='font-size:11px; font-weight:normal;'>Membuka Detail & Koreksi agar Anda bisa memeriksa/mengedit...</span>";
+            setTimeout(function() { toast.remove(); }, 3200);
 
-    let selesaiSimpan = function() {
-        if (!window.adminRekapNilaiData[safeKelas]) window.adminRekapNilaiData[safeKelas] = {};
-        if (!window.adminRekapNilaiData[safeKelas][safePaket]) window.adminRekapNilaiData[safeKelas][safePaket] = {};
-        window.adminRekapNilaiData[safeKelas][safePaket][safeNama] = payload;
-
-        if (btnSimpan) { btnSimpan.disabled = false; btnSimpan.innerHTML = oldTxt; }
-        window.renderRekapNilai();
-        if (typeof window.renderLedgerSiswa === 'function') window.renderLedgerSiswa();
-        if (typeof window.renderRemedialTabAdmin === 'function') window.renderRemedialTabAdmin();
-
-        let daftarSiswa = (window.adminData && Array.isArray(window.adminData[st.kelas])) ? window.adminData[st.kelas].slice().sort() : [];
-        let rekapTerbaru = window.ambilObjekRekapPaket(st.kelas, st.paket);
-        let siswaBerikut = daftarSiswa.find(function(n) {
-            return n !== st.nama && !window.ambilDataSiswaDiObjekRekap(rekapTerbaru, n);
+            // Langsung buka jendela koreksi agar guru bisa melengkapi IS/Essay yang kosong atau mengedit PG/PGK
+            window.tempKoreksiTarget = { kelas: t.kelas, paket: t.paket };
+            window.modeTampilanKoreksiPG = false;
+            window.muatDataKoreksi(safeNama);
+        }, function(err) {
+            throw new Error(err ? err.message : "Gagal menyimpan hasil scan ke server.");
         });
 
-        let toast = document.createElement('div');
-        toast.innerText = '✅ Skor ' + st.nama + ' (' + payload.nilaiAkhir + ') tersimpan ke Rekap Nilai!';
-        toast.style.cssText = "position:fixed; top:20px; left:50%; transform:translateX(-50%); background:#060608; color:#00E1FF; border:1.5px solid #00E1FF; padding:10px 20px; border-radius:30px; font-family:'Poppins', sans-serif; font-size:12.5px; font-weight:700; box-shadow:0 6px 20px rgba(0,0,0,0.28); z-index:9999999;";
-        document.body.appendChild(toast);
-        setTimeout(function() { toast.remove(); }, 2400);
-
-        if (siswaBerikut) {
-            st.baseCanvas = null;
-            st.cornersLeft = null;
-            st.cornersRight = null;
-            st.snappedColLeft = null;
-            st.snappedRowLeft = null;
-            st.snappedColRight = null;
-            st.snappedRowRight = null;
-            st.detectedAns = {};
-            st.autoDetected = false;
-            st.manualEditMode = false;
-            let emptyEl = document.getElementById('omr-empty-photo');
-            let canvEl = document.getElementById('omr-photo-canvas');
-            if (emptyEl) emptyEl.style.display = 'flex';
-            if (canvEl) canvEl.style.display = 'none';
-            window.bukaModalScannerOMR(st.kelas, st.paket, siswaBerikut, false);
-        } else {
-            window.tutupModal('modal-scanner-omr');
+    } catch (err) {
+        if (worker) {
+            try { await worker.terminate(); } catch (e) {}
         }
-    };
-
-    if (typeof window.kirimNilaiUjianAmanKeDB === 'function') {
-        window.kirimNilaiUjianAmanKeDB(pathDB, payload, selesaiSimpan, function(err) {
-            if (btnSimpan) { btnSimpan.disabled = false; btnSimpan.innerHTML = oldTxt; }
-            alert('❌ Gagal menyimpan hasil scan OMR: ' + (err ? err.message : 'Periksa koneksi internet.'));
-        });
-    } else {
-        selesaiSimpan();
+        console.error(err);
+        toast.style.background = "#c0392b";
+        toast.innerHTML = "❌ Gagal memindai LJK: " + (err ? err.message : "Error");
+        setTimeout(function() { toast.remove(); }, 4200);
     }
 };
 
@@ -5715,12 +4694,8 @@ window.renderKontrolUjian = function() {
     aktifKeys.forEach(function(kode) {
         let u = window.adminUjianAktifData[kode] || {};
         let isRem = Boolean(u.isRemedial);
-        let isPaused = Boolean(u.isPaused);
         let badgeRemed = isRem
             ? ' <span style="background:#e74c3c; color:white; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:800;">🔥 REMEDIAL' + (u.kelas ? ' (' + u.kelas + ')' : ' (Maks. KKM)') + '</span>'
-            : '';
-        let badgePause = isPaused
-            ? ' <span style="background:#f59e0b; color:#ffffff; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:800;">⏸️ PAUSED</span>'
             : '';
         let safeKode = kode.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         let isEditing = (window.editingUjianAktifKode === kode);
@@ -5750,21 +4725,14 @@ window.renderKontrolUjian = function() {
                     '</div>' +
                 '</div>';
         } else {
-            let borderKiri = isPaused ? '#f59e0b' : (isRem ? '#e74c3c' : '#27ae60');
-            let bgCard = isPaused ? '#fffbeb' : '#ffffff';
-            let btnPauseHtml = isPaused
-                ? '<button type="button" style="background:#16a34a; color:white; border:none; padding:6px 11px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.togglePauseUjianAktif(\'' + safeKode + '\')" title="Lanjutkan akses ujian ini">▶️ Lanjutkan</button>'
-                : '<button type="button" style="background:#f59e0b; color:white; border:none; padding:6px 11px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.togglePauseUjianAktif(\'' + safeKode + '\')" title="Jeda sementara akses masuk ujian">⏸️ Pause</button>';
-
-            htmlAktif += '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:' + bgCard + '; border:1px solid #e1e8ed; padding:12px; border-radius:6px; margin-bottom:8px; border-left:4px solid ' + borderKiri + '; box-shadow:0 2px 5px rgba(0,0,0,0.02);">' +
+            htmlAktif += '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#fff; border:1px solid #e1e8ed; padding:12px; border-radius:6px; margin-bottom:8px; border-left:4px solid ' + (isRem ? '#e74c3c' : '#27ae60') + '; box-shadow:0 2px 5px rgba(0,0,0,0.02);">' +
                 '<div>' +
-                    '<div style="font-weight:bold; color:#2c3e50; font-size:14px; margin-bottom:4px;">🎯 ' + (u.paket || kode) + badgeRemed + badgePause + '</div>' +
+                    '<div style="font-weight:bold; color:#2c3e50; font-size:14px; margin-bottom:4px;">🎯 ' + (u.paket || kode) + badgeRemed + '</div>' +
                     '<div style="font-size:11px; color:#7f8c8d;">' +
                         'Kode Akses: <span style="background:#f1c40f; color:#333; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:12px; letter-spacing:1px;">' + kode + '</span> | Waktu: <span style="font-weight:bold;">' + (u.durasi || 90) + ' Menit</span>' +
                     '</div>' +
                 '</div>' +
-                '<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">' +
-                    btnPauseHtml +
+                '<div style="display:flex; gap:6px; align-items:center;">' +
                     '<button type="button" style="background:#2980b9; color:white; border:none; padding:6px 11px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.bukaEditUjianAktif(\'' + safeKode + '\')" title="Ubah Kode Akses, Durasi, atau Mode Remedial">✏️ Edit</button>' +
                     '<button type="button" style="background:#c0392b; color:white; border:none; padding:6px 12px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer; transition:0.2s;" onclick="window.nonaktifkanUjian(\'' + safeKode + '\')" onmouseover="this.style.background=\'#a93226\'" onmouseout="this.style.background=\'#c0392b\'">🛑 Tutup Akses</button>' +
                 '</div>' +
@@ -5772,14 +4740,6 @@ window.renderKontrolUjian = function() {
         }
     });
     if (container) container.innerHTML = htmlAktif;
-};
-
-window.togglePauseUjianAktif = function(kode) {
-    if (!window.adminUjianAktifData || !window.adminUjianAktifData[kode]) return;
-    window.adminUjianAktifData[kode].isPaused = !Boolean(window.adminUjianAktifData[kode].isPaused);
-    window.renderKontrolUjian();
-    if (typeof window.simpanUjianAktifKeDB === "function") window.simpanUjianAktifKeDB();
-    if (typeof window.renderDashboardWS === "function") window.renderDashboardWS();
 };
 
 window.bukaEditUjianAktif = function(kode) {
