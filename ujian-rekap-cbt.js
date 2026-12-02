@@ -291,9 +291,24 @@ window.updateDropdownNamaUjian = function() {
     }
 };
 
+window._lastExamTouchTime = Date.now();
+window._unfocusedSinceTime = 0;
+
+window.tampilkanToastAmanUjian = function(teks, warnaBg) {
+    let old = document.getElementById('ujian-safe-toast-banner');
+    if (old) old.remove();
+    let t = document.createElement('div');
+    t.id = 'ujian-safe-toast-banner';
+    t.style.cssText = 'position:fixed; top:68px; left:50%; transform:translateX(-50%); background:' + (warnaBg || '#0b3954') + '; color:#ffffff; border:2px solid #f1c40f; padding:9px 18px; border-radius:25px; font-family:\'Poppins\',sans-serif; font-size:12.5px; font-weight:800; z-index:10000002; box-shadow:0 6px 20px rgba(0,0,0,0.35); text-align:center; max-width:90vw; pointer-events:none;';
+    t.innerText = teks;
+    document.body.appendChild(t);
+    setTimeout(function() { if (t.parentNode) t.remove(); }, 3200);
+};
+
 window.aktifkanWakeLockUjian = async function() {
+    window._lastExamTouchTime = Date.now();
     try {
-        if ('wakeLock' in navigator && window.isStrictUjianActive) {
+        if ('wakeLock' in navigator && window.isStrictUjianActive && !window.ujianWakeLock) {
             window.ujianWakeLock = await navigator.wakeLock.request('screen');
             window.ujianWakeLock.addEventListener('release', function() {
                 window.ujianWakeLock = null;
@@ -312,7 +327,12 @@ window.aktifkanWakeLockUjian = async function() {
                 window.ujianWakeLock = await navigator.wakeLock.request('screen');
             } catch (e) {}
         }
-    }, 10000);
+        // Fallback Anti-Sleep untuk HP dengan Mode Hemat Baterai: ingatkan sentuh layar jika 45 detik pasif
+        if (document.visibilityState === 'visible' && !window.isPenaltyActive && (Date.now() - (window._lastExamTouchTime || 0) > 45000)) {
+            window._lastExamTouchTime = Date.now();
+            window.tampilkanToastAmanUjian("💡 Sentuh atau geser layar sesekali agar layar HP Anda tidak mati/sleep otomatis.", "#16a085");
+        }
+    }, 8000);
 };
 
 window.matikanWakeLockUjian = function() {
@@ -369,24 +389,47 @@ window.apakahTransisiZoomAktif = function() {
     return Date.now() < (window.graceZoomTime || 0);
 };
 
+// DETEKTOR CERDAS: MEMBEDAKAN KEYBOARD VIRTUAL VS FLOATING AI / SPLIT-SCREEN
+window.apakahKeyboardVirtualSedangTerbuka = function() {
+    let activeEl = document.activeElement;
+    let activeTag = (activeEl && activeEl.tagName) ? activeEl.tagName.toUpperCase() : '';
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT' || (activeEl && activeEl.isContentEditable)) {
+        return true;
+    }
+    if (window.apakahTransisiKeyboardAktif()) {
+        return true;
+    }
+    // Cek tanda geometri fisik Keyboard Virtual di Android/iOS:
+    // Lebar viewport tetap 100% utuh, dokumen tetap fokus, namun tinggi visualViewport menyusut dibanding tinggi awal ujian
+    if (window.visualViewport && document.hasFocus()) {
+        let vvW = window.visualViewport.width * (window.visualViewport.scale || 1);
+        let vvH = window.visualViewport.height * (window.visualViewport.scale || 1);
+        let refW = window.initUjianWidth || window.innerWidth;
+        let refH = window.initUjianHeight || window.screen.availHeight || window.innerHeight;
+        if (Math.abs(vvW - refW) <= 35 && vvH < refH * 0.78) {
+            return true;
+        }
+    }
+    return false;
+};
+
 window.cekKondisiLayarPenuhDanBersih = function() {
     // 1. Pelanggaran mutlak jika halaman disembunyikan (pindah tab, tekan Home, pindah aplikasi)
     if (document.visibilityState === 'hidden' || document.hidden) {
         return { aman: false, alasan: "Keluar dari ruang ujian atau membuka tab/aplikasi lain!" };
     }
 
-    // 2. Masa transisi masuk ujian, putar orientasi, animasi keyboard, atau sedang mencubit zoom -> AMAN
+    // 2. Masa transisi masuk ujian, putar orientasi, keyboard aktif, atau sedang mencubit zoom -> AMAN
     if (
         Date.now() < (window.ujianEntryShieldUntil || 0) ||
         Date.now() < (window.graceOrientationTime || 0) ||
-        window.apakahTransisiKeyboardAktif() ||
+        window.apakahKeyboardVirtualSedangTerbuka() ||
         window.apakahTransisiZoomAktif()
     ) {
         return { aman: true, alasan: "" };
     }
 
-    // 3. Khusus iPhone (iOS): iPhone tidak memiliki fitur Split-Screen.
-    // Perubahan ukuran viewport di Safari iPhone murni berasal dari Pinch-to-Zoom / Page Zoom 'aA' & Address Bar.
+    // 3. Khusus iPhone (iOS): iPhone tidak memiliki Split-Screen
     if (window.apakahPerangkatIPhone()) {
         return { aman: true, alasan: "" };
     }
@@ -398,12 +441,10 @@ window.cekKondisiLayarPenuhDanBersih = function() {
     let uw = window.outerWidth || iw;
     let uh = window.outerHeight || ih;
 
-    // Hitung lebar & tinggi efektif dengan memperhitungkan skala Zoom (agar Zoom In/Out tidak dianggap Split-Screen)
     let vScale = (window.visualViewport && window.visualViewport.scale) ? window.visualViewport.scale : 1;
     let vWidth = (window.visualViewport && window.visualViewport.width) ? window.visualViewport.width : iw;
     let effectiveWidth = Math.max(iw, vWidth * vScale);
 
-    // Sesuaikan orientasi layar acuan (Portrait vs Landscape)
     let isLandscape = iw > ih;
     let sw = isLandscape ? Math.max(rawSW, rawSH) : Math.min(rawSW, rawSH);
     let sh = isLandscape ? Math.min(rawSW, rawSH) : Math.max(rawSW, rawSH);
@@ -411,24 +452,20 @@ window.cekKondisiLayarPenuhDanBersih = function() {
     let isMobileOrTablet = /Android|iPad|iPhone|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
 
     if (isMobileOrTablet) {
-        // Di Android & iPad: deteksi Split-Screen samping jika lebar efektif menyempit drastis (< 68% lebar layar orientasi saat ini)
+        // Split-Screen Samping: lebar layar menyempit drastis (< 68% lebar layar fisik)
         if (effectiveWidth < sw * 0.68) {
             return { aman: false, alasan: "Terdeteksi mode Layar Terbelah (Split-Screen) atau Jendela Mengambang!" };
         }
-        // Deteksi Split-Screen Atas-Bawah di Android jika sedang TIDAK mengetik di kotak input
-        let activeEl = document.activeElement;
-        let activeTag = (activeEl && activeEl.tagName) ? activeEl.tagName.toUpperCase() : '';
-        let sedangFokusKetik = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
+        // Split-Screen Atas-Bawah: tinggi layar menyempit (< 46% tinggi layar) DAN bukan karena keyboard
         let effectiveHeight = (window.visualViewport && window.visualViewport.height) ? (window.visualViewport.height * vScale) : ih;
-        if (!sedangFokusKetik && !window.apakahTransisiKeyboardAktif() && effectiveHeight < sh * 0.50) {
-            return { aman: false, alasan: "Ukuran layar terlalu pendek (Terdeteksi Split-Screen Atas-Bawah / Pop-up App)!" };
+        if (!window.apakahKeyboardVirtualSedangTerbuka() && effectiveHeight < sh * 0.46) {
+            return { aman: false, alasan: "Ukuran layar terlalu pendek (Terdeteksi Split-Screen Atas-Bawah)!" };
         }
     } else {
-        // Di Laptop/PC: gunakan outerWidth & outerHeight agar Zoom Browser (Ctrl +/-) tetap aman
         if (uw > 0 && uw < sw * 0.72) {
             return { aman: false, alasan: "Jendela browser diperkecil (Terdeteksi Split-Screen Samping). Maksimalkan jendela Anda!" };
         }
-        if (uh > 0 && uh < sh * 0.68) {
+        if (uh > 0 && uh < sh * 0.65) {
             return { aman: false, alasan: "Tinggi jendela browser diperkecil (Terdeteksi Split-Screen Atas-Bawah)!" };
         }
     }
@@ -457,13 +494,12 @@ window.aktifkanFullscreenUjian = function() {
     } catch (e) {}
 };
 
-// Pengunci Mati Tombol Back (15 Lapis Buffer Tanpa Pop-up & Tanpa Ruang Palsu)
+// Pengunci Tombol Back (2 State Bersih: Anti-Skip History Flood Chrome & Safari)
 window.pasangKunciMatiTombolBack = function() {
     if (sessionStorage.getItem("statusLogin") === "admin") return;
     try {
-        for (let i = 0; i < 15; i++) {
-            window.history.pushState({ inExamLocked: true, step: i }, "", window.location.href);
-        }
+        window.history.pushState({ inExamLocked: true, step: 1 }, "", window.location.href);
+        window.history.pushState({ inExamLocked: true, step: 2 }, "", window.location.href);
     } catch (e) {}
 };
 
@@ -664,6 +700,20 @@ window.verifikasiMasukUjian = function() {
 
     let paketData = (window.adminBankUjianData && (window.adminBankUjianData[namaPaket] || window.adminBankUjianData[safePaketLM])) || null;
     if (!paketData || !paketData.soal) {
+        if (typeof window.muatSatuPaketBankUjianRest === "function") {
+            let btnMulai = document.querySelector('#modal-enter-ujian .btn-action');
+            let oldLabel = btnMulai ? btnMulai.innerText : "🚀 Mulai Ujian 🔒";
+            if (btnMulai) { btnMulai.disabled = true; btnMulai.innerText = "⏳ Menyiapkan Soal Ujian..."; }
+            window.muatSatuPaketBankUjianRest(namaPaket, function(hasilPaket) {
+                if (btnMulai) { btnMulai.disabled = false; btnMulai.innerText = oldLabel; }
+                if (hasilPaket && hasilPaket.soal) {
+                    window.verifikasiMasukUjian();
+                } else {
+                    alert("❌ Gagal memuat soal ujian \"" + namaPaket + "\". Periksa koneksi internet Anda lalu klik Mulai Ujian sekali lagi.");
+                }
+            });
+            return;
+        }
         return alert("⏳ Bank Soal untuk ujian \"" + namaPaket + "\" sedang dimuat dari server. Silakan tunggu 2 detik lalu tekan tombol Mulai Ujian sekali lagi!");
     }
 
@@ -948,28 +998,43 @@ window.bukaRuangUjianStrict = function() {
         };
     }
 
+    window._unfocusedSinceTime = 0;
     clearInterval(window.screenGuardInterval);
     window.screenGuardInterval = setInterval(function() {
         if (!window.isStrictUjianActive || window.isPenaltyActive || window.sedangDialogSistem) return;
         if (sessionStorage.getItem("statusLogin") === "admin") return;
 
-        // 1. Pengecekan Mutlak: Jika tab/aplikasi berada di latar belakang (keluar ujian)
+        // 1. Pengecekan Mutlak: Jika tab/aplikasi berada di latar belakang (keluar ujian / tekan Home)
         if (document.visibilityState === 'hidden' || document.hidden) {
+            window._unfocusedSinceTime = 0;
             window.triggerPelanggaran("Keluar dari ruang ujian atau membuka aplikasi lain!");
             return;
         }
 
-        if (Date.now() < (window.ujianEntryShieldUntil || 0) || Date.now() < (window.graceOrientationTime || 0)) return;
-
-        // Abaikan pengecekan fokus/split-screen saat siswa sedang aktif mengetik di kotak Isian/Essay
-        let activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
-        let isTypingInput = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
-        if (isTypingInput || window.apakahTransisiKeyboardAktif() || window.apakahTransisiZoomAktif()) return;
-
-        // 2. Pengecekan Kehilangan Fokus (Membuka Floating App / Jendela Lain)
-        if (!document.hasFocus()) {
-            window.triggerPelanggaran("Fokus layar berpindah ke aplikasi mengambang atau ke luar ruang ujian!");
+        if (Date.now() < (window.ujianEntryShieldUntil || 0) || Date.now() < (window.graceOrientationTime || 0)) {
+            window._unfocusedSinceTime = 0;
             return;
+        }
+
+        // Abaikan pengecekan fokus/split-screen saat siswa sedang membuka Keyboard Virtual atau Zoom
+        if (window.apakahKeyboardVirtualSedangTerbuka() || window.apakahTransisiZoomAktif()) {
+            window._unfocusedSinceTime = 0;
+            return;
+        }
+
+        // 2. Pembeda AI Mengambang (Floating App) vs Gangguan Notifikasi Sesaat:
+        // Jika fokus hilang, tunggu hingga 3.8 detik berturut-turut sebelum menjatuhkan pelanggaran!
+        if (!document.hasFocus()) {
+            if (!window._unfocusedSinceTime) {
+                window._unfocusedSinceTime = Date.now();
+                window.tampilkanToastAmanUjian("⚠️ Fokus layar terdeteksi keluar! Sentuh layar ujian sekarang agar tidak terkena pelanggaran.", "#d35400");
+            } else if (Date.now() - window._unfocusedSinceTime >= 3800) {
+                window._unfocusedSinceTime = 0;
+                window.triggerPelanggaran("Terdeteksi berinteraksi dengan aplikasi mengambang (Floating AI / Pop-up) di atas layar ujian!");
+            }
+            return;
+        } else {
+            window._unfocusedSinceTime = 0;
         }
 
         // 3. Pengecekan Split-Screen
@@ -979,7 +1044,7 @@ window.bukaRuangUjianStrict = function() {
         } else {
             window.setTiraiPrivasiUjian(false);
         }
-    }, 1500);
+    }, 1200);
 
     // Simpan ke memori lokal & kirim ke Firebase Live Monitor (Terpisah antara Reguler & Remedial)
     let monPkt = pkt.monitorPaket || window.buatKeyPaketLiveMonitor(pkt.paket, pkt.isRemedial);
@@ -1224,8 +1289,16 @@ window.mulaiTimerUjian = function() {
             clearInterval(window.timerIntervalUjian);
             if (timerEl) timerEl.innerText = "00:00:00";
             window.isStrictUjianActive = false;
-            window.alertAmanUjian("⌛ WAKTU HABIS! Jawaban Anda akan dikumpulkan secara otomatis.");
-            window.kumpulkanUjianSiswa(true);
+            // Jeda acak 0 - 3.5 detik agar 200 siswa yang habis waktu serentak tidak menabrak server di milidetik yang sama
+            let jedaAcakKumpul = Math.floor(Math.random() * 3500);
+            let btnKumpul = document.getElementById("btn-kumpul-ujian-utama");
+            if (btnKumpul) {
+                btnKumpul.disabled = true;
+                btnKumpul.innerText = "⏳ Waktu Habis! Mengumpulkan...";
+            }
+            setTimeout(function() {
+                window.kumpulkanUjianSiswa(true);
+            }, jedaAcakKumpul);
             return;
         }
 
@@ -1590,22 +1663,24 @@ document.addEventListener('selectstart', function(e) {
     }
 });
 
-// 1. Kunci Mati Tombol Kembali (Hardware Back / Swipe Back) Tanpa Pop-up & Tanpa Ruang Palsu
+// 1. Kunci Mati Tombol Kembali (1 PushState per Popstate — Aman dari History Flood Protection Chrome)
 window.addEventListener('popstate', function(e) {
     if (window.isStrictUjianActive && sessionStorage.getItem("statusLogin") !== "admin") {
         try {
-            for (let i = 0; i < 5; i++) {
-                window.history.pushState({ inExamLocked: true, t: Date.now() }, "", window.location.href);
-            }
+            window.history.pushState({ inExamLocked: true, t: Date.now() }, "", window.location.href);
         } catch (err) {}
     }
 });
 
-// 2. Blokir Tarikan Jari dari Tepi Bawah (Home Bar), Tepi Atas (Notifikasi), & Tepi Samping (Swipe Back)
+// 2. Catat Sentuhan Aktif Siswa (Reset Timer Anti-Sleep & Reset Ghost-Blur)
+window._edgeTouchStart = false;
 document.addEventListener('touchstart', function(e) {
     if (!window.isStrictUjianActive || sessionStorage.getItem("statusLogin") === "admin") return;
 
-    // Paksa kembali ke Immersive Fullscreen & WakeLock setiap kali layar disentuh
+    window._lastExamTouchTime = Date.now();
+    window._unfocusedSinceTime = 0;
+    clearTimeout(window.blurCheckTimer);
+
     if (!window.apakahPerangkatIPhone() && !document.fullscreenElement && !document.webkitFullscreenElement) {
         window.aktifkanFullscreenUjian();
     }
@@ -1616,19 +1691,17 @@ document.addEventListener('touchstart', function(e) {
     if (e.touches && e.touches.length === 1) {
         let touch = e.touches[0];
         let x = touch.clientX;
-        let y = touch.clientY;
         let w = window.innerWidth;
-        let h = window.innerHeight;
+        // Tandai hanya jika jari mulai tepat di bibir layar (<= 14px) untuk mencegah gestur swipe-back OS
+        window._edgeTouchStart = (x <= 14 || x >= w - 14);
+    } else {
+        window._edgeTouchStart = false;
+    }
+}, { passive: true, capture: true });
 
-        // Matikan tarikan dari tepi kiri/kanan (<= 28px) dan tepi bawah/atas (<= 28px)
-        let isEdgeSwipeBack = (x <= 28 || x >= w - 28);
-        let isBottomHomeSwipe = (y >= h - 32);
-        let isTopBarSwipe = (y <= 24);
-
-        if (isEdgeSwipeBack || isBottomHomeSwipe || isTopBarSwipe) {
-            e.preventDefault();
-            e.stopPropagation();
-        }
+document.addEventListener('touchmove', function(e) {
+    if (window.isStrictUjianActive && window._edgeTouchStart && e.touches && e.touches.length === 1) {
+        e.preventDefault();
     }
 }, { passive: false, capture: true });
 
@@ -1887,40 +1960,47 @@ window.addEventListener("pagehide", function() {
     }
 });
 
-// 4. DETEKSI KEHILANGAN FOKUS (Dilengkapi Proteksi Mengetik Isian/Essay & Shield Transisi 4 Detik)
+// 4. DETEKSI KEHILANGAN FOKUS (Bebas False-Positive Keyboard & Tangkap Floating AI > 3.8 Detik)
 window.addEventListener("blur", function() {
     if (!window.isStrictUjianActive || window.sedangDialogSistem) return;
     if (Date.now() < (window.ujianEntryShieldUntil || 0) || Date.now() < (window.graceOrientationTime || 0)) return;
 
     clearTimeout(window.blurCheckTimer);
-    let activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
-    let isTyping = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
-    let toleransiDelay = isTyping ? 2200 : 1100;
+    if (window.apakahKeyboardVirtualSedangTerbuka() || window.apakahTransisiZoomAktif()) return;
+
+    if (!window._unfocusedSinceTime) {
+        window._unfocusedSinceTime = Date.now();
+    }
 
     window.blurCheckTimer = setTimeout(function() {
         if (!window.isStrictUjianActive || window.sedangDialogSistem) return;
         if (Date.now() < (window.ujianEntryShieldUntil || 0)) return;
 
         if (document.visibilityState === 'hidden' || document.hidden) {
+            window._unfocusedSinceTime = 0;
             window.triggerPelanggaran("Keluar dari aplikasi ujian / membuka tab peramban lain!");
             return;
         }
 
         if (
             Date.now() < (window.graceOrientationTime || 0) ||
-            window.apakahTransisiKeyboardAktif() ||
+            window.apakahKeyboardVirtualSedangTerbuka() ||
             window.apakahTransisiZoomAktif()
         ) {
+            window._unfocusedSinceTime = 0;
             return;
         }
 
-        if (!document.hasFocus() && !isTyping) {
-            window.triggerPelanggaran("Fokus layar berpindah ke luar ruang ujian (Membuka Aplikasi Mengambang / Panel Sistem)!");
+        // Hanya hukum jika fokus benar-benar hilang terus-menerus selama >= 3.8 detik (Floating AI aktif)
+        if (!document.hasFocus() && window._unfocusedSinceTime && (Date.now() - window._unfocusedSinceTime >= 3700)) {
+            window._unfocusedSinceTime = 0;
+            window.triggerPelanggaran("Fokus layar berpindah ke aplikasi mengambang (Floating AI / Pop-up) di atas layar ujian!");
         }
-    }, toleransiDelay);
+    }, 3800);
 });
 
 window.addEventListener("focus", function() {
+    window._unfocusedSinceTime = 0;
     clearTimeout(window.blurCheckTimer);
     if (window.isStrictUjianActive && !window.isPenaltyActive) {
         window.setTiraiPrivasiUjian(false);

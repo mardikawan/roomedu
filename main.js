@@ -435,11 +435,13 @@ window.addEventListener('popstate', function(e) {
     
     // PENAHAN UJIAN KETAT: Jika siswa menekan tombol Back saat ujian berlangsung
     if (window.isStrictUjianActive) {
-        // Tembak kembali jebakannya agar posisi user tidak mundur
-        window.history.pushState({ inExam: true }, null, window.location.href);
-        // Munculkan notifikasi tanpa memicu pelanggaran
-        window.alertAmanUjian("⚠️ Tombol KEMBALI (Back) dikunci selama ujian!\nSilakan selesaikan ujian Anda terlebih dahulu.");
-        return; 
+        try {
+            window.history.pushState({ inExamLocked: true, t: Date.now() }, "", window.location.href);
+        } catch (err) {}
+        if (typeof window.tampilkanToastAmanUjian === "function") {
+            window.tampilkanToastAmanUjian("🔒 Tombol Kembali dikunci selama ujian berlangsung. Selesaikan ujian untuk keluar.");
+        }
+        return;
     }
 
     let currentRoom = window.babAktif || babAktif;
