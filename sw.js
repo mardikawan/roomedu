@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mahardika-pwa-v37';
+const CACHE_NAME = 'mahardika-pwa-v38';
 
 // Daftar file inti aplikasi (sudah mencakup My World, My Castle, Dashboard, & My Growth)
 const CORE_ASSETS = [
