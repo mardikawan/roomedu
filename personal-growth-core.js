@@ -33,17 +33,51 @@ window.PG_STATE = {
 // Menggunakan database gabungan 1.590 makanan dari personal-growth-foods.js
 window.PG_DEFAULT_FOODS = Array.isArray(window.PG_DEFAULT_FOODS) ? window.PG_DEFAULT_FOODS : [];
 
-// Katalog Olahraga & Nilai METs (Untuk Kalkulator Kalori Terbakar Akurat)
-window.PG_WORKOUT_PRESETS = [
-    { id: 'treadmill_incline', nama: 'Treadmill Jalan Cepat (Incline / Zone 2)', mets: 5.5 },
-    { id: 'gym_weights',       nama: 'Latihan Beban / Gym (Hypertrophy)',        mets: 5.0 },
-    { id: 'badminton',         nama: 'Badminton (Aktif / Sparring)',             mets: 6.8 },
-    { id: 'jogging',           nama: 'Jogging / Lari Santai',                    mets: 7.5 },
-    { id: 'walking',           nama: 'Jalan Kaki Santai',                        mets: 3.5 },
-    { id: 'cycling',           nama: 'Bersepeda Sedang',                         mets: 6.0 },
-    { id: 'hiit',              nama: 'HIIT / Kardio Intensitas Tinggi',          mets: 9.0 },
-    { id: 'stretching',        nama: 'Stretching / Yoga / Mobilitas',            mets: 2.5 }
-];
+// Katalog Ekstensif My Workout & Nilai METs
+window.PG_WORKOUT_DB = {
+    gym: {
+        dada: { label: 'Dada (Chest)', moves: ['Barbell Bench Press', 'Dumbbell Bench Press', 'Incline Press', 'Chest Fly', 'Push Up', 'Cable Crossover'] },
+        punggung: { label: 'Punggung (Back)', moves: ['Lat Pulldown', 'Barbell Row', 'Pull Up', 'Deadlift', 'Seated Cable Row', 'T-Bar Row'] },
+        kaki: { label: 'Kaki (Legs)', moves: ['Barbell Squat', 'Leg Press', 'Romanian Deadlift', 'Leg Extension', 'Leg Curl', 'Calf Raise', 'Lunges'] },
+        bahu: { label: 'Bahu (Shoulders)', moves: ['Overhead Press', 'Lateral Raise', 'Front Raise', 'Face Pull', 'Shrugs'] },
+        lengan: { label: 'Lengan (Arms)', moves: ['Barbell Bicep Curl', 'Dumbbell Curl', 'Tricep Pushdown', 'Skull Crusher', 'Hammer Curl'] },
+        core: { label: 'Perut (Core)', moves: ['Crunch', 'Plank', 'Hanging Leg Raise', 'Russian Twist', 'Ab Roller'] }
+    },
+    sports: [
+        { id: 'sp_badminton', nama: 'Badminton', mets: 7.0 },
+        { id: 'sp_padel', nama: 'Padel / Tenis Lapangan', mets: 7.5 },
+        { id: 'sp_pingpong', nama: 'Tenis Meja / Pingpong', mets: 4.5 },
+        { id: 'sp_basketball', nama: 'Bola Basket', mets: 8.0 },
+        { id: 'sp_futsal', nama: 'Futsal / Sepak Bola', mets: 8.5 },
+        { id: 'sp_volleyball', nama: 'Bola Voli', mets: 6.0 },
+        { id: 'sp_martialarts', nama: 'Muay Thai / Tinju / Bela Diri', mets: 9.5 }
+    ],
+    cardio: [
+        { id: 'cd_treadmill', nama: 'Treadmill', mets: 5.5 },
+        { id: 'cd_jogging', nama: 'Jogging / Lari Santai', mets: 7.5 },
+        { id: 'cd_running', nama: 'Lari Cepat (> 10 km/h)', mets: 9.8 },
+        { id: 'cd_swimming', nama: 'Berenang', mets: 6.0 },
+        { id: 'cd_cycling_out', nama: 'Bersepeda', mets: 6.5 },
+        { id: 'cd_cycling_stat', nama: 'Sepeda Statis', mets: 5.5 },
+        { id: 'cd_hiit', nama: 'HIIT / Crossfit', mets: 9.0 },
+        { id: 'cd_walking', nama: 'Jalan Kaki', mets: 3.5 },
+        { id: 'cd_yoga', nama: 'Yoga / Pilates', mets: 2.5 }
+    ]
+};
+
+window.pgAmbilSemuaWorkout = function() {
+    let gabung = [];
+    if (window.PG_WORKOUT_DB.gym) {
+        Object.keys(window.PG_WORKOUT_DB.gym).forEach(k => {
+            let part = window.PG_WORKOUT_DB.gym[k];
+            part.moves.forEach(m => {
+                gabung.push({ id: 'gym_' + k + '_' + m.replace(/\s+/g, '_').toLowerCase(), nama: m + ' (' + part.label + ')', mets: 5.0, isGym: true });
+            });
+        });
+    }
+    gabung = gabung.concat(window.PG_WORKOUT_DB.sports).concat(window.PG_WORKOUT_DB.cardio);
+    return gabung;
+};
 
 window.pgGetGuruKey = function() {
     return (window.guruAktif || sessionStorage.getItem('guruTarget') || sessionStorage.getItem('username') || 'mahardika')

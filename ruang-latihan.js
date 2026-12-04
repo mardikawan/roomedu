@@ -2089,8 +2089,19 @@ window.bukaModalPilihOpsiExportSoal = function(format, judulPaket, jumlahPG, jum
             '<div class="modal-body" style="padding:16px 18px; background:#f8fafc; display:flex; flex-direction:column; gap:13px;">' +
                 formatSectionHtml +
 
-                '<div style="display:flex; flex-direction:column; gap:8px;">' +
-                    '<div style="font-size:11.5px; font-weight:800; color:#334155;">' + (isPDF ? '2. ' : '') + 'Lembar Jawaban Siswa (Halaman Akhir)</div>' +
+                (isPDF ? 
+                '<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">' +
+                    '<div style="font-size:11.5px; font-weight:800; color:#334155;">2. Teks Footer (Bawah Halaman)</div>' +
+                    '<div style="display:flex; flex-direction:column; gap:6px; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px;">' +
+                        '<label style="display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:700; color:#334155; cursor:pointer;"><input type="radio" name="exp-footer-type" value="latihan" checked style="accent-color:#0284c7;"> Latihan Soal [Judul Soal] [Kelas] [No Halaman]</label>' +
+                        '<label style="display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:700; color:#334155; cursor:pointer;"><input type="radio" name="exp-footer-type" value="sumatif" style="accent-color:#0284c7;"> Sumatif Biologi [No Halaman]</label>' +
+                        '<label style="display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:700; color:#334155; cursor:pointer;"><input type="radio" name="exp-footer-type" value="kuis" style="accent-color:#0284c7;"> Kuis Biologi: [Judul Soal] [No Halaman]</label>' +
+                        '<label style="display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:700; color:#334155; cursor:pointer;"><input type="radio" name="exp-footer-type" value="none" style="accent-color:#0284c7;"> Tanpa Footer</label>' +
+                    '</div>' +
+                '</div>' : '') +
+
+                '<div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">' +
+                    '<div style="font-size:11.5px; font-weight:800; color:#334155;">' + (isPDF ? '3. ' : '') + 'Lembar Jawaban Siswa (Halaman Akhir)</div>' +
 
                     '<label style="display:flex; align-items:center; gap:9px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:9px; padding:9px 11px; cursor:pointer; font-size:12px; font-weight:700; color:#334155;">' +
                         '<input type="radio" name="exp-jenis-ljk" value="none" style="width:16px; height:16px; accent-color:#0b3954; cursor:pointer;">' +
@@ -2200,6 +2211,8 @@ window.bukaModalPilihOpsiExportSoal = function(format, judulPaket, jumlahPG, jum
         let modeTemplate = modeRadio ? modeRadio.value : 'sbd';
         let ljkRadio = modal.querySelector('input[name="exp-jenis-ljk"]:checked');
         let cetakLjk = Boolean(ljkRadio && ljkRadio.value === 'auto');
+        let footerRadio = modal.querySelector('input[name="exp-footer-type"]:checked');
+        let footerType = footerRadio ? footerRadio.value : 'latihan';
         let jmlBarisPG = Math.max(0, Math.min(120, parseInt(inpPg.value, 10) || 0));
         let jmlBarisIsian = Math.max(0, Math.min(80, parseInt(inpIs.value, 10) || 0));
 
@@ -2217,6 +2230,7 @@ window.bukaModalPilihOpsiExportSoal = function(format, judulPaket, jumlahPG, jum
                 modeTemplate: modeTemplate,
                 jarakEnterUmum: jarakEnterUmum,
                 cetakLjk: cetakLjk,
+                footerType: footerType,
                 jmlBarisPG: jmlBarisPG,
                 jmlBarisIsian: jmlBarisIsian
             });
@@ -2281,10 +2295,22 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
     let eksekusiCetak = function(opsi) {
         let modeTemplate = (opsi && opsi.modeTemplate) ? opsi.modeTemplate : 'sbd';
         let cetakKunci = Boolean(opsi && opsi.cetakLjk);
+        let footerType = (opsi && opsi.footerType) ? opsi.footerType : 'latihan';
         let totalLjkPG = (opsi && typeof opsi.jmlBarisPG === 'number') ? opsi.jmlBarisPG : jmlPG;
         let totalLjkIS = (opsi && typeof opsi.jmlBarisIsian === 'number') ? opsi.jmlBarisIsian : jmlIS;
         let isUmum = (modeTemplate === 'umum');
         let judulUpper = String(judul || 'EVALUASI PEMBELAJARAN').trim().toUpperCase();
+        let kelasStr = (window.sesiUjianSiswa && window.sesiUjianSiswa.kelas) ? window.sesiUjianSiswa.kelas : ((window.sesiLatihanSiswa && window.sesiLatihanSiswa.kelas) ? window.sesiLatihanSiswa.kelas : "");
+        
+        let footerHtml = '';
+        if (format === 'pdf' && footerType !== 'none') {
+            let textKiri = '';
+            if (footerType === 'latihan') textKiri = 'Latihan Soal ' + judulUpper + (kelasStr ? ' ' + kelasStr : '');
+            else if (footerType === 'sumatif') textKiri = 'Sumatif Biologi';
+            else if (footerType === 'kuis') textKiri = 'Kuis Biologi: ' + judulUpper;
+            
+            footerHtml = '<div class="pdf-footer-content">' + textKiri + '</div>';
+        }
 
         // 1. KOP SURAT SEKOLAH (Hanya dipakai pada mode SBD)
         let kopSbdHtml =
@@ -2452,8 +2478,12 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
         // 6. CETAK KE PRINTER / PDF
         let pdfHtml =
             '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + judulUpper + '</title>' +
+            '<script>' +
+            'window.MathJax = { tex: { inlineMath: [["$", "$"], ["\\\\(", "\\\\)"]], displayMath: [["$$", "$$"], ["\\\\[", "\\\\]"]] }, startup: { pageReady: function() { return MathJax.startup.defaultPageReady().then(function() { window.mathjaxRendered = true; }); } } };' +
+            '</script>' +
+            '<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>' +
             '<style>' +
-                '@page { size: A4 portrait; margin: 0.5in 0.5in 0.2in 0.5in; }' +
+                '@page { size: A4 portrait; margin: 0.5in; }' +
                 '* { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }' +
                 'body { font-family: "Times New Roman", Times, serif; font-size: 10pt; color: #000000; margin: 0; padding: 0; background: #ffffff; }' +
                 'img { max-width: 100%; height: auto; }' +
@@ -2461,12 +2491,23 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
                 '.dua-kolom { column-count: 2; column-gap: 2.13ch; width: 100%; text-align: left; column-fill: auto; }' +
                 '.soal-item-cetak, .dua-kolom p { break-inside: auto !important; page-break-inside: auto !important; orphans: 1; widows: 1; }' +
                 '.page-break { page-break-before: always; break-before: page; }' +
+                '.print-table { width: 100%; border-collapse: collapse; border: none; }' +
+                '.pdf-footer-content { font-size: 9pt; color: #333; padding-top: 5px; border-top: 1px solid #000; font-style: italic; text-align: left; margin-top: 10px; }' +
             '</style></head><body>' +
-                '<div class="satu-kolom">' + kopAktifHtml + blokIdentitasHtml + '</div>' +
-                '<div class="dua-kolom">' + soalHtml + '</div>';
+                '<table class="print-table">' +
+                '<tbody><tr><td>' +
+                    '<div class="satu-kolom">' + kopAktifHtml + blokIdentitasHtml + '</div>' +
+                    '<div class="dua-kolom">' + soalHtml + '</div>' +
+                '</td></tr></tbody>' +
+                '<tfoot><tr><td>' + footerHtml + '</td></tr></tfoot>' +
+                '</table>';
 
         ljkPages.forEach(function(pageHtml) {
-            pdfHtml += '<div class="page-break satu-kolom">' + pageHtml + '</div>';
+            pdfHtml += '<div class="page-break">' + 
+                '<table class="print-table">' +
+                '<tbody><tr><td class="satu-kolom">' + pageHtml + '</td></tr></tbody>' +
+                '<tfoot><tr><td>' + footerHtml + '</td></tr></tfoot>' +
+                '</table></div>';
         });
 
         pdfHtml += '</body></html>';
@@ -2485,7 +2526,16 @@ window.cetakDokumenUniversal = function(format, judul, dataSoal) {
             if (sudahPrint) return;
             sudahPrint = true;
             printWin.focus();
-            setTimeout(function() { printWin.print(); printWin.close(); }, 350);
+            
+            // Tunggu MathJax merender rumus matematika (maksimal 4 detik)
+            let attempts = 40;
+            let waitMathJax = setInterval(function() {
+                if (printWin.mathjaxRendered || attempts <= 0) {
+                    clearInterval(waitMathJax);
+                    setTimeout(function() { printWin.print(); printWin.close(); }, 350);
+                }
+                attempts--;
+            }, 100);
         }
 
         if (pendingImgs.length > 0) {

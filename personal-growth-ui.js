@@ -15,7 +15,7 @@ window._pgUiState = {
     showCustomFoodForm: false,
     showWeightInput: false,
     editingSleep: false,
-    selectedWorkoutId: 'treadmill_incline',
+    selectedWorkoutId: 'gym_chest',
     workoutMin: 30
 };
 
@@ -32,6 +32,21 @@ window.PG_APPS_CONFIG = {
                     { key: 'nutrisi', ico: '🥗', label: 'Kalori & Harian' },
                     { key: 'metrik',  ico: '📐', label: 'Metrik & Target BB' },
                     { key: 'rekap',   ico: '📊', label: 'Rekap & Tren' }
+                ]
+            }
+        ]
+    },
+    workout: {
+        key: 'workout',
+        ico: '🏋️',
+        label: 'My Workout',
+        defaultMenu: 'mwk_jadwal',
+        sections: [
+            {
+                heading: 'MANAJEMEN OLAHRAGA',
+                items: [
+                    { key: 'mwk_jadwal', ico: '📅', label: 'Jadwal & Log Harian' },
+                    { key: 'mwk_katalog', ico: '📖', label: 'Katalog Latihan' }
                 ]
             }
         ]
@@ -123,6 +138,8 @@ window.PG_MENU_META = {
     nutrisi:      { app: 'growth', ico: '🥗', title: 'Catatan Kalori & Harian', sub: 'Log makanan detail, makro, tidur, air, BB, & olahraga' },
     metrik:       { app: 'growth', ico: '📐', title: 'Metrik Tubuh & Target BB', sub: 'Kalkulator BMI, BMR, TDEE, Body Fat (US Navy), & proyeksi target' },
     rekap:        { app: 'growth', ico: '📊', title: 'Rekap Makanan & Tren Progres', sub: 'Analisis 7–30 hari, kepatuhan kalori, tren BB, & export CSV' },
+    mwk_jadwal:   { app: 'workout', ico: '📅', title: 'Jadwal & Log Latihan Harian', sub: 'Catat sesi latihan beban (gym), kardio, olahraga permainan, & kalori terbakar' },
+    mwk_katalog:  { app: 'workout', ico: '📖', title: 'Katalog Latihan & Intensitas (METs)', sub: 'Daftar referensi latihan gym, kardio, & olahraga beserta nilai METs' },
     mb_ringkasan:   { app: 'bank', ico: '📊', title: 'Ringkasan Keuangan & Saldo Akun', sub: 'Pantau saldo Bank, E-Wallet, Investasi, Cash, & arus kas bulanan' },
     mb_pengeluaran: { app: 'bank', ico: '💸', title: 'Catatan Pengeluaran', sub: 'Catat belanja per akun, kategori/sub-kategori, & sinkron ke My Food' },
     mb_pemasukan:   { app: 'bank', ico: '💰', title: 'Catatan Pemasukan', sub: 'Catat gaji, honor, hasil investasi, & dana masuk ke akun tujuan' },
@@ -167,7 +184,7 @@ window.pgRenderAppSwitcherTopbar = function() {
     let host = document.getElementById('pg-app-switcher');
     if (!host) return;
     let activeApp = window.PG_STATE.activeApp || 'growth';
-    let keys = ['growth', 'bank', 'sidehustle', 'habit', 'skill', 'jurnal'];
+    let keys = ['growth', 'workout', 'bank', 'sidehustle', 'habit', 'skill', 'jurnal'];
 
     host.innerHTML = keys.map(function(k) {
         let cfg = window.PG_APPS_CONFIG[k];
@@ -359,6 +376,7 @@ window.pgRenderActiveView = function() {
     if (menu === 'nutrisi') window.pgRenderViewNutrisi(stage);
     else if (menu === 'metrik') window.pgRenderViewMetrik(stage);
     else if (menu === 'rekap') window.pgRenderViewRekap(stage);
+    else if (menu.indexOf('mwk_') === 0) window.mwkRenderView(stage, menu);
     else if (menu.indexOf('mb_') === 0) {
         if (typeof window.mbRenderView === 'function') window.mbRenderView(stage, menu);
         else window.pgRenderViewComingSoon(stage, menu);
@@ -637,23 +655,7 @@ window.pgRenderViewNutrisi = function(stage) {
               '</div>' +
           '</div>';
 
-    // 4. DAFTAR OLAHRAGA HARI INI
-    let htmlWorkouts = (log.workouts || []).length > 0
-        ? log.workouts.map(function(w) {
-            let safeId = window.pgEsc(w.id).replace(/'/g, "\\'");
-            return '<div class="pg-meal-row" style="border:1px solid #e2e8f0; border-radius:8px; margin-bottom:6px;">' +
-                '<div><div style="font-size:12px; font-weight:700; color:#0f172a;">🏃 ' + window.pgEsc(w.nama) + '</div>' +
-                '<div style="font-size:10.5px; color:#64748b;">⏱️ ' + w.minutes + ' menit</div></div>' +
-                '<div style="display:flex; align-items:center; gap:7px;">' +
-                    '<span class="pg-pill amber">+' + w.kcal + ' kkal</span>' +
-                    '<button type="button" onclick="window.pgHapusWorkout(\'' + safeId + '\')" style="border:none; background:none; color:#94a3b8; cursor:pointer;">🗑️</button>' +
-                '</div>' +
-            '</div>';
-        }).join('')
-        : '<div style="font-size:11px; color:#94a3b8; text-align:center; padding:8px;">Belum ada aktivitas olahraga hari ini.</div>';
-
-    let selWo = window.PG_WORKOUT_PRESETS.find(function(x) { return x.id === window._pgUiState.selectedWorkoutId; }) || window.PG_WORKOUT_PRESETS[0];
-    let estWoKcal = window.pgHitungKaloriOlahraga(selWo.mets, window._pgUiState.workoutMin, bbAktif);
+    // (Panel Olahraga telah dihapus dan dipindahkan ke My Workout)
 
     // 5. STRIP RINGKAS BB (INPUT HANYA MUNCUL SAAT MAU MENIMBANG)
     let htmlWeightAction = window._pgUiState.showWeightInput
@@ -798,29 +800,15 @@ window.pgRenderViewNutrisi = function(stage) {
                     htmlSleepBody +
                 '</section>' +
 
-                // OLAHRAGA & KALORI TERBAKAR
-                '<section class="pg-card">' +
-                    '<div class="pg-card-head">' +
-                        '<div class="pg-card-title">🏋️ Olahraga &amp; Kalori Terbakar</div>' +
-                        '<span class="pg-pill amber">+' + sum.burnedKcal + ' kkal</span>' +
-                    '</div>' +
-                    '<div style="display:grid; grid-template-columns:1.5fr 0.65fr auto; gap:6px; align-items:end; margin-bottom:10px;">' +
+                // INFO PINDAH KE MY WORKOUT
+                '<section class="pg-card" style="background:linear-gradient(135deg, #fef3c7, #fefce8); border-color:#fde047;">' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">' +
                         '<div>' +
-                            '<label class="pg-lbl">Jenis Olahraga</label>' +
-                            '<select id="pg-wo-select" class="pg-sel" onchange="window._pgUiState.selectedWorkoutId=this.value; window.pgUpdatePreviewWorkout();">' +
-                                window.PG_WORKOUT_PRESETS.map(function(w) {
-                                    return '<option value="' + w.id + '"' + (w.id === window._pgUiState.selectedWorkoutId ? ' selected' : '') + '>' + window.pgEsc(w.nama) + '</option>';
-                                }).join('') +
-                            '</select>' +
+                            '<div class="pg-card-title" style="color:#92400e;">🏋️ Kalori Olahraga (' + sum.burnedKcal + ' kkal)</div>' +
+                            '<div style="font-size:11px; color:#b45309; margin-top:2px;">Kini pencatatan aktivitas olahraga &amp; gym dipindahkan ke modul <b>My Workout</b>.</div>' +
                         '</div>' +
-                        '<div>' +
-                            '<label class="pg-lbl">Durasi (mnt)</label>' +
-                            '<input type="number" id="pg-wo-min" class="pg-inp" min="5" max="300" value="' + window._pgUiState.workoutMin + '" oninput="window._pgUiState.workoutMin=Number(this.value)||0; window.pgUpdatePreviewWorkout();">' +
-                        '</div>' +
-                        '<button type="button" class="pg-btn is-primary" style="padding:8px 12px;" onclick="window.pgTambahWorkout()">+ Catat</button>' +
+                        '<button type="button" class="pg-btn" style="background:#f59e0b; color:#fff; border-color:#d97706;" onclick="window.pgPindahApp(\'workout\')">Buka My Workout ➔</button>' +
                     '</div>' +
-                    '<div id="pg-wo-est-line" style="font-size:11px; color:#b45309; font-weight:700; margin-bottom:10px;">🔥 Estimasi terbakar (BB ' + bbAktif + ' kg): <b>+' + estWoKcal + ' kkal</b></div>' +
-                    htmlWorkouts +
                 '</section>' +
 
                 // CATATAN SINGKAT HARIAN
@@ -1441,6 +1429,282 @@ window.pgRenderViewComingSoon = function(stage, menuKey) {
             '<p style="margin:0 auto 18px auto; max-width:440px; font-size:12.5px; color:#64748b; line-height:1.55;">' + window.pgEsc(meta.sub) + '. Slot ruang ini sudah terhubung dengan arsitektur My Growth sehingga tinggal diisi modulnya kapan saja.</p>' +
             '<button type="button" class="pg-btn is-primary" onclick="window.pgPindahMenu(\'nutrisi\')">🥗 Kembali ke Catatan Kalori Harian</button>' +
         '</div>';
+};
+
+/* =========================================================================
+   6.5. MY WORKOUT ENGINE (JADWAL HARIAN & KATALOG LATIHAN)
+   ========================================================================= */
+window.mwkRenderView = function(stage, menuKey) {
+    let curDate = window.PG_STATE.selectedDate || window.pgTodayISO();
+    let todayISO = window.pgTodayISO();
+    let isToday = (curDate === todayISO);
+    let log = window.pgEnsureDayLog(curDate);
+    let bbAktif = window.pgAmbilBeratTerkini();
+    
+    // Inisialisasi state UI default untuk My Workout
+    if (!window._pgUiState.workoutCat) window._pgUiState.workoutCat = 'gym';
+    if (!window._pgUiState.gymSets) window._pgUiState.gymSets = [{reps:10, weight:0}];
+    if (!window._pgUiState.sportIntensity) window._pgUiState.sportIntensity = 'sedang';
+    if (!window._pgUiState.gymPart) window._pgUiState.gymPart = 'dada';
+    if (!window._pgUiState.gymMove) window._pgUiState.gymMove = window.PG_WORKOUT_DB.gym['dada'].moves[0];
+
+    window.pgUbahKategoriWorkout = function(kat) {
+        window._pgUiState.workoutCat = kat;
+        if (kat === 'cardio') window._pgUiState.selectedWorkoutId = window.PG_WORKOUT_DB.cardio[0].id;
+        else if (kat === 'sport') window._pgUiState.selectedWorkoutId = window.PG_WORKOUT_DB.sports[0].id;
+        window.pgRenderActiveView();
+    };
+
+    window.pgUbahGymPart = function(part) {
+        window._pgUiState.gymPart = part;
+        window._pgUiState.gymMove = window.PG_WORKOUT_DB.gym[part].moves[0];
+        window.pgRenderActiveView();
+    };
+
+    window.pgTambahSetGym = function() {
+        window._pgUiState.gymSets.push({reps: 10, weight: 0});
+        window.pgRenderActiveView();
+    };
+
+    window.pgHapusSetGym = function(idx) {
+        window._pgUiState.gymSets.splice(idx, 1);
+        window.pgRenderActiveView();
+    };
+
+    window.pgUpdateSetGym = function(idx, field, val) {
+        if (window._pgUiState.gymSets[idx]) {
+            window._pgUiState.gymSets[idx][field] = Number(val) || 0;
+            // Langsung update preview saat ngetik beban/reps
+            window.pgUpdatePreviewWorkout();
+        }
+    };
+
+    window.pgUpdatePreviewWorkout = function() {
+        let cat = window._pgUiState.workoutCat;
+        let est = 0;
+        let mins = Number(window._pgUiState.workoutMin) || 0;
+        
+        // Pengali konservatif untuk Cardo & Sports agar estimasi kalori tidak berlebihan (terendah)
+        let konsvCardioSport = 0.8; 
+        
+        if (cat === 'gym') {
+            // Estimasi Gym berdasarkan akumulasi Set, Beban, Repetisi, & Otot (Sangat Konservatif)
+            let pengaliOtot = {
+                'kaki': 1.2, 'punggung': 1.1, 'dada': 1.0, 'core': 0.9, 'bahu': 0.8, 'lengan': 0.7
+            }[window._pgUiState.gymPart] || 1.0;
+            
+            let totalKcalGym = 0;
+            window._pgUiState.gymSets.forEach(s => {
+                let reps = Number(s.reps) || 0;
+                let weight = Number(s.weight) || 0;
+                // Jika beban diisi 0 (Bodyweight), asumsikan berat yang diangkat adalah 40% dari Berat Badan
+                let bebanAktif = weight > 0 ? weight : (bbAktif * 0.4); 
+                
+                // Rumus Konservatif: (Beban x Repetisi x 0.003 kkal) + Base Movement 1.5 kkal per set
+                let setKcal = ((bebanAktif * reps) * 0.003) + 1.5;
+                totalKcalGym += setKcal;
+            });
+            est = Math.round(totalKcalGym * pengaliOtot);
+            
+        } else if (cat === 'cardio') {
+            let selId = window._pgUiState.selectedWorkoutId || 'cd_treadmill';
+            let sel = window.PG_WORKOUT_DB.cardio.find(x => x.id === selId) || window.PG_WORKOUT_DB.cardio[0];
+            est = Math.round(window.pgHitungKaloriOlahraga(sel.mets, mins, bbAktif) * konsvCardioSport);
+        } else {
+            let selId = window._pgUiState.selectedWorkoutId || 'sp_badminton';
+            let sel = window.PG_WORKOUT_DB.sports.find(x => x.id === selId) || window.PG_WORKOUT_DB.sports[0];
+            let multiplier = { 'santai': 0.6, 'ringan': 0.75, 'sedang': 0.9, 'berat': 1.0, 'maksimal': 1.2 }[window._pgUiState.sportIntensity] || 0.9;
+            est = Math.round(window.pgHitungKaloriOlahraga(sel.mets * multiplier, mins, bbAktif) * konsvCardioSport);
+        }
+        let el = document.getElementById('mwk-est-line');
+        if (el) el.innerHTML = '🔥 Estimasi Kalori Terbakar: <b>' + est + ' kkal</b>';
+    };
+
+    window.pgTambahWorkout = function() {
+        let cat = window._pgUiState.workoutCat;
+        let mins = Math.max(1, parseInt(window._pgUiState.workoutMin, 10) || 0);
+        let logTarget = window.pgEnsureDayLog(window.PG_STATE.selectedDate);
+        let konsvCardioSport = 0.8;
+        
+        let woData = {
+            id: 'wo_' + Date.now(),
+            minutes: mins,
+            cat: cat,
+            isGym: (cat === 'gym')
+        };
+
+        if (cat === 'gym') {
+            woData.nama = window._pgUiState.gymMove + ' (' + window.PG_WORKOUT_DB.gym[window._pgUiState.gymPart].label + ')';
+            woData.sets = JSON.parse(JSON.stringify(window._pgUiState.gymSets));
+            
+            let pengaliOtot = {
+                'kaki': 1.2, 'punggung': 1.1, 'dada': 1.0, 'core': 0.9, 'bahu': 0.8, 'lengan': 0.7
+            }[window._pgUiState.gymPart] || 1.0;
+            
+            let totalKcalGym = 0;
+            window._pgUiState.gymSets.forEach(s => {
+                let reps = Number(s.reps) || 0;
+                let weight = Number(s.weight) || 0;
+                let bebanAktif = weight > 0 ? weight : (bbAktif * 0.4); 
+                let setKcal = ((bebanAktif * reps) * 0.003) + 1.5;
+                totalKcalGym += setKcal;
+            });
+            woData.kcal = Math.round(totalKcalGym * pengaliOtot);
+            
+        } else if (cat === 'cardio') {
+            let sel = window.PG_WORKOUT_DB.cardio.find(x => x.id === window._pgUiState.selectedWorkoutId) || window.PG_WORKOUT_DB.cardio[0];
+            woData.nama = sel.nama;
+            woData.kcal = Math.round(window.pgHitungKaloriOlahraga(sel.mets, mins, bbAktif) * konsvCardioSport);
+        } else {
+            let sel = window.PG_WORKOUT_DB.sports.find(x => x.id === window._pgUiState.selectedWorkoutId) || window.PG_WORKOUT_DB.sports[0];
+            let multiplier = { 'santai': 0.6, 'ringan': 0.75, 'sedang': 0.9, 'berat': 1.0, 'maksimal': 1.2 }[window._pgUiState.sportIntensity] || 0.9;
+            woData.nama = sel.nama + ' (Intensitas: ' + window._pgUiState.sportIntensity + ')';
+            woData.kcal = Math.round(window.pgHitungKaloriOlahraga(sel.mets * multiplier, mins, bbAktif) * konsvCardioSport);
+        }
+        
+        logTarget.workouts.push(woData);
+        window.pgSimpanSemuaData(false);
+        window.pgRenderActiveView();
+    };
+
+    if (menuKey === 'mwk_jadwal') {
+        let sum = window.pgHitungRingkasanHari(curDate);
+        
+        let htmlLog = (log.workouts || []).length > 0
+            ? log.workouts.map(function(w) {
+                let safeId = window.pgEsc(w.id).replace(/'/g, "\\'");
+                let ico = w.isGym ? '💪' : (w.cat === 'sport' ? '🏀' : '🏃');
+                let details = '';
+                if (w.isGym && w.sets) {
+                    details = '<div style="font-size:11px; color:#64748b; margin-top:4px;">' + w.sets.map((s, i) => 'Set ' + (i+1) + ': ' + s.reps + ' reps x ' + s.weight + ' kg').join('<br>') + '</div>';
+                }
+                return '<div class="pg-meal-row" style="border:1px solid #cbd5e1; border-radius:10px; margin-bottom:8px; padding:10px 14px;">' +
+                    '<div><div style="font-size:13px; font-weight:800; color:#0f172a;">' + ico + ' ' + window.pgEsc(w.nama) + '</div>' +
+                    '<div style="font-size:11px; color:#64748b; font-weight:700; margin-top:2px;">⏱️ ' + w.minutes + ' Menit</div>' + details + '</div>' +
+                    '<div style="display:flex; align-items:center; gap:10px;">' +
+                        '<span class="pg-pill amber" style="font-size:11.5px; padding:4px 10px;">🔥 ' + w.kcal + ' kkal</span>' +
+                        '<button type="button" onclick="window.pgHapusWorkout(\'' + safeId + '\')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; border-radius:6px; padding:4px 8px; cursor:pointer;" title="Hapus">✕</button>' +
+                    '</div>' +
+                '</div>';
+            }).join('')
+            : '<div style="text-align:center; padding:30px; border:2px dashed #cbd5e1; border-radius:12px; color:#64748b; font-size:12.5px; font-weight:700;">Belum ada sesi olahraga yang dicatat pada hari ini.<br>Pilih aktivitas di atas dan klik <b>+ Catat Sesi</b>.</div>';
+
+        let btnStyle = "flex:1; padding:8px; font-size:11.5px; font-weight:bold; border-radius:8px; border:1px solid #cbd5e1; cursor:pointer; text-align:center;";
+        let activeStyle = "background:#0f766e; color:#fff; border-color:#0f766e;";
+        let inactiveStyle = "background:#f8fafc; color:#475569;";
+        
+        let htmlCatButtons = '<div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">' +
+            '<button type="button" style="' + btnStyle + (window._pgUiState.workoutCat==='gym' ? activeStyle : inactiveStyle) + '" onclick="window.pgUbahKategoriWorkout(\'gym\')">💪 Gym (Latihan Beban)</button>' +
+            '<button type="button" style="' + btnStyle + (window._pgUiState.workoutCat==='cardio' ? activeStyle : inactiveStyle) + '" onclick="window.pgUbahKategoriWorkout(\'cardio\')">🏃 Kardio & Atletik</button>' +
+            '<button type="button" style="' + btnStyle + (window._pgUiState.workoutCat==='sport' ? activeStyle : inactiveStyle) + '" onclick="window.pgUbahKategoriWorkout(\'sport\')">🏀 Olahraga Permainan</button>' +
+        '</div>';
+
+        let htmlInputMateri = '';
+        if (window._pgUiState.workoutCat === 'gym') {
+            let partOpts = Object.keys(window.PG_WORKOUT_DB.gym).map(k => '<option value="' + k + '"' + (window._pgUiState.gymPart === k ? ' selected' : '') + '>' + window.PG_WORKOUT_DB.gym[k].label + '</option>').join('');
+            let moveOpts = (window.PG_WORKOUT_DB.gym[window._pgUiState.gymPart] || window.PG_WORKOUT_DB.gym['dada']).moves.map(m => '<option value="' + m + '"' + (window._pgUiState.gymMove === m ? ' selected' : '') + '>' + m + '</option>').join('');
+            
+            let setsHtml = window._pgUiState.gymSets.map((s, i) => 
+                '<div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">' +
+                    '<span style="font-size:12px; font-weight:bold; color:#475569; width:45px;">Set ' + (i+1) + '</span>' +
+                    '<input type="number" class="pg-inp" placeholder="Reps" value="' + s.reps + '" oninput="window.pgUpdateSetGym(' + i + ', \'reps\', this.value)" style="flex:1;">' +
+                    '<input type="number" class="pg-inp" placeholder="Berat (kg)" value="' + s.weight + '" oninput="window.pgUpdateSetGym(' + i + ', \'weight\', this.value)" style="flex:1;">' +
+                    '<button type="button" onclick="window.pgHapusSetGym(' + i + ')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; border-radius:6px; padding:6px 10px; cursor:pointer;" title="Hapus Set">✕</button>' +
+                '</div>'
+            ).join('');
+
+            htmlInputMateri = 
+                '<div style="display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap;">' +
+                    '<div style="flex:1; min-width:150px;"><label class="pg-lbl">Bagian Otot</label><select class="pg-sel" onchange="window.pgUbahGymPart(this.value)">' + partOpts + '</select></div>' +
+                    '<div style="flex:1.5; min-width:200px;"><label class="pg-lbl">Jenis Gerakan</label><select class="pg-sel" onchange="window._pgUiState.gymMove=this.value; window.pgUpdatePreviewWorkout();">' + moveOpts + '</select></div>' +
+                '</div>' +
+                '<div style="background:#f1f5f9; padding:10px; border-radius:8px; margin-bottom:10px; border:1px solid #e2e8f0;">' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+                        '<label class="pg-lbl" style="margin:0;">Target Set, Repetisi & Beban</label>' +
+                        '<button type="button" class="pg-btn is-blue" style="padding:4px 8px; font-size:11px;" onclick="window.pgTambahSetGym()">+ Tambah Set</button>' +
+                    '</div>' +
+                    setsHtml +
+                '</div>';
+        } else if (window._pgUiState.workoutCat === 'cardio') {
+            let cardioOpts = window.PG_WORKOUT_DB.cardio.map(c => '<option value="' + c.id + '"' + (window._pgUiState.selectedWorkoutId === c.id ? ' selected' : '') + '>' + c.nama + '</option>').join('');
+            htmlInputMateri = 
+                '<div style="margin-bottom:10px;">' +
+                    '<label class="pg-lbl">Jenis Kardio & Atletik</label>' +
+                    '<select class="pg-sel" onchange="window._pgUiState.selectedWorkoutId=this.value; window.pgUpdatePreviewWorkout();">' + cardioOpts + '</select>' +
+                '</div>';
+        } else {
+            let sportOpts = window.PG_WORKOUT_DB.sports.map(s => '<option value="' + s.id + '"' + (window._pgUiState.selectedWorkoutId === s.id ? ' selected' : '') + '>' + s.nama + '</option>').join('');
+            let intOpts = ['santai', 'ringan', 'sedang', 'berat', 'maksimal'].map(i => '<option value="' + i + '"' + (window._pgUiState.sportIntensity === i ? ' selected' : '') + '>' + i.charAt(0).toUpperCase() + i.slice(1) + '</option>').join('');
+            htmlInputMateri = 
+                '<div style="display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap;">' +
+                    '<div style="flex:1.5; min-width:180px;"><label class="pg-lbl">Jenis Olahraga Permainan</label><select class="pg-sel" onchange="window._pgUiState.selectedWorkoutId=this.value; window.pgUpdatePreviewWorkout();">' + sportOpts + '</select></div>' +
+                    '<div style="flex:1; min-width:120px;"><label class="pg-lbl">Intensitas Bermain</label><select class="pg-sel" onchange="window._pgUiState.sportIntensity=this.value; window.pgUpdatePreviewWorkout();">' + intOpts + '</select></div>' +
+                '</div>';
+        }
+
+        stage.innerHTML =
+            '<div class="pg-date-bar" style="background:linear-gradient(135deg, #1e3a8a, #0f766e);">' +
+                '<div>' +
+                    '<div style="font-size:15px; font-weight:800;">📅 ' + window.pgFormatTglID(curDate, false) + (isToday ? ' <span class="pg-pill teal" style="margin-left:6px;">Hari Ini</span>' : '') + '</div>' +
+                    '<div style="font-size:11px; color:#cbd5e1; margin-top:2px;">Total Menit Latihan: <b>' + sum.workoutMin + ' Menit</b> • Total Kalori Terbakar: <b>' + sum.burnedKcal + ' kkal</b></div>' +
+                '</div>' +
+                '<div class="pg-date-controls">' +
+                    '<button type="button" class="pg-date-btn" onclick="window.pgGeserTanggal(-1)">‹ Kemarin</button>' +
+                    '<button type="button" class="pg-date-btn" onclick="window.pgPilihTanggal(\'' + todayISO + '\')">Hari Ini</button>' +
+                    '<button type="button" class="pg-date-btn" onclick="window.pgGeserTanggal(1)">Besok ›</button>' +
+                    '<input type="date" class="pg-date-input" value="' + curDate + '" onchange="window.pgPilihTanggal(this.value)">' +
+                '</div>' +
+            '</div>' +
+            '<div class="pg-split-2">' +
+                '<div class="pg-stack">' +
+                    '<section class="pg-card">' +
+                        '<div class="pg-card-head"><div class="pg-card-title">📝 Tambah Log Olahraga / Latihan</div></div>' +
+                        '<div style="display:flex; flex-direction:column;">' +
+                            htmlCatButtons +
+                            htmlInputMateri +
+                            '<div style="display:flex; gap:10px; align-items:flex-end;">' +
+                                '<div style="flex:1;">' +
+                                    '<label class="pg-lbl">Durasi (Menit)</label>' +
+                                    '<input type="number" id="pg-wo-min" class="pg-inp" min="5" max="300" value="' + window._pgUiState.workoutMin + '" oninput="window._pgUiState.workoutMin=Number(this.value)||0; window.pgUpdatePreviewWorkout();">' +
+                                '</div>' +
+                                '<button type="button" class="pg-btn is-primary" style="padding:9px 18px; font-size:13px;" onclick="window.pgTambahWorkout()">+ Catat Sesi</button>' +
+                            '</div>' +
+                            '<div id="mwk-est-line" style="background:#fffbeb; border:1px solid #fde047; padding:8px 12px; border-radius:8px; font-size:11.5px; color:#b45309; font-weight:700; margin-top:12px;">🔥 Estimasi Kalori Terbakar (Pilih aktivitas & ubah durasi di atas)</div>' +
+                        '</div>' +
+                    '</section>' +
+                '</div>' +
+                '<div class="pg-stack">' +
+                    '<section class="pg-card">' +
+                        '<div class="pg-card-head"><div class="pg-card-title">🏋️ Sesi Latihan Hari Ini</div></div>' +
+                        '<div>' + htmlLog + '</div>' +
+                    '</section>' +
+                '</div>' +
+            '</div>';
+        
+        setTimeout(window.pgUpdatePreviewWorkout, 50);
+
+    } else {
+        let buildCard = function(w) {
+            return '<div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px; display:flex; justify-content:space-between; align-items:center;">' +
+                '<div style="font-size:12.5px; font-weight:800; color:#0f172a;">' + w.nama + '</div>' +
+                '<div class="pg-pill blue">METs: ' + w.mets.toFixed(1) + '</div>' +
+            '</div>';
+        };
+        stage.innerHTML =
+            '<div class="pg-card">' +
+                '<div class="pg-card-head"><div class="pg-card-title">📖 Katalog Modul &amp; Intensitas Olahraga (METs)</div></div>' +
+                '<div style="font-size:11.5px; color:#64748b; margin-bottom:15px; line-height:1.5;">METs (Metabolic Equivalent of Task) adalah rasio tingkat metabolisme saat berolahraga dibandingkan saat istirahat. Semakin tinggi METs, semakin banyak kalori yang dibakar per menitnya.</div>' +
+                
+                '<h4 style="margin:0 0 10px 0; color:#1d4ed8;">💪 Latihan Beban &amp; Gym (Hipertrofi)</h4>' +
+                '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px; margin-bottom:20px;">' + window.pgAmbilSemuaWorkout().filter(x=>x.isGym).map(buildCard).join('') + '</div>' +
+                
+                '<h4 style="margin:0 0 10px 0; color:#b91c1c;">🏃 Kardio &amp; Ketahanan</h4>' +
+                '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px; margin-bottom:20px;">' + window.PG_WORKOUT_DB.cardio.map(buildCard).join('') + '</div>' +
+                
+                '<h4 style="margin:0 0 10px 0; color:#047857;">🏸 Olahraga Permainan &amp; Bela Diri</h4>' +
+                '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px;">' + window.PG_WORKOUT_DB.sports.map(buildCard).join('') + '</div>' +
+            '</div>';
+    }
 };
 
 /* =========================================================================

@@ -2010,6 +2010,7 @@ window.PG_FOOD_DB_RAW = [
 ["npi_1341","Worst (sosis daging)","Protein","porsi",100,452,14.5,2.3,42.3]
 ];
 
+
 window.PG_DEFAULT_FOODS = window.PG_FOOD_DB_RAW.map(function(r) {
     return {
         id: r[0],
@@ -2021,5 +2022,7 @@ window.PG_DEFAULT_FOODS = window.PG_FOOD_DB_RAW.map(function(r) {
         p100: r[6],
         c100: r[7],
         f100: r[8]
+        
     };
+    
 });

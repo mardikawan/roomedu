@@ -288,13 +288,34 @@ window.updateDropdownNamaUjian = function() {
     }
 };
 
+window.isVirtualKeyboardOpenUjian = false;
+window.unfocusedStartTimeUjian = 0;
+
+// Mesin Anti-Sleep Berlapis: Web Wake Lock API + Silent Audio Keep-Alive (Untuk iOS & Android)
 window.aktifkanWakeLockUjian = async function() {
     try {
-        if ('wakeLock' in navigator && window.isStrictUjianActive) {
+        if ('wakeLock' in navigator && !window.ujianWakeLock) {
             window.ujianWakeLock = await navigator.wakeLock.request('screen');
             window.ujianWakeLock.addEventListener('release', function() {
                 window.ujianWakeLock = null;
             });
+        }
+    } catch (e) {}
+
+    // Fallback Audio Hening (Mencegah layar sleep di iOS Safari & Android lama)
+    try {
+        let AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx && !window._ujianKeepAwakeAudioCtx) {
+            let ctx = new AudioCtx();
+            let osc = ctx.createOscillator();
+            let gain = ctx.createGain();
+            gain.gain.value = 0.00001; // 100% Hening
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            window._ujianKeepAwakeAudioCtx = ctx;
+        } else if (window._ujianKeepAwakeAudioCtx && window._ujianKeepAwakeAudioCtx.state === 'suspended') {
+            window._ujianKeepAwakeAudioCtx.resume().catch(function() {});
         }
     } catch (e) {}
 
@@ -309,7 +330,10 @@ window.aktifkanWakeLockUjian = async function() {
                 window.ujianWakeLock = await navigator.wakeLock.request('screen');
             } catch (e) {}
         }
-    }, 10000);
+        if (window._ujianKeepAwakeAudioCtx && window._ujianKeepAwakeAudioCtx.state === 'suspended') {
+            window._ujianKeepAwakeAudioCtx.resume().catch(function() {});
+        }
+    }, 8000);
 };
 
 window.matikanWakeLockUjian = function() {
@@ -319,9 +343,12 @@ window.matikanWakeLockUjian = function() {
         try { window.ujianWakeLock.release(); } catch (e) {}
         window.ujianWakeLock = null;
     }
+    if (window._ujianKeepAwakeAudioCtx) {
+        try { window._ujianKeepAwakeAudioCtx.close(); } catch (e) {}
+        window._ujianKeepAwakeAudioCtx = null;
+    }
 };
 
-// PENGAMAN TIRAI PRIVASI: Hanya buramkan soal saat penalti benar-benar aktif & bukan Admin
 window.setTiraiPrivasiUjian = function(isBlur) {
     let cont = document.getElementById('ujian-strict-container');
     if (!cont) return;
@@ -359,20 +386,55 @@ window.apakahPerangkatIPhone = function() {
 };
 
 window.apakahTransisiKeyboardAktif = function() {
-    return Date.now() < (window.graceKeyboardTime || 0);
+    if (Date.now() < (window.graceKeyboardTime || 0)) return true;
+    // Deteksi Geometri Keyboard Virtual: Tinggi visualViewport menyusut drastis tapi lebar layar tetap penuh
+    if (window.visualViewport && window.initUjianHeight) {
+        let vw = window.visualViewport.width * (window.visualViewport.scale || 1);
+        let vh = window.visualViewport.height * (window.visualViewport.scale || 1);
+        let lebarTetapPenuh = Math.abs(vw - window.innerWidth) < 40;
+        let tinggiMenyusutKeyboard = vh < (window.initUjianHeight * 0.78);
+        if (lebarTetapPenuh && tinggiMenyusutKeyboard) {
+            window.isVirtualKeyboardOpenUjian = true;
+            return true;
+        }
+    }
+    window.isVirtualKeyboardOpenUjian = false;
+    return false;
 };
 
 window.apakahTransisiZoomAktif = function() {
     return Date.now() < (window.graceZoomTime || 0);
 };
 
+// Banner Peringatan Fokus Lembut (Menangkal Floating AI Tanpa Menghukum Siswa yang Kena Notifikasi Lewat / Keyboard)
+window.tampilkanSoftWarningFokusUjian = function(tampil, sisaDetik) {
+    let banner = document.getElementById('ujian-soft-focus-banner');
+    if (!tampil) {
+        if (banner) banner.style.display = 'none';
+        return;
+    }
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'ujian-soft-focus-banner';
+        banner.style.cssText = 'position:fixed; top:70px; left:50%; transform:translateX(-50%); background:#f39c12; color:#fff; border:2px solid #fff; padding:10px 18px; border-radius:12px; font-family:\'Poppins\',sans-serif; font-size:12.5px; font-weight:800; z-index:1000002; box-shadow:0 8px 25px rgba(0,0,0,0.35); text-align:center; max-width:90vw; cursor:pointer;';
+        banner.onclick = function() {
+            window.unfocusedStartTimeUjian = 0;
+            banner.style.display = 'none';
+            window.focus();
+        };
+        document.body.appendChild(banner);
+    }
+    banner.style.display = 'block';
+    banner.innerHTML = '⚠️ Fokus Layar Terlepas! Ketuk layar ujian sekarang (' + Math.max(1, sisaDetik) + ' dtk) atau tutup aplikasi mengambang di atas layar!';
+};
+
 window.cekKondisiLayarPenuhDanBersih = function() {
-    // 1. Pelanggaran mutlak jika halaman disembunyikan (pindah tab, tekan Home, pindah aplikasi)
+    // 1. Pelanggaran mutlak jika halaman disembunyikan (pindah tab, tekan Home, pindah aplikasi, layar mati)
     if (document.visibilityState === 'hidden' || document.hidden) {
         return { aman: false, alasan: "Keluar dari ruang ujian atau membuka tab/aplikasi lain!" };
     }
 
-    // 2. Masa transisi masuk ujian, putar orientasi, animasi keyboard, atau sedang mencubit zoom -> AMAN
+    // 2. Masa transisi masuk ujian, putar orientasi, keyboard virtual terbuka, atau mencubit zoom -> 100% AMAN
     if (
         Date.now() < (window.ujianEntryShieldUntil || 0) ||
         Date.now() < (window.graceOrientationTime || 0) ||
@@ -382,8 +444,7 @@ window.cekKondisiLayarPenuhDanBersih = function() {
         return { aman: true, alasan: "" };
     }
 
-    // 3. Khusus iPhone (iOS): iPhone tidak memiliki fitur Split-Screen.
-    // Perubahan ukuran viewport di Safari iPhone murni berasal dari Pinch-to-Zoom / Page Zoom 'aA' & Address Bar.
+    // 3. Khusus iPhone (iOS): iPhone tidak memiliki Split-Screen
     if (window.apakahPerangkatIPhone()) {
         return { aman: true, alasan: "" };
     }
@@ -395,12 +456,10 @@ window.cekKondisiLayarPenuhDanBersih = function() {
     let uw = window.outerWidth || iw;
     let uh = window.outerHeight || ih;
 
-    // Hitung lebar & tinggi efektif dengan memperhitungkan skala Zoom (agar Zoom In/Out tidak dianggap Split-Screen)
     let vScale = (window.visualViewport && window.visualViewport.scale) ? window.visualViewport.scale : 1;
     let vWidth = (window.visualViewport && window.visualViewport.width) ? window.visualViewport.width : iw;
     let effectiveWidth = Math.max(iw, vWidth * vScale);
 
-    // Sesuaikan orientasi layar acuan (Portrait vs Landscape)
     let isLandscape = iw > ih;
     let sw = isLandscape ? Math.max(rawSW, rawSH) : Math.min(rawSW, rawSH);
     let sh = isLandscape ? Math.min(rawSW, rawSH) : Math.max(rawSW, rawSH);
@@ -408,24 +467,23 @@ window.cekKondisiLayarPenuhDanBersih = function() {
     let isMobileOrTablet = /Android|iPad|iPhone|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
 
     if (isMobileOrTablet) {
-        // Di Android & iPad: deteksi Split-Screen samping jika lebar efektif menyempit drastis (< 68% lebar layar orientasi saat ini)
-        if (effectiveWidth < sw * 0.68) {
+        // Deteksi Split-Screen Samping jika lebar menyempit di bawah 65% lebar layar fisik
+        if (effectiveWidth < sw * 0.65) {
             return { aman: false, alasan: "Terdeteksi mode Layar Terbelah (Split-Screen) atau Jendela Mengambang!" };
         }
-        // Deteksi Split-Screen Atas-Bawah di Android jika sedang TIDAK mengetik di kotak input
+        // Deteksi Split-Screen Atas-Bawah HANYA jika window.innerHeight sendiri menyusut ekstrem (< 42% layar fisik)
+        // dan BUKAN karena keyboard virtual
         let activeEl = document.activeElement;
         let activeTag = (activeEl && activeEl.tagName) ? activeEl.tagName.toUpperCase() : '';
         let sedangFokusKetik = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
-        let effectiveHeight = (window.visualViewport && window.visualViewport.height) ? (window.visualViewport.height * vScale) : ih;
-        if (!sedangFokusKetik && !window.apakahTransisiKeyboardAktif() && effectiveHeight < sh * 0.50) {
-            return { aman: false, alasan: "Ukuran layar terlalu pendek (Terdeteksi Split-Screen Atas-Bawah / Pop-up App)!" };
+        if (!sedangFokusKetik && !window.isVirtualKeyboardOpenUjian && ih < sh * 0.42) {
+            return { aman: false, alasan: "Ukuran layar terlalu pendek (Terdeteksi Split-Screen Atas-Bawah)!" };
         }
     } else {
-        // Di Laptop/PC: gunakan outerWidth & outerHeight agar Zoom Browser (Ctrl +/-) tetap aman
-        if (uw > 0 && uw < sw * 0.72) {
+        if (uw > 0 && uw < sw * 0.70) {
             return { aman: false, alasan: "Jendela browser diperkecil (Terdeteksi Split-Screen Samping). Maksimalkan jendela Anda!" };
         }
-        if (uh > 0 && uh < sh * 0.68) {
+        if (uh > 0 && uh < sh * 0.65) {
             return { aman: false, alasan: "Tinggi jendela browser diperkecil (Terdeteksi Split-Screen Atas-Bawah)!" };
         }
     }
@@ -454,20 +512,23 @@ window.aktifkanFullscreenUjian = function() {
     } catch (e) {}
 };
 
-// Pengunci Mati Tombol Back (15 Lapis Buffer Tanpa Pop-up & Tanpa Ruang Palsu)
+// Pengunci Mati Tombol Back (20 Lapis Buffer)
 window.pasangKunciMatiTombolBack = function() {
     if (sessionStorage.getItem("statusLogin") === "admin") return;
     try {
-        for (let i = 0; i < 15; i++) {
+        for (let i = 0; i < 20; i++) {
             window.history.pushState({ inExamLocked: true, step: i }, "", window.location.href);
         }
     } catch (e) {}
 };
 
-// Normalisasi struktur soal ujian agar tidak pernah gagal dirender walaupun format di DB beragam
 window.normalisasiSoalUjianCBT = function(rawSoal) {
     let arr = Array.isArray(rawSoal) ? rawSoal : Object.values(rawSoal || {});
     return arr.filter(Boolean).map(function(q, idx) {
+        if (typeof window.normalisasiSatuButirSoalBank === "function") {
+            let normQ = window.normalisasiSatuButirSoalBank(q, idx);
+            if (normQ) return normQ;
+        }
         let copyQ = Object.assign({}, q);
         copyQ.originalIndex = (typeof copyQ.originalIndex === 'number') ? copyQ.originalIndex : idx;
         copyQ.question = copyQ.question || copyQ.soal || "";
@@ -553,7 +614,8 @@ window.ambilDataMonitorSiswaSinkron = function(namaPaket, kelas, namaLengkap) {
     return foundNamaKey ? klsObj[foundNamaKey] : null;
 };
 
-window.verifikasiMasukUjian = function() {
+// Verifikasi Masuk Ujian EKSTREM HEMAT (Hanya unduh 1 data spesifik! Siap untuk 200-500 Siswa Serentak)
+window.verifikasiMasukUjian = async function() {
     let statLogin = sessionStorage.getItem("statusLogin");
     let userLogin = (sessionStorage.getItem("username") || "").trim().toLowerCase();
     if (!statLogin || statLogin === "tamu") {
@@ -563,10 +625,6 @@ window.verifikasiMasukUjian = function() {
         return;
     }
 
-    if (typeof window.pastikanListenerBankUjianAktif === "function") {
-        window.pastikanListenerBankUjianAktif();
-    }
-
     let kelas = document.getElementById('ujian-select-kelas').value;
     let namaLengkap = kelas === "Umum" ? document.getElementById('ujian-input-nama-manual').value.trim() : document.getElementById('ujian-select-nama').value;
     let kode = document.getElementById('input-kode-ujian').value.trim().toUpperCase();
@@ -574,7 +632,7 @@ window.verifikasiMasukUjian = function() {
     if (statLogin === "siswa" && userLogin !== "sbd") {
         let akunResmi = window.ambilAkunSiswaAktifUjian();
         if (!akunResmi || !akunResmi.kelas || !akunResmi.namaLengkap) {
-            return alert("⏳ Data akun siswa Anda sedang disinkronkan dari server. Silakan tunggu 2 detik lalu klik Mulai Ujian kembali.");
+            return alert("⏳ Data akun siswa Anda sedang disinkronkan. Silakan tunggu 2 detik lalu klik Mulai Ujian kembali.");
         }
         kelas = akunResmi.kelas;
         namaLengkap = akunResmi.namaLengkap;
@@ -584,168 +642,192 @@ window.verifikasiMasukUjian = function() {
     if (!namaLengkap) return alert("Pilih (atau isi) nama lengkap Anda terlebih dahulu!");
     if (!kode) return alert("Masukkan Kode Ujian!");
 
-    let ujianAktif = window.adminUjianAktifData ? window.adminUjianAktifData[kode] : null;
-    if (!ujianAktif) return alert("❌ Kode Ujian tidak valid atau ujian belum diaktifkan oleh guru!");
-
-    if (ujianAktif.kelas && ujianAktif.kelas !== kelas && kelas !== "Umum") {
-        return alert("⚠️ Kode ujian ini dikhususkan untuk kelas " + ujianAktif.kelas + "!");
+    let btnMulai = document.querySelector('#modal-enter-ujian .btn-action');
+    let oldBtnTxt = btnMulai ? btnMulai.innerText : "🚀 Mulai Ujian 🔒";
+    if (btnMulai) {
+        btnMulai.disabled = true;
+        btnMulai.innerText = "⏳ Menyiapkan Ujian (Hemat Kuota)...";
     }
 
-    let namaPaket = ujianAktif.paket;
-    let isRemedialExam = Boolean(ujianAktif.isRemedial);
-    let maxScoreRemedial = Number(ujianAktif.maxScore) || 0;
-    let isResumeMode = false;
-    let prevPelanggaran = 0;
+    try {
+        // 1. Cek & Tarik Kode Ujian Aktif
+        if (!window.adminUjianAktifData || !window.adminUjianAktifData[kode]) {
+            if (typeof window.tarikDataRinganBerkalaRest === "function") {
+                await new Promise(function(resolve) {
+                    window.tarikDataRinganBerkalaRest(resolve, true);
+                    setTimeout(resolve, 3500);
+                });
+            }
+        }
 
-    let safePaketLM = window.sanitasiKeyRekapFirebase(namaPaket);
+        let ujianAktif = window.adminUjianAktifData ? window.adminUjianAktifData[kode] : null;
+        if (!ujianAktif) return alert("❌ Kode Ujian tidak valid atau ujian belum diaktifkan oleh guru!");
+        if (ujianAktif.kelas && ujianAktif.kelas !== kelas && kelas !== "Umum") return alert("⚠️ Kode ujian ini khusus untuk kelas " + ujianAktif.kelas + "!");
 
-    if (isRemedialExam) {
-        let rekapPaketCek = window.ambilObjekRekapPaket(kelas, namaPaket);
-        let dataNilaiLama = window.ambilDataSiswaDiObjekRekap(rekapPaketCek, namaLengkap);
-        let targetKkmCek = maxScoreRemedial || (typeof window.dapatkanKKMKelas === "function" ? window.dapatkanKKMKelas(kelas) : 75);
-        if (dataNilaiLama && dataNilaiLama.nilaiAkhir !== undefined && parseFloat(dataNilaiLama.nilaiAkhir) >= targetKkmCek) {
-            return alert("✅ Nilai Anda pada evaluasi \"" + namaPaket + "\" sudah mencapai batas KKM (" + dataNilaiLama.nilaiAkhir + "). Anda tidak perlu mengikuti ujian remedial ini.");
+        let namaPaket = ujianAktif.paket;
+        let safePaketLM = window.sanitasiKeyRekapFirebase(namaPaket);
+        let safeKelasLM = window.sanitasiKeyRekapFirebase(kelas);
+        let safeNamaLM = window.sanitasiKeyRekapFirebase(namaLengkap);
+        let basePathServer = "data_guru/" + (window.guruAktif || "mahardika");
+
+        let isRemedialExam = Boolean(ujianAktif.isRemedial);
+        let maxScoreRemedial = Number(ujianAktif.maxScore) || 0;
+        let isResumeMode = false;
+        let prevPelanggaran = 0;
+
+        let monitorPaketKey = (typeof window.buatKeyPaketLiveMonitor === "function") ? window.buatKeyPaketLiveMonitor(namaPaket, isRemedialExam) : (isRemedialExam ? (namaPaket + " (Remedial)") : namaPaket);
+        let safeMonPkt = window.sanitasiKeyRekapFirebase(monitorPaketKey);
+
+        // 2. CEK STATUS LIVE MONITOR & REKAP NILAI SPESIFIK SISWA INI TERLEBIH DAHULU (~1 KB)
+        let [dataMonitorSiswa, dataNilaiLama] = await Promise.all([
+            new Promise(function(resolve) {
+                window.bacaDataRestFirebase(basePathServer + "/admin_live_monitor/" + safeMonPkt + "/" + safeKelasLM + "/" + safeNamaLM, function(val) {
+                    resolve(val);
+                }, function() { resolve(null); }, { forceRefresh: true, ttlMs: 0 });
+            }),
+            new Promise(function(resolve) {
+                window.bacaDataRestFirebase(basePathServer + "/admin_rekap_nilai/" + safeKelasLM + "/" + safePaketLM + "/" + safeNamaLM, function(val) {
+                    resolve(val);
+                }, function() { resolve(null); }, { forceRefresh: true, ttlMs: 0 });
+            })
+        ]);
+
+        // 3. BLOKIR MUTLAK JIKA DIKELUARKAN, SELESAI, ATAU PELANGGARAN MENCAPAI 6x
+        if (dataMonitorSiswa) {
+            let statusLM = String(dataMonitorSiswa.status || "").trim();
+            prevPelanggaran = Number(dataMonitorSiswa.pelanggaran) || 0;
+
+            if (statusLM === "Selesai" || statusLM === "Dikeluarkan" || prevPelanggaran >= 6) {
+                let ketStatus = (statusLM === "Dikeluarkan" || prevPelanggaran >= 6) ? "DIKELUARKAN KARENA MELANGGAR (6x)" : "SUDAH SELESAI";
+                return alert("🚫 AKSES DITOLAK MUTLAK!\n\nStatus ujian Anda pada sesi \"" + monitorPaketKey + "\" tercatat: " + ketStatus + ".\nAnda tidak dapat masuk kembali tanpa izin Guru.");
+            } else if (statusLM === "Sedang Mengerjakan") {
+                // Jika sebelumnya sudah 5x melanggar lalu keluar/refresh, pelanggaran menjadi 6 -> langsung kunci jadi Dikeluarkan!
+                if (prevPelanggaran + 1 >= 6 && statLogin !== "admin") {
+                    let payloadKick = {
+                        kelas: kelas,
+                        nama: namaLengkap,
+                        paket: monitorPaketKey,
+                        isRemedial: isRemedialExam,
+                        status: "Dikeluarkan",
+                        pelanggaran: prevPelanggaran + 1,
+                        waktuUpdate: new Date().toISOString()
+                    };
+                    if (typeof window.simpanStatusLiveMonitorKeDB === "function") {
+                        window.simpanStatusLiveMonitorKeDB(monitorPaketKey, kelas, namaLengkap, payloadKick);
+                    }
+                    return alert("🚫 AKSES DIBLOKIR!\n\nTotal pelanggaran Anda telah mencapai batas maksimal (6x) karena keluar dari ruang ujian.\nStatus Anda otomatis dikunci menjadi DIKELUARKAN!");
+                }
+
+                let lanjut = confirm("⚠️ TERDETEKSI TERKELUAR DARI UJIAN!\n\nSistem menemukan sesi Anda sebelumnya terputus di tengah jalan.\nAnda dapat masuk kembali untuk melanjutkannya (waktu & jawaban tersimpan), NAMUN pelanggaran Anda akan bertambah +1.\n\nKlik OK untuk meneruskan ujian.");
+                if (!lanjut) return;
+                isResumeMode = true;
+            }
+        }
+
+        // 4. BLOKIR JIKA NILAI SUDAH TERCATAT DI REKAP NILAI (Mencegah Ujian Ulang Meski History Monitor Dihapus)
+        if (dataNilaiLama && dataNilaiLama.nilaiAkhir !== undefined) {
+            if (!isRemedialExam) {
+                return alert("🚫 AKSES DITOLAK!\n\nNilai Anda untuk ujian \"" + namaPaket + "\" sudah tercatat di Rekap Nilai Guru (" + dataNilaiLama.nilaiAkhir + ").\nAnda tidak dapat mengikuti ujian yang sama dua kali.");
+            } else {
+                let targetKkmCek = maxScoreRemedial || (typeof window.dapatkanKKMKelas === "function" ? window.dapatkanKKMKelas(kelas) : 75);
+                if (parseFloat(dataNilaiLama.nilaiAkhir) >= targetKkmCek) {
+                    return alert("✅ Nilai Anda pada evaluasi \"" + namaPaket + "\" sudah mencapai batas KKM (" + dataNilaiLama.nilaiAkhir + "). Anda tidak perlu mengikuti ujian remedial ini.");
+                }
+            }
+        }
+
+        // 5. Tarik SPESIFIK 1 PAKET SOAL SAJA (Hanya diunduh jika siswa lolos verifikasi di atas!)
+        let paketData = (window.adminBankUjianData && (window.adminBankUjianData[namaPaket] || window.adminBankUjianData[safePaketLM])) || null;
+        if (!paketData || (!paketData.soal && !paketData.questions)) {
+            paketData = await new Promise(function(resolve) {
+                window.bacaDataRestFirebase(basePathServer + "/admin_bank_ujian/" + safePaketLM, function(val) {
+                    resolve(val);
+                }, function() { resolve(null); }, { forceRefresh: false, ttlMs: 300000 });
+            });
+            if (paketData) {
+                if (!window.adminBankUjianData) window.adminBankUjianData = {};
+                window.adminBankUjianData[safePaketLM] = paketData;
+            }
+        }
+
+        if (!paketData || (!paketData.soal && !paketData.questions)) {
+            return alert("❌ Paket Bank Soal untuk ujian \"" + namaPaket + "\" tidak ditemukan. Pastikan Guru sudah menyimpan Bank Soal tersebut.");
+        }
+
+        // Normalisasi & Pengacakan Soal
+        let rawSoalList = Array.isArray(paketData.soal) ? paketData.soal : (Array.isArray(paketData.questions) ? paketData.questions : Object.values(paketData.soal || {}));
+        let soalDisiapkan = window.normalisasiSoalUjianCBT(rawSoalList);
+        
+        if (soalDisiapkan.length === 0) return alert("❌ Paket ujian ini belum memiliki daftar soal yang valid.");
+        soalDisiapkan.sort(function() { return Math.random() - 0.5; });
+
+        if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur();
+        
+        let cekLayar = window.cekKondisiLayarPenuhDanBersih();
+        if (!cekLayar.aman && statLogin !== "admin") {
+            return alert("⚠️ TIDAK DAPAT MEMULAI UJIAN!\n\n" + cekLayar.alasan + "\n\nPastikan layar bersih, penuh (Full Screen), dan tidak membuka aplikasi tambahan.");
+        }
+
+        window.ujianEntryShieldUntil = Date.now() + 5000;
+        window.graceOrientationTime = Date.now() + 5000;
+        window.graceKeyboardTime = Date.now() + 5000;
+        window.graceZoomTime = Date.now() + 5000;
+
+        window.sesiUjianSiswa = {
+            kelas: kelas,
+            nama: namaLengkap,
+            kode: kode,
+            paket: namaPaket,
+            monitorPaket: monitorPaketKey,
+            durasi: Number(ujianAktif.durasi) || 90,
+            soal: soalDisiapkan,
+            bobot: window.hitungBobotIdealUjian(paketData, soalDisiapkan),
+            jawaban: {},
+            isResumeMode: isResumeMode,
+            prevPelanggaran: prevPelanggaran,
+            isRemedial: isRemedialExam,
+            maxScore: maxScoreRemedial
+        };
+
+        window.tutupModal('modal-enter-ujian');
+        window.bukaModal('modal-persiapan-ujian');
+    } catch (err) {
+        console.error("Error Verifikasi Ujian:", err);
+        alert("Terjadi kesalahan saat memeriksa server. Periksa koneksi internet Anda.");
+    } finally {
+        if (btnMulai) {
+            btnMulai.disabled = false;
+            btnMulai.innerText = oldBtnTxt;
         }
     }
+};
 
-    let monitorPaketKey = (typeof window.buatKeyPaketLiveMonitor === "function")
-        ? window.buatKeyPaketLiveMonitor(namaPaket, isRemedialExam)
-        : (isRemedialExam ? (namaPaket + " (Remedial)") : namaPaket);
-
-    let dataMonitorSiswa = window.ambilDataMonitorSiswaSinkron(monitorPaketKey, kelas, namaLengkap);
-
-    if (dataMonitorSiswa) {
-        let statusLM = dataMonitorSiswa.status || "";
-        prevPelanggaran = dataMonitorSiswa.pelanggaran || 0;
-
-        if (statusLM === "Selesai" || statusLM === "Dikeluarkan") {
-            return alert("⚠️ AKSES DITOLAK MUTLAK!\n\nStatus ujian Anda pada sesi \"" + monitorPaketKey + "\" tercatat: " + statusLM.toUpperCase() + ".\nAnda tidak dapat masuk kembali tanpa izin Guru (Guru harus mereset nama Anda dari Live Monitor).");
-        } else if (statusLM === "Sedang Mengerjakan") {
-            let lanjut = confirm("⚠️ TERDETEKSI TERKELUAR DARI UJIAN!\n\nSistem menemukan sesi Anda sebelumnya terputus di tengah jalan.\nAnda dapat masuk kembali untuk melanjutkannya (waktu & jawaban tersimpan), NAMUN pelanggaran Anda akan bertambah +1.\n\nKlik OK untuk meneruskan ujian.");
-            if (!lanjut) return;
-            isResumeMode = true;
-        }
-    }
-
-    let paketData = (window.adminBankUjianData && (window.adminBankUjianData[namaPaket] || window.adminBankUjianData[safePaketLM])) || null;
-    if (!paketData || !paketData.soal) {
-        return alert("⏳ Bank Soal untuk ujian \"" + namaPaket + "\" sedang dimuat dari server. Silakan tunggu 2 detik lalu tekan tombol Mulai Ujian sekali lagi!");
-    }
-
-    let soalDisiapkan = window.normalisasiSoalUjianCBT(paketData.soal);
-    if (soalDisiapkan.length === 0) {
-        return alert("❌ Paket ujian ini belum memiliki daftar soal yang valid.");
-    }
-    soalDisiapkan.sort(function() { return Math.random() - 0.5; });
-
-    // Cek kondisi layar penuh dan bersih SEBELUM shield transisi diaktifkan
-    if (document.activeElement && typeof document.activeElement.blur === "function") {
-        document.activeElement.blur();
-    }
-    let cekLayar = window.cekKondisiLayarPenuhDanBersih();
-    if (!cekLayar.aman && statLogin !== "admin") {
-        return alert("⚠️ TIDAK DAPAT MEMULAI UJIAN!\n\n" + cekLayar.alasan + "\n\nPastikan layar bersih, penuh (Full Screen), dan tidak membuka aplikasi tambahan.");
-    }
-
-    // Pasang Shield Transisi 4 Detik untuk Android Fullscreen & Virtual Keyboard
-    window.ujianEntryShieldUntil = Date.now() + 4000;
-    window.graceOrientationTime = Date.now() + 4000;
-    window.graceKeyboardTime = Date.now() + 4000;
-    window.graceZoomTime = Date.now() + 4000;
-    window.aktifkanFullscreenUjian();
-
-    window.sesiUjianSiswa = {
-        kelas: kelas,
-        nama: namaLengkap,
-        kode: kode,
-        paket: namaPaket,
-        monitorPaket: monitorPaketKey,
-        durasi: Number(ujianAktif.durasi) || 90,
-        soal: soalDisiapkan,
-        bobot: window.hitungBobotIdealUjian(paketData, soalDisiapkan),
-        jawaban: {},
-        isResumeMode: isResumeMode,
-        prevPelanggaran: prevPelanggaran,
-        isRemedial: isRemedialExam,
-        maxScore: maxScoreRemedial
-    };
-
-    window.tutupModal('modal-enter-ujian');
-    
-    // Panggil modal persiapan menggunakan fungsi bawaan agar Z-Index aman
+window.tampilkanPersiapanUjian = function() {
     window.bukaModal('modal-persiapan-ujian');
 };
 
-/* =========================================
-   FUNGSI ANIMASI LOADING MASUK UJIAN
-   ========================================= */
+// Saat Siswa Klik "OKE, SAYA MENGERTI & SIAP!" -> Langsung Kunci Wake Lock, Fullscreen, & Tombol Back di Dalam User Gesture!
 window.mulaiLoadingMasukUjian = function() {
     window.tutupModal('modal-persiapan-ujian');
-    
+
+    // Aktifkan kunci ujian, Wake Lock, Fullscreen, dan penahan tombol Back SEKARANG JUGA (di dalam event klik langsung)
+    window.ujianEntryShieldUntil = Date.now() + 5000;
+    window.graceOrientationTime = Date.now() + 5000;
+    window.graceKeyboardTime = Date.now() + 5000;
+    window.graceZoomTime = Date.now() + 5000;
+    window.isStrictUjianActive = true;
+
+    window.aktifkanFullscreenUjian();
+    window.aktifkanWakeLockUjian();
+    window.pasangKunciMatiTombolBack();
+
     let loading = document.getElementById("loading-masuk-ujian");
     if (loading) loading.style.display = "flex";
 
-    // Jeda 2 detik untuk animasi loading sebelum layar berubah ke ruang ujian ketat
     setTimeout(function() {
         if (loading) loading.style.display = "none";
         window.bukaRuangUjianStrict();
-    }, 2000);
-};
-
-/* =========================================
-   MODAL PERSIAPAN & ANIMASI LOADING UJIAN
-   ========================================= */
-window.tampilkanPersiapanUjian = function() {
-    let modal = document.getElementById("modal-persiapan-ujian");
-    if (!modal) {
-        modal = document.createElement("div");
-        modal.id = "modal-persiapan-ujian";
-        modal.className = "modal-overlay";
-        modal.style.zIndex = "10000000";
-        modal.innerHTML = 
-            '<div class="modal-box" style="width:450px; max-width:92vw; text-align:center; border-radius:14px; overflow:hidden; box-shadow:0 15px 35px rgba(0,0,0,0.3);">' +
-                '<div class="modal-header" style="background:#0b3954; color:white; padding:16px;">' +
-                    '<h3 style="margin:0; font-size:18px;">⚠️ Persiapan Sebelum Ujian</h3>' +
-                '</div>' +
-                '<div class="modal-body" style="padding:25px; text-align:left;">' +
-                    '<div style="font-size:50px; text-align:center; margin-bottom:12px;">📱</div>' +
-                    '<p style="font-size:14px; font-weight:bold; color:#c0392b; margin-top:0;">Mohon pastikan hal berikut sebelum menekan tombol Oke:</p>' +
-                    '<ul style="font-size:13px; color:#2c3e50; line-height:1.6; padding-left:20px; margin-bottom:20px; font-weight:600;">' +
-                        '<li style="margin-bottom:6px;">Matikan notifikasi (WhatsApp, IG, dll) atau aktifkan fitur <b style="color:#e67e22;">Jangan Ganggu (Do Not Disturb)</b> di HP Anda.</li>' +
-                        '<li style="margin-bottom:6px;">Atur kecerahan layar senyaman mungkin karena layar akan menyala terus.</li>' +
-                        '<li>Ujian ini dilindungi sensor keamanan. <b style="color:#c0392b;">Menutup browser, me-refresh halaman, atau membuka aplikasi lain akan menambah poin pelanggaran secara otomatis!</b></li>' +
-                    '</ul>' +
-                    '<button type="button" class="btn-action" style="background:#27ae60; width:100%; padding:14px; font-size:15px; border-radius:30px; font-weight:900; box-shadow:0 4px 10px rgba(39,174,96,0.3);" onclick="window.mulaiLoadingMasukUjian()">✅ OKE, SAYA MENGERTI & SIAP!</button>' +
-                '</div>' +
-            '</div>';
-        document.body.appendChild(modal);
-    }
-    modal.style.display = "flex";
-};
-
-window.mulaiLoadingMasukUjian = function() {
-    let modal = document.getElementById("modal-persiapan-ujian");
-    if (modal) modal.style.display = "none";
-
-    let loading = document.getElementById("loading-masuk-ujian");
-    if (!loading) {
-        loading = document.createElement("div");
-        loading.id = "loading-masuk-ujian";
-        loading.style.cssText = "position:fixed; top:0; left:0; width:100vw; height:100vh; background:#0b3954; z-index:20000000; display:flex; flex-direction:column; justify-content:center; align-items:center; color:white; font-family:'Poppins', sans-serif;";
-        loading.innerHTML = 
-            '<div style="width:50px; height:50px; border:5px solid rgba(255,255,255,0.2); border-top-color:#f1c40f; border-radius:50%; animation:spinLoadingCBT 1s linear infinite; margin-bottom:25px;"></div>' +
-            '<h2 style="margin:0; font-size:24px; letter-spacing:1px; font-weight:800;">Memasuki Ruang Ujian...</h2>' +
-            '<p style="font-size:13px; opacity:0.8; margin-top:8px; font-weight:600;">Menyiapkan soal dan mengaktifkan sensor keamanan...</p>' +
-            '<style>@keyframes spinLoadingCBT { to { transform: rotate(360deg); } }</style>';
-        document.body.appendChild(loading);
-    }
-    loading.style.display = "flex";
-
-    // Jeda 2 detik lalu masuk ke ruang ujian sebenarnya
-    setTimeout(function() {
-        loading.style.display = "none";
-        window.bukaRuangUjianStrict();
-    }, 2000);
+    }, 1500);
 };
 
 // =========================================================================
@@ -910,40 +992,66 @@ window.bukaRuangUjianStrict = function() {
         };
     }
 
+    window.unfocusedStartTimeUjian = 0;
+    window.tampilkanSoftWarningFokusUjian(false, 0);
+
     clearInterval(window.screenGuardInterval);
     window.screenGuardInterval = setInterval(function() {
-        if (!window.isStrictUjianActive || window.isPenaltyActive || window.sedangDialogSistem) return;
+        if (!window.isStrictUjianActive || window.isPenaltyActive || window.sedangDialogSistem) {
+            window.tampilkanSoftWarningFokusUjian(false, 0);
+            return;
+        }
         if (sessionStorage.getItem("statusLogin") === "admin") return;
 
-        // 1. Pengecekan Mutlak: Jika tab/aplikasi berada di latar belakang (keluar ujian)
+        // 1. Pengecekan Mutlak: Jika tab/aplikasi benar-benar ditinggalkan (minimize / pindah tab / layar dikunci)
         if (document.visibilityState === 'hidden' || document.hidden) {
+            window.tampilkanSoftWarningFokusUjian(false, 0);
             window.triggerPelanggaran("Keluar dari ruang ujian atau membuka aplikasi lain!");
             return;
         }
 
         if (Date.now() < (window.ujianEntryShieldUntil || 0) || Date.now() < (window.graceOrientationTime || 0)) return;
 
-        // Abaikan pengecekan fokus/split-screen saat siswa sedang aktif mengetik di kotak Isian/Essay
-        let activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
-        let isTypingInput = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
-        if (isTypingInput || window.apakahTransisiKeyboardAktif() || window.apakahTransisiZoomAktif()) return;
-
-        // 2. Pengecekan Kehilangan Fokus (Membuka Floating App / Jendela Lain)
-        if (!document.hasFocus()) {
-            window.triggerPelanggaran("Fokus layar berpindah ke aplikasi mengambang atau ke luar ruang ujian!");
+        // 2. Pengecekan Split-Screen (Lebar/Tinggi Jendela Fisik)
+        let statusLayar = window.cekKondisiLayarPenuhDanBersih();
+        if (!statusLayar.aman) {
+            window.tampilkanSoftWarningFokusUjian(false, 0);
+            window.triggerPelanggaran(statusLayar.alasan);
             return;
         }
 
-        // 3. Pengecekan Split-Screen
-        let statusLayar = window.cekKondisiLayarPenuhDanBersih();
-        if (!statusLayar.aman) {
-            window.triggerPelanggaran(statusLayar.alasan);
+        // 3. Pengecekan Fokus Cerdas (Membedakan Keyboard/Notifikasi Lewat vs Floating AI di Atas Layar)
+        let activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
+        let isTypingInput = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
+        if (isTypingInput || window.apakahTransisiKeyboardAktif() || window.apakahTransisiZoomAktif()) {
+            window.unfocusedStartTimeUjian = 0;
+            window.tampilkanSoftWarningFokusUjian(false, 0);
+            return;
+        }
+
+        if (!document.hasFocus()) {
+            if (!window.unfocusedStartTimeUjian) {
+                window.unfocusedStartTimeUjian = Date.now();
+            }
+            let durasiUnfocused = Date.now() - window.unfocusedStartTimeUjian;
+            // Beri peringatan kuning setelah 2 detik tanpa fokus; jatuhkan pelanggaran jika > 6,5 detik tetap di Floating App
+            if (durasiUnfocused >= 6500) {
+                window.unfocusedStartTimeUjian = 0;
+                window.tampilkanSoftWarningFokusUjian(false, 0);
+                window.triggerPelanggaran("Berinteraksi terlalu lama di aplikasi mengambang (Floating App/AI) di luar ruang ujian!");
+                return;
+            } else if (durasiUnfocused >= 2000) {
+                let sisaDtk = Math.ceil((6500 - durasiUnfocused) / 1000);
+                window.tampilkanSoftWarningFokusUjian(true, sisaDtk);
+            }
         } else {
+            window.unfocusedStartTimeUjian = 0;
+            window.tampilkanSoftWarningFokusUjian(false, 0);
             window.setTiraiPrivasiUjian(false);
         }
-    }, 1500);
+    }, 1000);
 
-    // Simpan ke memori lokal & kirim ke Firebase Live Monitor (Terpisah antara Reguler & Remedial)
+    // Simpan ke memori lokal & kirim ke Firebase Live Monitor via REST PUT (0 Koneksi WebSocket)
     let monPkt = pkt.monitorPaket || window.buatKeyPaketLiveMonitor(pkt.paket, pkt.isRemedial);
     if (!window.adminLiveMonitorData) window.adminLiveMonitorData = {};
     if (!window.adminLiveMonitorData[monPkt]) window.adminLiveMonitorData[monPkt] = {};
@@ -960,13 +1068,7 @@ window.bukaRuangUjianStrict = function() {
     window.adminLiveMonitorData[monPkt][pkt.kelas][pkt.nama] = payloadMonitorAwal;
 
     if (typeof window.simpanStatusLiveMonitorKeDB === "function") {
-        if (typeof window.modeHematServerUjian === "function") window.modeHematServerUjian(false);
         window.simpanStatusLiveMonitorKeDB(monPkt, pkt.kelas, pkt.nama, payloadMonitorAwal);
-        setTimeout(function() {
-            if (window.isStrictUjianActive && typeof window.modeHematServerUjian === "function") {
-                window.modeHematServerUjian(true);
-            }
-        }, 3000);
     }
 };
 
@@ -1831,44 +1933,48 @@ window.addEventListener("pagehide", function() {
     }
 });
 
-// 4. DETEKSI KEHILANGAN FOKUS (Dilengkapi Proteksi Mengetik Isian/Essay & Shield Transisi 4 Detik)
+// 4. DETEKSI KEHILANGAN FOKUS TANPA FALSE-POSITIVE KEYBOARD / NOTIFIKASI LEWAT
 window.addEventListener("blur", function() {
     if (!window.isStrictUjianActive || window.sedangDialogSistem) return;
     if (Date.now() < (window.ujianEntryShieldUntil || 0) || Date.now() < (window.graceOrientationTime || 0)) return;
 
     clearTimeout(window.blurCheckTimer);
-    let activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
-    let isTyping = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT');
-    let toleransiDelay = isTyping ? 2200 : 1100;
-
     window.blurCheckTimer = setTimeout(function() {
         if (!window.isStrictUjianActive || window.sedangDialogSistem) return;
-        if (Date.now() < (window.ujianEntryShieldUntil || 0)) return;
-
+        // Hanya jatuhkan pelanggaran instan dari event blur jika halaman benar-benar menjadi hidden (keluar aplikasi/tab)
         if (document.visibilityState === 'hidden' || document.hidden) {
+            window.tampilkanSoftWarningFokusUjian(false, 0);
             window.triggerPelanggaran("Keluar dari aplikasi ujian / membuka tab peramban lain!");
             return;
         }
-
-        if (
-            Date.now() < (window.graceOrientationTime || 0) ||
-            window.apakahTransisiKeyboardAktif() ||
-            window.apakahTransisiZoomAktif()
-        ) {
-            return;
+        // Jika layar masih visible, biarkan screenGuardInterval yang memantau dengan Soft Warning 6,5 detik
+        if (!window.unfocusedStartTimeUjian && !window.apakahTransisiKeyboardAktif()) {
+            window.unfocusedStartTimeUjian = Date.now();
         }
-
-        if (!document.hasFocus() && !isTyping) {
-            window.triggerPelanggaran("Fokus layar berpindah ke luar ruang ujian (Membuka Aplikasi Mengambang / Panel Sistem)!");
-        }
-    }, toleransiDelay);
+    }, 600);
 });
 
 window.addEventListener("focus", function() {
     clearTimeout(window.blurCheckTimer);
+    window.unfocusedStartTimeUjian = 0;
+    if (typeof window.tampilkanSoftWarningFokusUjian === "function") {
+        window.tampilkanSoftWarningFokusUjian(false, 0);
+    }
     if (window.isStrictUjianActive && !window.isPenaltyActive) {
         window.setTiraiPrivasiUjian(false);
     }
+});
+
+// Reset timer unfocused setiap kali siswa menyentuh atau mengetik di dalam ruang ujian
+['pointerdown', 'touchstart', 'keydown', 'scroll'].forEach(function(evtName) {
+    document.addEventListener(evtName, function() {
+        if (window.isStrictUjianActive) {
+            window.unfocusedStartTimeUjian = 0;
+            if (typeof window.tampilkanSoftWarningFokusUjian === "function") {
+                window.tampilkanSoftWarningFokusUjian(false, 0);
+            }
+        }
+    }, { passive: true, capture: true });
 });
 
 window.tandaiPerubahanOrientasiAman = function() {
@@ -2116,18 +2222,66 @@ window.ubahKelasRekapNilai = function(isFromInit) {
     window.renderRekapNilai();
 };
 
+window.ambilSemuaSiswaKelasRekap = function(namaKelas) {
+    if (!namaKelas) return [];
+    let setNama = new Set();
+    let targetLow = String(namaKelas).trim().toLowerCase();
+
+    // 1. Ambil dari daftar siswa kelas resmi (Administrasi)
+    let dariAdmin = (window.adminData && window.adminData[namaKelas]) ? window.adminData[namaKelas] : [];
+    dariAdmin.forEach(function(n) {
+        if (n && String(n).trim()) setNama.add(String(n).trim());
+    });
+
+    // 2. Ambil dari daftar Akun Baru / Mandiri (termasuk Kelas Umum)
+    Object.values(window.akunSiswaData || {}).forEach(function(ak) {
+        if (ak && ak.namaLengkap && String(ak.kelas || "").trim().toLowerCase() === targetLow) {
+            setNama.add(String(ak.namaLengkap).trim());
+        }
+    });
+
+    // 3. Ambil dari data Leaderboard (jika ada akun Umum yang sudah aktif)
+    Object.values(window.leaderboardSiswaData || {}).forEach(function(lb) {
+        if (lb && lb.namaLengkap && String(lb.kelas || "").trim().toLowerCase() === targetLow) {
+            setNama.add(String(lb.namaLengkap).trim());
+        }
+    });
+
+    return Array.from(setNama).sort();
+};
+
 window.renderDropdownRekap = function() {
     let selKelas = document.getElementById('filter-rekap-kelas');
     let selPaket = document.getElementById('filter-rekap-paket');
     if (!selKelas || !selPaket) return;
 
     let kelasAktif = selKelas.value || window.kelasAktifAdmin || "";
-    let kelasArr = Object.keys(window.adminData || {}).sort();
+    let kelasSet = new Set(Object.keys(window.adminData || {}));
+
+    // Masukkan semua kelas yang memiliki data nilai ujian di Firebase (termasuk "Umum")
+    Object.keys(window.adminRekapNilaiData || {}).forEach(function(k) {
+        if (k && String(k).trim()) kelasSet.add(String(k).trim());
+    });
+
+    // Masukkan kelas dari akun siswa terdaftar (termasuk "Umum")
+    Object.values(window.akunSiswaData || {}).forEach(function(ak) {
+        if (ak && ak.kelas && String(ak.kelas).trim()) kelasSet.add(String(ak.kelas).trim());
+    });
+
+    // Pastikan kelas "Umum" selalu tersedia untuk memantau siswa akun baru
+    kelasSet.add("Umum");
+
+    let kelasArr = Array.from(kelasSet).filter(function(k) {
+        return k.toLowerCase() !== "umum";
+    }).sort();
 
     let htmlK = '<option value="">-- Pilih Kelas --</option>';
-    kelasArr.forEach(function(k) { htmlK += '<option value="' + k + '" ' + (k === kelasAktif ? 'selected' : '') + '>' + k + '</option>'; });
-    selKelas.innerHTML = htmlK;
+    kelasArr.forEach(function(k) {
+        htmlK += '<option value="' + k + '" ' + (k === kelasAktif ? 'selected' : '') + '>' + k + '</option>';
+    });
+    htmlK += '<option value="Umum" ' + (kelasAktif === "Umum" ? 'selected' : '') + '>🌍 Umum (Akun Baru / Mandiri)</option>';
 
+    selKelas.innerHTML = htmlK;
     window.ubahKelasRekapNilai(true);
 };
 
@@ -2149,7 +2303,7 @@ window.renderRekapNilai = function() {
     }
 
     let rekapKls = (typeof window.ambilObjekRekapKelas === "function") ? window.ambilObjekRekapKelas(selKelas) : (window.adminRekapNilaiData[selKelas] || {});
-    let semuaSiswaKelas = window.adminData[selKelas] || [];
+    let semuaSiswaKelas = (typeof window.ambilSemuaSiswaKelasRekap === "function") ? window.ambilSemuaSiswaKelasRekap(selKelas) : (window.adminData[selKelas] || []);
 
     if (!selPaket) {
         if (thead) thead.innerHTML = '<tr><th style="width:40px; background:#2c3e50;">No</th><th style="text-align:left; background:#2c3e50; min-width:150px;">Nama Siswa</th><th style="background:#2c3e50; width:140px;">Waktu Kumpul</th><th style="background:#2c3e50; width:160px;">Nama Ujian</th><th style="background:#2c3e50; width:90px;">Pelanggaran</th><th style="background:#2c3e50; width:80px;">Nilai Akhir</th><th style="background:#2c3e50; width:120px;">Aksi Guru</th></tr>';
@@ -4409,6 +4563,11 @@ window.muatDataKoreksi = function(namaSiswa) {
             '<div id="koreksi-section-pg-pgk" style="display:none; flex-direction:column; gap:14px;">' + htmlPGSection + '</div>';
     }
 
+    // Jika paket ujian tidak memiliki soal Isian/Essay, otomatis langsung tampilkan rincian jawaban PG & PGK siswa
+    if (grupBelumBenar.length === 0 && grupSudahBenar.length === 0 && grupPGdanPGK.length > 0) {
+        window.modeTampilanKoreksiPG = true;
+    }
+
     window.toggleTampilanPGKoreksi(Boolean(window.modeTampilanKoreksiPG));
     window.hitungSkorLiveKoreksi();
     window.bukaModal('modal-koreksi-ujian');
@@ -5163,6 +5322,13 @@ document.addEventListener("DOMContentLoaded", function() {
         let obsMU = new MutationObserver(function(mutations) {
             mutations.forEach(function(m) {
                 if (m.target.id === 'modal-manajer-ujian' && m.target.style.display === 'flex') {
+                    if (typeof window.pastikanListenerBankUjianAktif === "function") {
+                        let kosong = !window.adminBankUjianData || Object.keys(window.adminBankUjianData).length === 0;
+                        window.pastikanListenerBankUjianAktif(kosong);
+                    }
+                    if (typeof window.renderDropdownBankUjianTersimpan === "function") {
+                        window.renderDropdownBankUjianTersimpan();
+                    }
                     window.renderKontrolUjian();
                     window.muatDropdownLiveMonitor();
                     window.renderIsiLiveMonitor();
@@ -5543,3 +5709,89 @@ window.bukaDetailNilaiSaya = function() {
     area.innerHTML = htmlRekapTipe + htmlSpreadsheet + htmlButirSoal;
     area.scrollIntoView({ behavior: "smooth", block: "start" });
 };
+
+/* =========================================================================
+   10. SISTEM FORCE REFRESH GLOBAL & INTEGRITAS DATA ISOLASI
+   ========================================================================= */
+window.pantauDanEksekusiForceRefresh = function() {
+    let statLogin = sessionStorage.getItem("statusLogin");
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
+    
+    // 1. Tombol Khusus Admin (Muncul di Menu Bar Atas)
+    if (statLogin === "admin") {
+        let adminBar = document.getElementById('admin-menu-bar');
+        if (adminBar && !document.getElementById('btn-force-refresh-global')) {
+            let btn = document.createElement('span');
+            btn.id = 'btn-force-refresh-global';
+            btn.innerHTML = '🔄 Refresh Paksa Siswa';
+            btn.title = 'Paksa seluruh HP siswa memuat ulang versi web terbaru saat ini juga.';
+            btn.style.color = '#e74c3c';
+            btn.onclick = function() {
+                if (confirm("🚨 Yakin ingin MEMAKSA seluruh HP siswa me-refresh web ke versi terbaru saat ini juga?\n\nSiswa yang sedang di dalam ruang ujian ketat tidak akan terganggu, namun siswa yang berada di Lobi/Materi akan langsung dimuat ulang.")) {
+                    let newVersion = Date.now();
+                    if (typeof window.tulisDataRestFirebase === "function") {
+                        window.tulisDataRestFirebase("data_guru/" + guru + "/global_app_version", newVersion, "PUT", function() {
+                            localStorage.setItem("local_app_version", newVersion);
+                            alert("✅ Sinyal Force Refresh berhasil dikirim! HP siswa yang sedang aktif akan otomatis termuat ulang dalam maksimal 10 detik.");
+                        });
+                    }
+                }
+            };
+            adminBar.appendChild(btn);
+        }
+    }
+
+    // 2. Listener Khusus Siswa (Cek Sinyal Update) & Pengaman Integritas Akun
+    if (statLogin === "siswa") {
+        // A. Pengaman Integritas Data (Anti Data Tertukar/Saling Menimpa di HP yang sama)
+        let loggedInUser = sessionStorage.getItem("username");
+        let localCacheUser = localStorage.getItem("last_active_user");
+        
+        if (loggedInUser && localCacheUser && loggedInUser !== localCacheUser) {
+            // Ada pergantian akun (login siswa lain), bersihkan cache data sensitif yang rawan tertukar
+            Object.keys(localStorage).forEach(function(k) {
+                if (k.indexOf("cadangan_ujian") > -1 || k.indexOf("pg_personal_growth") > -1) {
+                    localStorage.removeItem(k);
+                }
+            });
+        }
+        if (loggedInUser) localStorage.setItem("last_active_user", loggedInUser);
+
+        // B. Pemantau Sinyal Refresh Paksa dari Guru (Cek Tiap 10 Detik)
+        if (typeof window.bacaDataRestFirebase === "function") {
+            setInterval(function() {
+                // JANGAN paksa refresh jika siswa sedang di tengah ujian ketat agar data ujiannya tidak hilang!
+                if (window.isStrictUjianActive) return;
+                
+                window.bacaDataRestFirebase("data_guru/" + guru + "/global_app_version", function(val) {
+                    let cloudVersion = Number(val) || 0;
+                    let localVersion = Number(localStorage.getItem("local_app_version")) || 0;
+                    
+                    if (cloudVersion > localVersion) {
+                        localStorage.setItem("local_app_version", cloudVersion);
+                        
+                        // Eksekusi Pembersihan Cache Service Worker
+                        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+                            navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
+                        }
+                        if ('caches' in window) {
+                            caches.keys().then(function(names) {
+                                names.forEach(function(name) { caches.delete(name); });
+                            });
+                        }
+                        
+                        // Reload Halaman Paksa (Hard Reload)
+                        setTimeout(function() {
+                            window.location.reload(true);
+                        }, 800);
+                    }
+                }, null, { forceRefresh: true, ttlMs: 0 });
+            }, 10000); 
+        }
+    }
+};
+
+// Pancing jalannya sistem 2.5 detik setelah web termuat sempurna
+document.addEventListener("DOMContentLoaded", function() {
+    setTimeout(window.pantauDanEksekusiForceRefresh, 2500);
+});
