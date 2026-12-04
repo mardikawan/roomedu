@@ -769,30 +769,6 @@ window.gantiTabPerkembanganSiswa = function(tab) {
     }
 };
 
-window.gantiTabPerkembanganSiswa = function(tab) {
-    window._activeTabPerkembangan = tab || "kognitif";
-    let btnKog = document.getElementById("btn-tab-perkembangan-kognitif");
-    let btnAfe = document.getElementById("btn-tab-perkembangan-afektif");
-    let viewKog = document.getElementById("view-perkembangan-kognitif");
-    let viewAfe = document.getElementById("view-perkembangan-afektif");
-
-    if (tab === "kognitif") {
-        if (btnKog) { btnKog.style.background = "#0b3954"; btnKog.style.color = "white"; }
-        if (btnAfe) { btnAfe.style.background = "#ffffff"; btnAfe.style.color = "#333"; }
-        if (viewKog) viewKog.style.display = "flex";
-        if (viewAfe) viewAfe.style.display = "none";
-        window.muatFilterKognitifAdmin();
-        window.renderTabelKognitifAdmin();
-    } else {
-        if (btnAfe) { btnAfe.style.background = "#27ae60"; btnAfe.style.color = "white"; }
-        if (btnKog) { btnKog.style.background = "#ffffff"; btnKog.style.color = "#333"; }
-        if (viewKog) viewKog.style.display = "none";
-        if (viewAfe) viewAfe.style.display = "flex";
-        window.muatFilterKelasAfektif();
-        window.renderTabelAfektifAdmin();
-    }
-};
-
 // Gabungkan daftar kelas dari seluruh sumber (adminData, adminRekapNilaiData, & leaderboardSiswaData)
 window.kumpulkanSemuaKelasKognitif = function() {
     let kelasSet = new Set();
@@ -1407,7 +1383,7 @@ window.renderTabelAfektifAdmin = function() {
     let list = Array.isArray(window.adminAfektifData) ? window.adminAfektifData.slice() : [];
 
     let filtered = list.filter(function(item) {
-        if (!item) return false;
+        if (!item || typeof item !== "object") return false;
         if (filterKelas !== "Semua" && item.kelas !== filterKelas) return false;
         if (filterEmosi !== "Semua" && item.emosi !== filterEmosi) return false;
         let tglSaja = (item.tanggalKey || "").split('_')[0];
@@ -1470,28 +1446,18 @@ window.renderTabelAfektifAdmin = function() {
     tbody.innerHTML = html;
 };
 
-window.exportExcelKognitifSiswa = function() {
-    let table = document.getElementById("tabel-kognitif-excel");
+window.exportExcelAfektifSiswa = function() {
+    let table = document.getElementById("tabel-afektif-excel");
     if (!table) return;
 
     let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">' +
-        '<head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,sans-serif;font-size:12px;}th,td{border:1px solid #000;padding:6px;vertical-align:top;}th{background:#0b3954;color:#fff;font-weight:bold;}</style></head>' +
-        '<body><h3>Laporan Analisis Perkembangan Kognitif Siswa</h3>' + table.outerHTML + '</body></html>';
-
-    if (typeof window.bukaPreviewSpreadsheetUniversal === "function") {
-        window.bukaPreviewSpreadsheetUniversal({
-            title: "Analisis Perkembangan Kognitif Siswa",
-            subtitle: "Rekap Capaian & Tren Kognitif",
-            filenameBase: "Analisis_Kognitif_Siswa",
-            rawHtmlExcel: html
-        });
-        return;
-    }
+        '<head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,sans-serif;font-size:12px;}th,td{border:1px solid #000;padding:6px;vertical-align:top;}th{background:#2c3e50;color:#fff;font-weight:bold;}</style></head>' +
+        '<body><h3>Rekap Perkembangan Afektif & Check-In Harian Siswa</h3>' + table.outerHTML + '</body></html>';
 
     let blob = new Blob([html], { type: "application/vnd.ms-excel" });
     let link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "Analisis_Kognitif_Siswa.xls";
+    link.download = "Rekap_Afektif_Siswa.xls";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
