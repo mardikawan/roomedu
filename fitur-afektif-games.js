@@ -1470,6 +1470,33 @@ window.renderTabelAfektifAdmin = function() {
     tbody.innerHTML = html;
 };
 
+window.exportExcelKognitifSiswa = function() {
+    let table = document.getElementById("tabel-kognitif-excel");
+    if (!table) return;
+
+    let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">' +
+        '<head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,sans-serif;font-size:12px;}th,td{border:1px solid #000;padding:6px;vertical-align:top;}th{background:#0b3954;color:#fff;font-weight:bold;}</style></head>' +
+        '<body><h3>Laporan Analisis Perkembangan Kognitif Siswa</h3>' + table.outerHTML + '</body></html>';
+
+    if (typeof window.bukaPreviewSpreadsheetUniversal === "function") {
+        window.bukaPreviewSpreadsheetUniversal({
+            title: "Analisis Perkembangan Kognitif Siswa",
+            subtitle: "Rekap Capaian & Tren Kognitif",
+            filenameBase: "Analisis_Kognitif_Siswa",
+            rawHtmlExcel: html
+        });
+        return;
+    }
+
+    let blob = new Blob([html], { type: "application/vnd.ms-excel" });
+    let link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "Analisis_Kognitif_Siswa.xls";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+};
+
 window.exportExcelAfektifSiswa = function() {
     let table = document.getElementById("tabel-afektif-excel");
     if (!table) return;
@@ -1477,6 +1504,16 @@ window.exportExcelAfektifSiswa = function() {
     let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">' +
         '<head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,sans-serif;font-size:12px;}th,td{border:1px solid #000;padding:6px;vertical-align:top;}th{background:#2c3e50;color:#fff;font-weight:bold;}</style></head>' +
         '<body><h3>Rekap Perkembangan Afektif & Check-In Harian Siswa</h3>' + table.outerHTML + '</body></html>';
+
+    if (typeof window.bukaPreviewSpreadsheetUniversal === "function") {
+        window.bukaPreviewSpreadsheetUniversal({
+            title: "Rekap Afektif & Check-In Siswa",
+            subtitle: "Catatan Refleksi Emosi Siswa",
+            filenameBase: "Rekap_Afektif_Siswa",
+            rawHtmlExcel: html
+        });
+        return;
+    }
 
     let blob = new Blob([html], { type: "application/vnd.ms-excel" });
     let link = document.createElement("a");
@@ -1628,7 +1665,51 @@ window.KATALOG_BORDER_SHOP = [
     { id: "b24", no: 24, tier: "Theme",     harga: 500000,  nama: "24. Sorcerer (JJK)",     ikonKanan: "🤞", classCss: "sbd-border-24", avatarCss: "av-frame-24" },
     { id: "b25", no: 25, tier: "Theme",     harga: 500000,  nama: "25. Scout Legion (AOT)", ikonKanan: "🛡️", classCss: "sbd-border-25", avatarCss: "av-frame-25" },
     { id: "b26", no: 26, tier: "Theme",     harga: 500000,  nama: "26. Super Saiyan (DB)",  ikonKanan: "🐉", classCss: "sbd-border-26", avatarCss: "av-frame-26" },
-    { id: "b27", no: 27, tier: "Theme",     harga: 500000,  nama: "27. Cyberpunk Neon",     ikonKanan: "🤖", classCss: "sbd-border-27", avatarCss: "av-frame-27" }
+    { id: "b27", no: 27, tier: "Theme",     harga: 500000,  nama: "27. Cyberpunk Neon",     ikonKanan: "🤖", classCss: "sbd-border-27", avatarCss: "av-frame-27" },
+
+    // TAMBAHAN TIER 3: SPECIAL (50.000 Coin) - Alam, Cahaya, & Kristal
+    { id: "b28", no: 28, tier: "Special",   harga: 50000,   nama: "28. Bioluminesensi Laut", ikonKanan: "🪼", classCss: "sbd-border-28", avatarCss: "av-frame-28" },
+    { id: "b29", no: 29, tier: "Special",   harga: 50000,   nama: "29. Aurora Borealis",     ikonKanan: "🌌", classCss: "sbd-border-29", avatarCss: "av-frame-29" },
+    { id: "b30", no: 30, tier: "Special",   harga: 50000,   nama: "30. Hutan Tropis Zamrud", ikonKanan: "🌴", classCss: "sbd-border-30", avatarCss: "av-frame-30" },
+    { id: "b31", no: 31, tier: "Special",   harga: 50000,   nama: "31. Kristal Rose Quartz", ikonKanan: "💎", classCss: "sbd-border-31", avatarCss: "av-frame-31" },
+    { id: "b32", no: 32, tier: "Special",   harga: 50000,   nama: "32. Samudra Karang",      ikonKanan: "🪸", classCss: "sbd-border-32", avatarCss: "av-frame-32" },
+
+    // TAMBAHAN TIER 4: LEGENDARY (1.000.000 Coin) - Ikonik Sains & Kosmik Kerajaan
+    { id: "b33", no: 33, tier: "Legendary", harga: 1000000, nama: "33. Heliks DNA Emas",     ikonKanan: "🧬", classCss: "sbd-border-33", avatarCss: "av-frame-33" },
+    { id: "b34", no: 34, tier: "Legendary", harga: 1000000, nama: "34. Supernova Kosmik",    ikonKanan: "🌟", classCss: "sbd-border-34", avatarCss: "av-frame-34" },
+    { id: "b35", no: 35, tier: "Legendary", harga: 1000000, nama: "35. Sayap Phoenix Abadi", ikonKanan: "🔥", classCss: "sbd-border-35", avatarCss: "av-frame-35" },
+    { id: "b36", no: 36, tier: "Legendary", harga: 1000000, nama: "36. Naga Giok Kaisar",    ikonKanan: "🐲", classCss: "sbd-border-36", avatarCss: "av-frame-36" },
+    { id: "b37", no: 37, tier: "Legendary", harga: 1000000, nama: "37. Gerhana Matahari",    ikonKanan: "🌑", classCss: "sbd-border-37", avatarCss: "av-frame-37" },
+
+    // TAMBAHAN TIER 5: THEME (500.000 Coin) - Anime, Game, & Retro
+    { id: "b38", no: 38, tier: "Theme",     harga: 500000,  nama: "38. Shadow Monarch (SL)", ikonKanan: "🗡️", classCss: "sbd-border-38", avatarCss: "av-frame-38" },
+    { id: "b39", no: 39, tier: "Theme",     harga: 500000,  nama: "39. Soul Reaper (Bleach)",ikonKanan: "🌙", classCss: "sbd-border-39", avatarCss: "av-frame-39" },
+    { id: "b40", no: 40, tier: "Theme",     harga: 500000,  nama: "40. Plus Ultra (MHA)",    ikonKanan: "⚡", classCss: "sbd-border-40", avatarCss: "av-frame-40" },
+    { id: "b41", no: 41, tier: "Theme",     harga: 500000,  nama: "41. Egoist (Blue Lock)",  ikonKanan: "⚽", classCss: "sbd-border-41", avatarCss: "av-frame-41" },
+    { id: "b42", no: 42, tier: "Theme",     harga: 500000,  nama: "42. Poké-Trainer",        ikonKanan: "🔴", classCss: "sbd-border-42", avatarCss: "av-frame-42" },
+    { id: "b43", no: 43, tier: "Theme",     harga: 500000,  nama: "43. Celestia Stars",      ikonKanan: "✨", classCss: "sbd-border-43", avatarCss: "av-frame-43" },
+    { id: "b44", no: 44, tier: "Theme",     harga: 500000,  nama: "44. Pixel Diamond Craft", ikonKanan: "⛏️", classCss: "sbd-border-44", avatarCss: "av-frame-44" },
+    { id: "b45", no: 45, tier: "Theme",     harga: 500000,  nama: "45. Retro Synthwave 80s", ikonKanan: "🕶️", classCss: "sbd-border-45", avatarCss: "av-frame-45" },
+
+    // TIER 6: SEASON LIMITED (1.500.000 Coin) - Edisi Musiman Eksklusif (Kontrol Pause/Buka oleh Admin)
+    { id: "b46", no: 46, tier: "Season",    harga: 1500000, nama: "46. Natal (Miracle Noel)",      ikonKanan: "🎄", classCss: "sbd-border-46", avatarCss: "av-frame-46" },
+    { id: "b47", no: 47, tier: "Season",    harga: 1500000, nama: "47. Kathina (Sacred Lotus)",    ikonKanan: "🪷", classCss: "sbd-border-47", avatarCss: "av-frame-47" },
+    { id: "b48", no: 48, tier: "Season",    harga: 1500000, nama: "48. Imlek (Imperial Lunar)",    ikonKanan: "🏮", classCss: "sbd-border-48", avatarCss: "av-frame-48" },
+    { id: "b49", no: 49, tier: "Season",    harga: 1500000, nama: "49. Lebaran (Eid Crescent)",    ikonKanan: "🌙", classCss: "sbd-border-49", avatarCss: "av-frame-49" },
+    { id: "b50", no: 50, tier: "Season",    harga: 1500000, nama: "50. Musim Hujan (Monsoon)",       ikonKanan: "🌧️", classCss: "sbd-border-50", avatarCss: "av-frame-50" },
+    { id: "b51", no: 51, tier: "Season",    harga: 1500000, nama: "51. Musim Kemarau (Solstice)",    ikonKanan: "☀️", classCss: "sbd-border-51", avatarCss: "av-frame-51" },
+    { id: "b52", no: 52, tier: "Season",    harga: 1500000, nama: "52. Musim Ujian (Exam Overdrive)",ikonKanan: "📝", classCss: "sbd-border-52", avatarCss: "av-frame-52" },
+    { id: "b53", no: 53, tier: "Season",    harga: 1500000, nama: "53. Musim Liburan (Tropical)",    ikonKanan: "🏖️", classCss: "sbd-border-53", avatarCss: "av-frame-53" },
+    { id: "b54", no: 54, tier: "Season",    harga: 1500000, nama: "54. Waisak (Bodhi Lanterns)",     ikonKanan: "☸️", classCss: "sbd-border-54", avatarCss: "av-frame-54" },
+    { id: "b55", no: 55, tier: "Season",    harga: 1500000, nama: "55. Kemerdekaan (Garuda 17)",     ikonKanan: "🇮🇩", classCss: "sbd-border-55", avatarCss: "av-frame-55" },
+    { id: "b56", no: 56, tier: "Season",    harga: 1500000, nama: "56. Tahun Baru (Fireworks)",      ikonKanan: "🎆", classCss: "sbd-border-56", avatarCss: "av-frame-56" },
+    { id: "b57", no: 57, tier: "Season",    harga: 1500000, nama: "57. Classmeeting (Arena Juara)",  ikonKanan: "🏆", classCss: "sbd-border-57", avatarCss: "av-frame-57" },
+    { id: "b58", no: 58, tier: "Season",    harga: 1500000, nama: "58. Musim Praktikum (Bio-Lab)",   ikonKanan: "🧪", classCss: "sbd-border-58", avatarCss: "av-frame-58" },
+    { id: "b59", no: 59, tier: "Season",    harga: 1500000, nama: "59. Musim Olimpiade (OSN Apex)",  ikonKanan: "🥇", classCss: "sbd-border-59", avatarCss: "av-frame-59" },
+    { id: "b60", no: 60, tier: "Season",    harga: 1500000, nama: "60. Hari Guru (Lentera Ilmu)",    ikonKanan: "📚", classCss: "sbd-border-60", avatarCss: "av-frame-60" },
+    { id: "b61", no: 61, tier: "Season",    harga: 1500000, nama: "61. Kenaikan Kelas (Level Up!)",  ikonKanan: "🎓", classCss: "sbd-border-61", avatarCss: "av-frame-61" },
+    { id: "b62", no: 62, tier: "Season",    harga: 1500000, nama: "62. Malam Halloween (Phantom)",   ikonKanan: "🎃", classCss: "sbd-border-62", avatarCss: "av-frame-62" },
+    { id: "b63", no: 63, tier: "Season",    harga: 1500000, nama: "63. Musim Semi (Sakura Drift)",   ikonKanan: "🌸", classCss: "sbd-border-63", avatarCss: "av-frame-63" }
 ];
 
 window.cariDataBorderById = function(borderId) {
@@ -1681,6 +1762,7 @@ window.pastikanAreaShopDiProfilAda = function() {
                 '<button type="button" class="shop-tier-btn" onclick="window.renderIsiShopBorder(\'Special\', this)">🔮 Special (50rb)</button>' +
                 '<button type="button" class="shop-tier-btn" onclick="window.renderIsiShopBorder(\'Theme\', this)">🎌 Theme (500rb)</button>' +
                 '<button type="button" class="shop-tier-btn" onclick="window.renderIsiShopBorder(\'Legendary\', this)">🐉 Legendary (1jt)</button>' +
+                '<button type="button" class="shop-tier-btn is-season-tab" onclick="window.renderIsiShopBorder(\'Season\', this)">✨ Season (1,5jt)</button>' +
             '</div>' +
             '<div id="shop-border-list" style="display:grid; grid-template-columns:1fr; gap:12px; max-height:310px; overflow-y:auto; padding:4px;"></div>' +
         '</div>';
@@ -1693,12 +1775,194 @@ window.pastikanAreaShopDiProfilAda = function() {
     }
 };
 
+// =========================================================================
+// MESIN KONTROL PENJUALAN BORDER SEASON (PAUSE / BUKA OLEH ADMIN)
+// =========================================================================
+window.seasonBorderSalesConfig = window.seasonBorderSalesConfig || {};
+window._seasonConfigLoaded = false;
+
+window.dapatkanCacheKeySeasonConfig = function() {
+    let guru = (window.guruAktif || sessionStorage.getItem('guruTarget') || 'mahardika').trim().toLowerCase();
+    return 'season_border_cfg_' + guru;
+};
+
+window.ambilSemuaBorderSeason = function() {
+    return window.KATALOG_BORDER_SHOP.filter(function(item) {
+        return item.tier === 'Season';
+    });
+};
+
+window.apakahBorderSeasonSedangDijual = function(borderId) {
+    let item = window.cariDataBorderById(borderId);
+    if (!item || item.tier !== 'Season') return true;
+
+    if (!window._seasonConfigLoaded) {
+        try {
+            let raw = localStorage.getItem(window.dapatkanCacheKeySeasonConfig());
+            if (raw) {
+                let parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    window.seasonBorderSalesConfig = Object.assign({}, parsed, window.seasonBorderSalesConfig);
+                }
+            }
+        } catch (e) {}
+    }
+
+    // Jika bernilai false -> penjualan dijeda oleh Admin. Default true (siap dijual hingga Admin menekan Pause)
+    if (window.seasonBorderSalesConfig && window.seasonBorderSalesConfig[borderId] === false) {
+        return false;
+    }
+    return true;
+};
+
+window.muatKonfigBorderSeasonDariServer = function(forceRefresh, onDone) {
+    let guru = (window.guruAktif || sessionStorage.getItem('guruTarget') || 'mahardika').trim().toLowerCase();
+    let pathDB = 'data_guru/' + guru + '/admin_season_border_config';
+
+    if (typeof window.bacaDataRestFirebase !== 'function') {
+        if (onDone) onDone();
+        return;
+    }
+
+    window.bacaDataRestFirebase(pathDB, function(val) {
+        if (val && typeof val === 'object') {
+            window.seasonBorderSalesConfig = val;
+            try {
+                localStorage.setItem(window.dapatkanCacheKeySeasonConfig(), JSON.stringify(val));
+            } catch (e) {}
+        }
+        window._seasonConfigLoaded = true;
+        if (onDone) onDone();
+    }, function() {
+        window._seasonConfigLoaded = true;
+        if (onDone) onDone();
+    }, { forceRefresh: Boolean(forceRefresh), ttlMs: forceRefresh ? 0 : 25000 });
+};
+
+window.simpanKonfigBorderSeasonKeServer = function() {
+    let guru = (window.guruAktif || sessionStorage.getItem('guruTarget') || 'mahardika').trim().toLowerCase();
+    let pathDB = 'data_guru/' + guru + '/admin_season_border_config';
+    try {
+        localStorage.setItem(window.dapatkanCacheKeySeasonConfig(), JSON.stringify(window.seasonBorderSalesConfig || {}));
+    } catch (e) {}
+    if (typeof window.tulisDataRestFirebase === 'function') {
+        window.tulisDataRestFirebase(pathDB, window.seasonBorderSalesConfig || {}, 'PUT');
+    }
+};
+
+window.toggleStatusJualBorderSeason = function(borderId) {
+    let sedangDijual = window.apakahBorderSeasonSedangDijual(borderId);
+    window.seasonBorderSalesConfig[borderId] = !sedangDijual;
+    window._seasonConfigLoaded = true;
+    window.simpanKonfigBorderSeasonKeServer();
+    window.renderModalKontrolBorderSeason();
+    if (window.activeShopTier === 'Season') {
+        window.renderIsiShopBorder('Season');
+    }
+};
+
+window.setSemuaStatusBorderSeason = function(statusAktif) {
+    window.ambilSemuaBorderSeason().forEach(function(item) {
+        window.seasonBorderSalesConfig[item.id] = Boolean(statusAktif);
+    });
+    window._seasonConfigLoaded = true;
+    window.simpanKonfigBorderSeasonKeServer();
+    window.renderModalKontrolBorderSeason();
+    if (window.activeShopTier === 'Season') {
+        window.renderIsiShopBorder('Season');
+    }
+};
+
+window.bukaModalKontrolBorderSeason = function() {
+    let modal = document.getElementById('modal-kontrol-border-season');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-kontrol-border-season';
+        modal.className = 'modal-overlay';
+        modal.onclick = function(e) {
+            if (e.target === modal) window.tutupModal('modal-kontrol-border-season');
+        };
+        modal.innerHTML =
+            '<div class="modal-box season-admin-modal-box">' +
+                '<div class="modal-header season-admin-header">' +
+                    '<div>' +
+                        '<h3 style="margin:0;">✨ Kontrol Penjualan Border Season (1.500.000 Coin)</h3>' +
+                        '<div style="font-size:11.5px; color:#A7FFF3; margin-top:2px;">Pause atau buka penjualan tiap edisi musiman. Siswa yang sudah membeli tetap bisa memakainya kapan saja.</div>' +
+                    '</div>' +
+                    '<button type="button" class="close-btn" onclick="window.tutupModal(\'modal-kontrol-border-season\')">✕</button>' +
+                '</div>' +
+                '<div class="modal-body season-admin-body">' +
+                    '<div class="season-admin-topbar">' +
+                        '<span id="season-admin-summary" style="font-size:12px; font-weight:800; color:#060608;">Memuat status penjualan...</span>' +
+                        '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                            '<button type="button" class="aws-quick-btn is-danger-soft" onclick="window.setSemuaStatusBorderSeason(false)">⏸️ Pause Semua</button>' +
+                            '<button type="button" class="aws-quick-btn is-primary" onclick="window.setSemuaStatusBorderSeason(true)">▶️ Buka Semua</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div id="season-admin-list" class="season-admin-list"></div>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(modal);
+    }
+
+    window.bukaModal('modal-kontrol-border-season');
+    window.renderModalKontrolBorderSeason();
+    window.muatKonfigBorderSeasonDariServer(true, function() {
+        window.renderModalKontrolBorderSeason();
+    });
+};
+
+window.renderModalKontrolBorderSeason = function() {
+    let listEl = document.getElementById('season-admin-list');
+    let sumEl = document.getElementById('season-admin-summary');
+    if (!listEl) return;
+
+    let items = window.ambilSemuaBorderSeason();
+    let aktifCount = 0;
+    let html = '';
+
+    items.forEach(function(item) {
+        let isOpen = window.apakahBorderSeasonSedangDijual(item.id);
+        if (isOpen) aktifCount++;
+
+        let avatarHtml = window.buatHTMLBingkaiAvatar('', item.id, 46);
+        let badgeStatus = isOpen
+            ? '<span class="season-sale-pill is-open">🟢 SEDANG DIJUAL</span>'
+            : '<span class="season-sale-pill is-paused">⏸️ DIJEDA (PAUSED)</span>';
+
+        let btnToggle = isOpen
+            ? '<button type="button" class="season-toggle-btn is-pause" onclick="window.toggleStatusJualBorderSeason(\'' + item.id + '\')">⏸️ Pause Penjualan</button>'
+            : '<button type="button" class="season-toggle-btn is-resume" onclick="window.toggleStatusJualBorderSeason(\'' + item.id + '\')">▶️ Buka Penjualan</button>';
+
+        html +=
+            '<div class="sbd-banner-frame sbd-tier-season ' + item.classCss + '" style="padding:14px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">' +
+                '<div style="display:flex; align-items:center; gap:14px; z-index:2;">' +
+                    avatarHtml +
+                    '<div>' +
+                        '<div class="shop-card-title" style="font-weight:900; font-size:14.5px;">' + item.nama + ' ' + item.ikonKanan + '</div>' +
+                        '<div class="shop-card-sub" style="font-size:11.5px; font-weight:700; margin-top:2px;">🪙 ' + item.harga.toLocaleString('id-ID') + ' Coin • Limited Edition</div>' +
+                        '<div style="margin-top:5px;">' + badgeStatus + '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="z-index:2; flex-shrink:0;">' + btnToggle + '</div>' +
+            '</div>';
+    });
+
+    if (sumEl) {
+        sumEl.innerText = '📊 Status: ' + aktifCount + ' Aktif Dijual • ' + (items.length - aktifCount) + ' Dijeda (Paused)';
+    }
+    listEl.innerHTML = html;
+};
+
 window.toggleBukaTutupShopProfil = function() {
     let drawer = document.getElementById('profil-shop-drawer');
     if (!drawer) return;
     if (drawer.style.display === 'none') {
         drawer.style.display = 'block';
         window.renderIsiShopBorder('Standard');
+        window.muatKonfigBorderSeasonDariServer(false, function() {
+            if (window.activeShopTier === 'Season') window.renderIsiShopBorder('Season');
+        });
     } else {
         drawer.style.display = 'none';
     }
@@ -1714,6 +1978,14 @@ window.renderIsiShopBorder = function(tierFilter, btnEl) {
         btnEl.classList.add('active');
     }
 
+    if (window.activeShopTier === 'Season' && !window._seasonRefreshInFlight) {
+        window._seasonRefreshInFlight = true;
+        window.muatKonfigBorderSeasonDariServer(false, function() {
+            window._seasonRefreshInFlight = false;
+            if (window.activeShopTier === 'Season') window.renderIsiShopBorder('Season');
+        });
+    }
+
     let listEl = document.getElementById('shop-border-list');
     if (!listEl) return;
 
@@ -1726,24 +1998,49 @@ window.renderIsiShopBorder = function(tierFilter, btnEl) {
     let owned = Array.isArray(lb.ownedBorders) ? lb.ownedBorders : (lb.ownedBorders ? Object.values(lb.ownedBorders) : []);
     let equipped = lb.equippedBorder || "";
     let namaTampil = lb.namaPanggilan || lb.namaLengkap || uName;
+    let isAdminUser = (sessionStorage.getItem("statusLogin") === "admin");
 
     let items = window.KATALOG_BORDER_SHOP.filter(function(item) {
         return item.tier === window.activeShopTier;
     });
 
     let html = '';
+    if (window.activeShopTier === 'Season') {
+        html +=
+            '<div class="season-shop-banner">' +
+                '<span>✨ <b>Edisi Musiman Terbatas</b> — Hanya dijual pada momen tertentu. Border yang sudah dibeli tetap bisa dipakai selamanya!</span>' +
+                (isAdminUser ? '<button type="button" onclick="window.bukaModalKontrolBorderSeason()" style="background:#060608; color:#00E1FF; border:1px solid #00E1FF; padding:4px 10px; border-radius:14px; font-size:11px; font-weight:800; cursor:pointer;">⚙️ Atur Pause</button>' : '') +
+            '</div>';
+    }
+
     items.forEach(function(item) {
         let isOwned = owned.includes(item.id);
         let isEquipped = (equipped === item.id);
+        let isSeason = (item.tier === 'Season');
+        let sedangDijual = isSeason ? window.apakahBorderSeasonSedangDijual(item.id) : true;
         let hargaStr = item.harga.toLocaleString('id-ID') + ' Coin';
 
         let btnAksi = '';
         if (isEquipped) {
             btnAksi = '<button type="button" onclick="window.lepasBorderProfil()" style="background:#64748b; color:white; border:none; padding:6px 12px; border-radius:16px; font-size:11px; font-weight:bold; cursor:pointer;">✓ Terpasang (Lepas)</button>';
         } else if (isOwned) {
+            // Siswa yang sudah membeli TETAP BISA MEMAKAI meski penjualan sedang di-pause!
             btnAksi = '<button type="button" onclick="window.pasangBorderProfil(\'' + item.id + '\')" style="background:#27ae60; color:white; border:none; padding:6px 14px; border-radius:16px; font-size:11px; font-weight:bold; cursor:pointer;">Pasang</button>';
+        } else if (isSeason && !sedangDijual) {
+            btnAksi = '<button type="button" disabled style="background:rgba(15,23,42,0.78); color:#cbd5e1; border:1px solid rgba(255,255,255,0.28); padding:6px 12px; border-radius:16px; font-size:11px; font-weight:800; cursor:not-allowed;">⏸️ Dijeda</button>';
         } else {
             btnAksi = '<button type="button" onclick="window.beliBorderDiShop(\'' + item.id + '\')" style="background:#0b3954; color:#f1c40f; border:1px solid #f1c40f; padding:6px 12px; border-radius:16px; font-size:11px; font-weight:800; cursor:pointer;">🪙 Beli (' + hargaStr + ')</button>';
+        }
+
+        let extraTag = '';
+        if (isSeason) {
+            if (isOwned && !sedangDijual) {
+                extraTag = ' • <span style="color:#fef08a;">🎖️ Koleksi Terbatas Dimiliki</span>';
+            } else if (!sedangDijual) {
+                extraTag = ' • <span style="color:#fca5a5;">⏸️ Penjualan Dijeda</span>';
+            } else {
+                extraTag = ' • <span style="color:#74F9FE;">✨ Event Aktif</span>';
+            }
         }
 
         let avatarHtml = window.buatHTMLBingkaiAvatar(lb.foto, item.id, 44);
@@ -1754,8 +2051,8 @@ window.renderIsiShopBorder = function(tierFilter, btnEl) {
                 '<div style="display:flex; align-items:center; gap:12px; z-index:2;">' +
                     avatarHtml +
                     '<div>' +
-                        '<div style="font-weight:800; font-size:14px; color:#1e293b;">' + namaTampil + ' <span style="font-size:14px;">' + item.ikonKanan + '</span></div>' +
-                        '<div style="font-size:11px; font-weight:700; color:#334155;">' + item.nama + ' • ' + item.tier + '</div>' +
+                        '<div class="shop-card-title" style="font-weight:800; font-size:14px; color:#1e293b;">' + namaTampil + ' <span style="font-size:14px;">' + item.ikonKanan + '</span></div>' +
+                        '<div class="shop-card-sub" style="font-size:11px; font-weight:700; color:#334155;">' + item.nama + ' • ' + item.tier + extraTag + '</div>' +
                     '</div>' +
                 '</div>' +
                 '<div style="z-index:2; flex-shrink:0;">' + btnAksi + '</div>' +
@@ -1787,6 +2084,11 @@ window.beliBorderDiShop = function(borderId) {
         return;
     }
 
+    // Validasi kunci penjualan khusus Border Season
+    if (item.tier === 'Season' && !window.apakahBorderSeasonSedangDijual(borderId)) {
+        return alert('⏸️ Penjualan border edisi Season "' + item.nama + '" sedang dijeda oleh Guru.\n\nNantikan momen event berikutnya saat penjualannya dibuka kembali!');
+    }
+
     let saldoCoin = (typeof window.ambilCoinSiswa === "function")
         ? window.ambilCoinSiswa(cleanKey)
         : (Number(lb.coin !== undefined ? lb.coin : (lb.xpTersedia !== undefined ? lb.xpTersedia : lb.xp)) || 0);
@@ -1800,7 +2102,6 @@ window.beliBorderDiShop = function(borderId) {
         return;
     }
 
-    // Potong Coin di memori dulu (skipSave = true) agar Coin & Border terkirim dalam 1 paket PUT yang sama
     if (typeof window.gunakanCoinSiswa === "function") {
         if (!window.gunakanCoinSiswa(item.harga, "beli_border_" + borderId, true)) return;
     } else {
@@ -1808,7 +2109,6 @@ window.beliBorderDiShop = function(borderId) {
         lb.xpTersedia = lb.coin;
     }
 
-    // Pastikan mengambil referensi objek terbaru setelah pemotongan Coin
     lb = (typeof window.pastikanStrukturDualXPDanPet === "function")
         ? window.pastikanStrukturDualXPDanPet(cleanKey)
         : lb;
@@ -1820,12 +2120,10 @@ window.beliBorderDiShop = function(borderId) {
     }
     lb.equippedBorder = borderId;
 
-    // 1x Simpan Atomic ke Firebase (Coin terpotong + Border dimiliki tersimpan serentak)
     if (typeof window.simpanLeaderboardSiswaKeDB === "function") {
         window.simpanLeaderboardSiswaKeDB(cleanKey, lb);
     }
 
-    // Catat bukti pembelian ke History siswa
     if (typeof window.catatRiwayatAktivitasSiswa === "function") {
         let sisaCoin = Number(lb.coin !== undefined ? lb.coin : lb.xpTersedia) || 0;
         window.catatRiwayatAktivitasSiswa(
@@ -1873,6 +2171,9 @@ if (!window._baseBukaModalProfilSiswa) {
 window.bukaModalProfilSiswa = function() {
     if (window._baseBukaModalProfilSiswa) window._baseBukaModalProfilSiswa();
     window.pastikanAreaShopDiProfilAda();
+    if (typeof window.pastikanAreaStreakDanMisiDiProfilAda === "function") {
+        window.pastikanAreaStreakDanMisiDiProfilAda();
+    }
     if (typeof window.pastikanAreaHistoryDiProfilAda === "function") {
         window.pastikanAreaHistoryDiProfilAda();
     }
@@ -1974,6 +2275,62 @@ window.adminHapusFotoSiswa = function(uKey) {
     }
 };
 
+window.hitungStreakPublikSiswa = function(siswa) {
+    if (!siswa || !siswa.misiHarian || typeof siswa.misiHarian !== "object") {
+        return { aktif: 0, rekor: 0, frozen: false };
+    }
+    let m = siswa.misiHarian;
+    let hariIni = (typeof window.dapatkanTanggalLokalYYYYMMDD === "function") ? window.dapatkanTanggalLokalYYYYMMDD(0) : "";
+    let rawStreak = Number(m.streak) || 0;
+    let rekor = Math.max(rawStreak, Number(m.bestStreak) || 0);
+    if (rawStreak <= 0 || !m.lastStreakDate || !hariIni) {
+        return { aktif: 0, rekor: rekor, frozen: false };
+    }
+
+    let selisih = (typeof window.hitungSelisihHariTanggal === "function")
+        ? Math.max(0, window.hitungSelisihHariTanggal(m.lastStreakDate, hariIni))
+        : 0;
+
+    // Batas mutlak: jika sudah lebih dari 4 hari sejak terakhir streak aktif, streak beku otomatis hilang
+    if (selisih > 4) {
+        return { aktif: 0, rekor: rekor, frozen: false };
+    }
+
+    if (m.isFrozen) {
+        let gapLogin = (m.lastLoginDate && typeof window.hitungSelisihHariTanggal === "function")
+            ? Math.max(0, window.hitungSelisihHariTanggal(m.lastLoginDate, hariIni))
+            : selisih;
+        let totalMiss = Math.max(1, Number(m.freezeMissedDays) || 1) + Math.max(0, gapLogin - 1);
+        if (gapLogin > 4 || totalMiss >= 4) {
+            return { aktif: 0, rekor: rekor, frozen: false };
+        }
+        return { aktif: rawStreak, rekor: rekor, frozen: true };
+    }
+
+    if (selisih <= 1) return { aktif: rawStreak, rekor: rekor, frozen: false };
+    return { aktif: rawStreak, rekor: rekor, frozen: true };
+};
+
+window.buatBadgeStreakLeaderboard = function(siswa) {
+    let st = window.hitungStreakPublikSiswa(siswa);
+    let hari = st.aktif;
+    let tip = (st.frozen ? "Streak Freeze (Beku): " : "Login Streak Aktif: ") + hari + " Hari" + (st.rekor > 0 ? (" • Rekor Terbaik: " + st.rekor + " Hari") : "");
+
+    if (st.frozen && hari >= 1) {
+        return '<span class="lb-streak-pill" style="background:#e0f2fe; color:#0369a1; border:1px solid #38bdf8;" title="' + tip + '">❄️ ' + hari + ' Hari (Beku)</span>';
+    }
+    if (hari >= 30) {
+        return '<span class="lb-streak-pill is-blue-flame" title="' + tip + '">🔥 ' + hari + ' Hari</span>';
+    }
+    if (hari >= 7) {
+        return '<span class="lb-streak-pill is-hot-flame" title="' + tip + '">🔥 ' + hari + ' Hari</span>';
+    }
+    if (hari >= 1) {
+        return '<span class="lb-streak-pill is-warm-flame" title="' + tip + '">🔥 ' + hari + ' Hari</span>';
+    }
+    return '<span class="lb-streak-pill is-zero-flame" title="' + tip + '">🔥 0 Hari</span>';
+};
+
 window.renderTabelLeaderboard = function() {
     let container = document.getElementById('leaderboard-list-container');
     if (!container) return;
@@ -2026,10 +2383,9 @@ window.renderTabelLeaderboard = function() {
         let namaPanggilan = (siswa.namaPanggilan || "").trim();
         let namaUtama = namaPanggilan || namaAsli;
 
-        // Nama lengkap dienter ke bawah nama panggilan
         let htmlNamaLengkapBawah = "";
         if (namaPanggilan && namaAsli && namaPanggilan.toLowerCase() !== namaAsli.toLowerCase()) {
-            htmlNamaLengkapBawah = '<div style="font-size:12px; font-weight:600; color:#475569; margin-top:1px; line-height:1.3;">(' + namaAsli + ')</div>';
+            htmlNamaLengkapBawah = '<div class="lb-card-subname" style="font-size:12px; font-weight:600; color:#475569; margin-top:1px; line-height:1.3;">(' + namaAsli + ')</div>';
         }
 
         let statSoal = siswa.statSoal || { PG: 0, PGK: 0, IS: 0, Essay: 0 };
@@ -2051,24 +2407,25 @@ window.renderTabelLeaderboard = function() {
         let isSelf = (uKeySafe.toLowerCase() === currentUsername);
         let isAdminViewer = (sessionStorage.getItem("statusLogin") === "admin") || (typeof window.isAdminSession === "function" && window.isAdminSession());
 
-        // Deteksi apakah siswa sedang aktif di web (Online jika isSelf, atau isOnline=true & aktif dalam 3 menit terakhir)
         let lastActMs = Number(siswa.lastActive) || 0;
         let isCurrentlyOnline = isSelf || (Boolean(siswa.isOnline) && (Date.now() - lastActMs < 180000));
 
-        // 1. Indikator Online / Offline untuk SELURUH SISWA
+        // 1. Indikator Online / Offline & Api Streak Publik untuk Semua Orang
         let badgeOnlinePublicHtml = isCurrentlyOnline
             ? '<span style="display:inline-flex; align-items:center; gap:4px; background:#dcfce7; color:#15803d; border:1px solid #86efac; padding:1px 8px; border-radius:12px; font-size:10px; font-weight:800;">🟢 Online</span>'
             : '<span style="display:inline-flex; align-items:center; gap:4px; background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1; padding:1px 8px; border-radius:12px; font-size:10px; font-weight:700;">⚪ Offline</span>';
 
-        // 2. Tulisan di atas tombol Visit KHUSUS ADMIN (Muncul "Login" jika sedang aktif, atau kapan terakhir login, lengkap dengan jam & menit)
+        let badgeStreakPublicHtml = window.buatBadgeStreakLeaderboard(siswa);
+
+        // 2. Info Login & Alat Tambah XP / Hapus Foto Khusus Admin
         let infoLoginAdminHtml = '';
         let adminToolsHtml = '';
-        
+
         if (isAdminViewer) {
             let waktuTerakhir = siswa.waktuLoginTerakhir || siswa.loginTerakhir || "Belum tercatat";
             if (lastActMs > 0) {
                 let d = new Date(lastActMs);
-                waktuTerakhir = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth()+1).padStart(2, '0') + '/' + d.getFullYear() + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+                waktuTerakhir = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
             }
 
             if (isCurrentlyOnline) {
@@ -2077,9 +2434,8 @@ window.renderTabelLeaderboard = function() {
                 infoLoginAdminHtml = '<div style="font-size:10px; font-weight:700; color:#475569; background:rgba(255,255,255,0.85); border:1px solid #cbd5e1; padding:2px 8px; border-radius:8px; white-space:nowrap;">🕒 Login: ' + waktuTerakhir + '</div>';
             }
 
-            // Alat Tambah XP & Hapus Foto Profil (Khusus Admin) - Diposisikan Kanan Atas
-            adminToolsHtml = 
-                '<div style="position:absolute; top:12px; right:12px; display:flex; gap:6px; align-items:center; z-index:10; background:rgba(255,255,255,0.9); padding:4px; border-radius:6px; box-shadow:0 2px 4px rgba(0,0,0,0.05);">' +
+            adminToolsHtml =
+                '<div style="position:absolute; top:12px; right:12px; display:flex; gap:6px; align-items:center; z-index:10; background:rgba(255,255,255,0.92); padding:4px; border-radius:6px; box-shadow:0 2px 4px rgba(0,0,0,0.08);">' +
                     '<input type="number" id="inp-add-xp-' + uKeySafe + '" placeholder="+XP/Coin" style="width:75px; font-size:10px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:4px; font-family:\'Poppins\', sans-serif; font-weight:bold; outline:none;">' +
                     '<button type="button" onclick="window.adminTambahXPSiswa(\'' + uKeySafe + '\')" style="background:#27ae60; color:white; border:none; padding:4px 8px; border-radius:4px; font-size:10px; font-weight:bold; cursor:pointer; transition:0.2s;" onmouseover="this.style.background=\'#219653\'" onmouseout="this.style.background=\'#27ae60\'">➕ Tambah</button>' +
                     '<button type="button" onclick="window.adminHapusFotoSiswa(\'' + uKeySafe + '\')" style="background:#e74c3c; color:white; border:none; padding:4px 8px; border-radius:4px; font-size:10px; font-weight:bold; cursor:pointer; transition:0.2s;" onmouseover="this.style.background=\'#c0392b\'" onmouseout="this.style.background=\'#e74c3c\'">🗑️ Foto</button>' +
@@ -2094,24 +2450,24 @@ window.renderTabelLeaderboard = function() {
         '<div class="' + classBorder + '" style="display:flex; align-items:flex-start; gap:12px; ' + styleDefault + ' padding:14px 15px; border-radius:12px; position:relative;">' +
             adminToolsHtml +
             '<div style="display:flex; align-items:center; gap:10px; flex-shrink:0; z-index:2; margin-top:2px;">' +
-                '<div style="font-size:20px; font-weight:900; color:' + (i < 3 ? '#d35400' : '#64748b') + '; width:24px; text-align:center;">' + medali + '</div>' +
+                '<div class="lb-card-rank" style="font-size:20px; font-weight:900; color:' + (i < 3 ? '#d35400' : '#64748b') + '; width:24px; text-align:center;">' + medali + '</div>' +
                 avatarHtml +
             '</div>' +
             '<div style="flex:1; min-width:0; z-index:2; display:flex; flex-direction:column; gap:4px;">' +
-                '<div style="font-weight:800; font-size:15px; color:#1e293b; line-height:1.25; word-break:break-word;">' +
+                '<div class="lb-card-name" style="font-weight:800; font-size:15px; color:#1e293b; line-height:1.25; word-break:break-word;">' +
                     namaUtama + ikonOrnamen +
                     htmlNamaLengkapBawah +
                 '</div>' +
                 '<div style="font-size:11px; color:#475569; display:flex; align-items:center; flex-wrap:wrap; gap:5px;">' +
                     '<span style="background:' + lencana.bg + '; color:' + lencana.warna + '; border:1px solid ' + lencana.border + '; padding:1px 7px; border-radius:10px; font-weight:bold;">' + lencana.ikon + ' ' + lencana.nama + '</span>' +
-                    '<span>• <b>' + siswa.kelas + '</b></span>' +
+                    '<span class="lb-card-meta-txt">• <b>' + siswa.kelas + '</b></span>' +
                     badgeOnlinePublicHtml +
+                    badgeStreakPublicHtml +
                 '</div>' +
-                '<!-- Jumlah XP, Soal Selesai, Info Login Admin, & Tombol Visit -->' +
-                '<div style="display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:4px; padding-top:6px; border-top:1px dashed rgba(100,116,139,0.25);">' +
+                '<div style="display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:4px; padding-top:6px; border-top:1px dashed rgba(100,116,139,0.28);">' +
                     '<div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;">' +
-                        '<span style="font-size:20px; font-weight:900; color:#0b3954; font-family:\'Bebas Neue\', sans-serif; letter-spacing:0.5px;">' + xpTotalSiswa.toLocaleString('id-ID') + ' XP</span>' +
-                        '<span style="font-size:11px; color:#475569; font-weight:bold;">🔥 ' + totalDikerjakan + ' Soal Selesai</span>' +
+                        '<span class="lb-card-xp" style="font-size:20px; font-weight:900; color:#0b3954; font-family:\'Bebas Neue\', sans-serif; letter-spacing:0.5px;">' + xpTotalSiswa.toLocaleString('id-ID') + ' XP</span>' +
+                        '<span class="lb-card-soal" style="font-size:11px; color:#475569; font-weight:bold;">📝 ' + totalDikerjakan + ' Soal Selesai</span>' +
                     '</div>' +
                     '<div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px;">' +
                         infoLoginAdminHtml +
@@ -2212,6 +2568,10 @@ window.gunakanCoinSiswa = function(hargaCoin, keperluan, skipSave) {
     lb.coin = Math.max(0, lb.coin - biaya);
     lb.xpTersedia = lb.coin;
 
+    if (String(keperluan || "").indexOf("beli_border") !== 0 && typeof window.catatProgresMisiHarian === "function") {
+        window.catatProgresMisiHarian("shop_myworld", 1, true);
+    }
+
     if (!skipSave && typeof window.simpanLeaderboardSiswaKeDB === "function") {
         window.simpanLeaderboardSiswaKeDB(cleanKey, lb);
     }
@@ -2271,13 +2631,16 @@ window.masterTambahXPSiswa = function(jumlahPoin, sumber, rincianSoalArr) {
         });
     }
 
-    // Otomatis catat progres Misi Harian menumpang pada satu kali simpan DB yang sama
+    // Otomatis catat progres Misi Harian & Pencairan Streak Freeze dalam 1 kali simpan DB
     if (typeof window.catatProgresMisiHarian === "function") {
         if (sumber === "checkin_harian") {
             window.catatProgresMisiHarian("checkin", 1, true);
         }
-        if (jmlSoalBenarBaru > 0 && String(sumber || "").indexOf("misi_harian") === -1) {
+        if (jmlSoalBenarBaru > 0 && String(sumber || "").indexOf("misi_harian") === -1 && String(sumber || "").indexOf("streak_milestone") === -1) {
             window.catatProgresMisiHarian("soal", jmlSoalBenarBaru, true);
+            if (typeof window.tambahProgresCairkanStreakFreeze === "function") {
+                window.tambahProgresCairkanStreakFreeze(jmlSoalBenarBaru, true);
+            }
         }
     }
 
@@ -2846,40 +3209,90 @@ setInterval(function() {
 }, 3000);
 
 // =========================================================================
-// 9. MODUL MISI HARIAN & LOGIN STREAK SISWA (0 EXTRA FIREBASE READS)
+// 9. MODUL STREAK FREEZE, MILESTONE STREAK, & MISI HARIAN (BELAJAR + MY WORLD)
 // =========================================================================
 window.KONFIG_MISI_HARIAN = [
     {
         id: "checkin",
+        kategori: "Belajar",
         ikon: "😊",
         judul: "Check-in Perasaan Hari Ini",
         deskripsi: "Ceritakan kabarmu lewat tombol Check-in di header.",
         target: 1,
-        hadiah: 30,
+        hadiahXP: 100,
+        hadiahCoin: 150,
         aksiTeks: "Check-in",
-        aksiFn: "window.tutupModal('modal-misi-harian'); window.bukaModalCheckinSiswa();"
+        aksiFn: "window.tutupModal('modal-misi-harian'); window.tutupModal('modal-profil-siswa'); window.bukaModalCheckinSiswa();"
     },
     {
         id: "soal",
+        kategori: "Belajar",
         ikon: "🧠",
         judul: "Jawab Benar 10 Soal",
-        deskripsi: "Kerjakan Latihan Mandiri, Kuis Materi, atau Ujian.",
+        deskripsi: "Kerjakan soal benar di Latihan Mandiri, Kuis Materi, atau Ujian.",
         target: 10,
-        hadiah: 80,
+        hadiahXP: 200,
+        hadiahCoin: 300,
         aksiTeks: "Latihan",
-        aksiFn: "window.tutupModal('modal-misi-harian'); window.bukaModal('modal-enter-latihan');"
+        aksiFn: "window.tutupModal('modal-misi-harian'); window.tutupModal('modal-profil-siswa'); window.bukaModal('modal-enter-latihan');"
+    },
+    {
+        id: "visit_myworld",
+        kategori: "My World",
+        ikon: "🌍",
+        judul: "Kunjungi My World",
+        deskripsi: "Buka habitat peliharaanmu di My World hari ini.",
+        target: 1,
+        hadiahXP: 50,
+        hadiahCoin: 150,
+        aksiTeks: "My World",
+        aksiFn: "window.tutupModal('modal-misi-harian'); window.tutupModal('modal-profil-siswa'); if(typeof window.bukaModalMyPet==='function') window.bukaModalMyPet();"
     },
     {
         id: "feed_pet",
+        kategori: "My World",
         ikon: "🍖",
         judul: "Beri Makan Pet 1x",
-        deskripsi: "Rawat peliharaanmu di My Pet Sanctuary.",
+        deskripsi: "Rawat & beri makan peliharaanmu di My World.",
         target: 1,
-        hadiah: 40,
-        aksiTeks: "My Pet",
-        aksiFn: "window.tutupModal('modal-misi-harian'); window.bukaModalMyPet();"
+        hadiahXP: 100,
+        hadiahCoin: 250,
+        aksiTeks: "Beri Makan",
+        aksiFn: "window.tutupModal('modal-misi-harian'); window.tutupModal('modal-profil-siswa'); if(typeof window.bukaModalMyPet==='function') window.bukaModalMyPet();"
+    },
+    {
+        id: "visit_friend",
+        kategori: "My World",
+        ikon: "🏡",
+        judul: "Kunjungi Habitat Teman",
+        deskripsi: "Klik tombol Visit di Leaderboard untuk mengunjungi My World teman.",
+        target: 1,
+        hadiahXP: 80,
+        hadiahCoin: 200,
+        aksiTeks: "Leaderboard",
+        aksiFn: "window.tutupModal('modal-misi-harian'); window.tutupModal('modal-profil-siswa'); window.bukaModal('modal-leaderboard');"
+    },
+    {
+        id: "shop_myworld",
+        kategori: "My World",
+        ikon: "🛍️",
+        judul: "Belanja / Rawat Item My World",
+        deskripsi: "Beli makanan, mainan, atau perlengkapan Pet di My World.",
+        target: 1,
+        hadiahXP: 100,
+        hadiahCoin: 300,
+        aksiTeks: "My World",
+        aksiFn: "window.tutupModal('modal-misi-harian'); window.tutupModal('modal-profil-siswa'); if(typeof window.bukaModalMyPet==='function') window.bukaModalMyPet();"
     }
 ];
+
+window.BONUS_SAPU_BERSIH_MISI = { xp: 500, coin: 1000 };
+
+window.TARGET_SOAL_STREAK_FREEZE = {
+    1: 100,
+    2: 500,
+    3: 1500
+};
 
 window.dapatkanTanggalLokalYYYYMMDD = function(offsetHari) {
     let d = new Date();
@@ -2890,24 +3303,132 @@ window.dapatkanTanggalLokalYYYYMMDD = function(offsetHari) {
     return yyyy + "-" + mm + "-" + dd;
 };
 
+window.hitungSelisihHariTanggal = function(tglAwalStr, tglAkhirStr) {
+    if (!tglAwalStr || !tglAkhirStr) return 999;
+    let p1 = String(tglAwalStr).split("-");
+    let p2 = String(tglAkhirStr).split("-");
+    if (p1.length !== 3 || p2.length !== 3) return 999;
+    let d1 = new Date(parseInt(p1[0], 10), parseInt(p1[1], 10) - 1, parseInt(p1[2], 10));
+    let d2 = new Date(parseInt(p2[0], 10), parseInt(p2[1], 10) - 1, parseInt(p2[2], 10));
+    return Math.round((d2.getTime() - d1.getTime()) / 86400000);
+};
+
+window.hitungHadiahMilestoneStreak = function(milestone) {
+    let m = Number(milestone) || 0;
+    if (m < 10 || m % 10 !== 0) {
+        return { milestone: m, xp: 0, coin: 0, bonus50Coin: 0, totalCoin: 0 };
+    }
+    let petaDasar = {
+        10: 5000,
+        20: 10000,
+        30: 50000,
+        40: 60000,
+        50: 70000,
+        60: 75000,
+        70: 80000
+    };
+    let dasar = (petaDasar[m] !== undefined)
+        ? petaDasar[m]
+        : (80000 + (((m - 70) / 10) * 5000));
+    let bonus50Coin = (m % 50 === 0) ? 100000 : 0;
+    return {
+        milestone: m,
+        xp: dasar,
+        coin: dasar,
+        bonus50Coin: bonus50Coin,
+        totalCoin: dasar + bonus50Coin
+    };
+};
+
+window.ambilDaftarMilestoneSiapKlaim = function(m) {
+    if (!m || m.isFrozen) return [];
+    let streak = Number(m.streak) || 0;
+    let claimedMap = m.claimedMilestones || {};
+    let siap = [];
+    for (let ms = 10; ms <= streak; ms += 10) {
+        if (!claimedMap[String(ms)]) {
+            siap.push(window.hitungHadiahMilestoneStreak(ms));
+        }
+    }
+    return siap;
+};
+
+window.beriHadiahXPdanCoinTerpisah = function(xpTambah, coinTambah, sumber, judulRiwayat) {
+    let stat = sessionStorage.getItem("statusLogin");
+    let rawU = sessionStorage.getItem("username") || "";
+    let cleanKey = window.normalisasiUsernameSiswa ? window.normalisasiUsernameSiswa(rawU) : rawU.trim().toLowerCase();
+    if (stat !== "siswa" || !cleanKey || cleanKey === "sbd" || cleanKey === "tamu" || cleanKey === "mahardika") return false;
+
+    let lb = (typeof window.sinkronkanObjekDualXPDanCoin === "function")
+        ? window.sinkronkanObjekDualXPDanCoin(cleanKey, true)
+        : null;
+    if (!lb) return false;
+
+    let addXP = Math.max(0, Number(xpTambah) || 0);
+    let addCoin = Math.max(0, Number(coinTambah) || 0);
+
+    if (!window.leaderboardLoaded || lb._createdBeforeLoad) {
+        lb._pendingXPDelta = (Number(lb._pendingXPDelta) || 0) + addXP;
+        lb._pendingCoinDelta = (Number(lb._pendingCoinDelta) || 0) + addCoin;
+    }
+
+    lb.xpTotal = (Number(lb.xpTotal) || 0) + addXP;
+    lb.xp = lb.xpTotal;
+    lb.coin = (Number(lb.coin) || 0) + addCoin;
+    lb.xpTersedia = lb.coin;
+
+    if (typeof window.simpanLeaderboardSiswaKeDB === "function") {
+        window.simpanLeaderboardSiswaKeDB(cleanKey, lb);
+    }
+    if (typeof window.perbaruiUIHeaderProfilSiswa === "function") {
+        window.perbaruiUIHeaderProfilSiswa();
+    }
+    if (typeof window.perbaruiTampilanSaldoXPPet === "function") {
+        window.perbaruiTampilanSaldoXPPet();
+    }
+    if (judulRiwayat && typeof window.catatRiwayatAktivitasSiswa === "function") {
+        window.catatRiwayatAktivitasSiswa(
+            "soal",
+            judulRiwayat,
+            "Hadiah: +" + addXP.toLocaleString("id-ID") + " XP & +" + addCoin.toLocaleString("id-ID") + " Coin"
+        );
+    }
+    return true;
+};
+
+window.buatObjekProgresMisiKosong = function() {
+    let p = {};
+    window.KONFIG_MISI_HARIAN.forEach(function(cfg) { p[cfg.id] = 0; });
+    return p;
+};
+
+window.buatObjekClaimedMisiKosong = function() {
+    let c = { all: false };
+    window.KONFIG_MISI_HARIAN.forEach(function(cfg) { c[cfg.id] = false; });
+    return c;
+};
+
 window.ambilAtauInisialisasiMisiSiswa = function(simpanJikaBerubah) {
     let stat = sessionStorage.getItem("statusLogin");
     let rawU = sessionStorage.getItem("username") || "";
     let cleanKey = window.normalisasiUsernameSiswa ? window.normalisasiUsernameSiswa(rawU) : rawU.trim().toLowerCase();
-
     let hariIni = window.dapatkanTanggalLokalYYYYMMDD(0);
-    let kemarin = window.dapatkanTanggalLokalYYYYMMDD(-1);
 
-    // Pratinjau aman jika dibuka oleh Admin
     if (stat === "admin") {
         return {
             isPreviewAdmin: true,
             tanggal: hariIni,
-            streak: 7,
-            bestStreak: 14,
+            streak: 10,
+            bestStreak: 50,
             lastStreakDate: hariIni,
-            progres: { checkin: 1, soal: 6, feed_pet: 0 },
-            claimed: { checkin: false, soal: false, feed_pet: false, all: false }
+            lastLoginDate: hariIni,
+            isFrozen: false,
+            freezeMissedDays: 0,
+            freezeTarget: 0,
+            freezeProgress: 0,
+            claimedMilestones: {},
+            progres: { checkin: 1, soal: 6, visit_myworld: 1, feed_pet: 0, visit_friend: 0, shop_myworld: 0 },
+            claimed: { checkin: false, soal: false, visit_myworld: false, feed_pet: false, visit_friend: false, shop_myworld: false, all: false }
         };
     }
 
@@ -2919,7 +3440,7 @@ window.ambilAtauInisialisasiMisiSiswa = function(simpanJikaBerubah) {
     if (!lb) return null;
 
     let adaPerubahan = false;
-    let streakNaikBaru = false;
+    let notifPesan = "";
 
     if (!lb.misiHarian || typeof lb.misiHarian !== "object") {
         lb.misiHarian = {
@@ -2927,38 +3448,118 @@ window.ambilAtauInisialisasiMisiSiswa = function(simpanJikaBerubah) {
             streak: 0,
             bestStreak: 0,
             lastStreakDate: "",
-            progres: { checkin: 0, soal: 0, feed_pet: 0 },
-            claimed: { checkin: false, soal: false, feed_pet: false, all: false }
+            lastLoginDate: "",
+            isFrozen: false,
+            freezeMissedDays: 0,
+            freezeTarget: 0,
+            freezeProgress: 0,
+            claimedMilestones: {},
+            progres: window.buatObjekProgresMisiKosong(),
+            claimed: window.buatObjekClaimedMisiKosong()
         };
         adaPerubahan = true;
     }
 
     let m = lb.misiHarian;
-    if (!m.progres) m.progres = { checkin: 0, soal: 0, feed_pet: 0 };
-    if (!m.claimed) m.claimed = { checkin: false, soal: false, feed_pet: false, all: false };
+    if (!m.progres) m.progres = window.buatObjekProgresMisiKosong();
+    if (!m.claimed) m.claimed = window.buatObjekClaimedMisiKosong();
+    if (!m.claimedMilestones || typeof m.claimedMilestones !== "object") m.claimedMilestones = {};
 
-    // 1. Reset misi otomatis setiap berganti hari baru
+    window.KONFIG_MISI_HARIAN.forEach(function(cfg) {
+        if (m.progres[cfg.id] === undefined) m.progres[cfg.id] = 0;
+        if (m.claimed[cfg.id] === undefined) m.claimed[cfg.id] = false;
+    });
+
+    // 1. Reset misi harian setiap berganti tanggal
     if (m.tanggal !== hariIni) {
         m.tanggal = hariIni;
-        m.progres = { checkin: 0, soal: 0, feed_pet: 0 };
-        m.claimed = { checkin: false, soal: false, feed_pet: false, all: false };
+        m.progres = window.buatObjekProgresMisiKosong();
+        m.claimed = window.buatObjekClaimedMisiKosong();
         adaPerubahan = true;
     }
 
-    // 2. Hitung Login Streak Beruntun
-    if (m.lastStreakDate !== hariIni) {
-        if (m.lastStreakDate === kemarin) {
-            m.streak = (Number(m.streak) || 0) + 1;
-        } else {
+    // 2. Evaluasi Login Streak, Streak Freeze (Maksimal 4 hari sejak streak aktif), & Hangus (> 4 hari)
+    let streakLama = Number(m.streak) || 0;
+    let lastLogin = m.lastLoginDate || m.lastStreakDate || "";
+    let selisihDariStreakAktif = m.lastStreakDate
+        ? Math.max(0, window.hitungSelisihHariTanggal(m.lastStreakDate, hariIni))
+        : 0;
+
+    if (m.isFrozen) {
+        let gapLogin = lastLogin ? Math.max(0, window.hitungSelisihHariTanggal(lastLogin, hariIni)) : selisihDariStreakAktif;
+        let totalMiss = Math.max(1, Number(m.freezeMissedDays) || 1) + Math.max(0, gapLogin - 1);
+
+        // Wajib hangus jika sudah > 4 hari sejak terakhir streak aktif, tidak login > 4 hari, atau total bolong >= 4 hari
+        if (!m.lastStreakDate || selisihDariStreakAktif > 4 || gapLogin > 4 || totalMiss >= 4) {
+            let hangusAngka = streakLama;
+            m.isFrozen = false;
+            m.freezeMissedDays = 0;
+            m.freezeTarget = 0;
+            m.freezeProgress = 0;
             m.streak = 1;
+            m.lastStreakDate = hariIni;
+            m.lastLoginDate = hariIni;
+            m.bestStreak = Math.max(Number(m.bestStreak) || 0, 1);
+            m.lastBurnedStreak = hangusAngka;
+            adaPerubahan = true;
+            notifPesan = "💔 Streak beku " + hangusAngka + " harimu hilang karena melewati batas 4 hari. Yuk mulai lagi dari Hari ke-1!";
+        } else if (lastLogin && lastLogin !== hariIni) {
+            if (gapLogin >= 2) {
+                m.freezeMissedDays = totalMiss;
+                m.freezeTarget = window.TARGET_SOAL_STREAK_FREEZE[m.freezeMissedDays] || 1500;
+                notifPesan = "❄️ Streak Freeze (" + m.freezeMissedDays + " hari terlewat). Jawab benar " + m.freezeTarget + " soal sebelum melewati batas 4 hari!";
+            }
+            m.lastLoginDate = hariIni;
+            adaPerubahan = true;
         }
-        m.lastStreakDate = hariIni;
-        m.bestStreak = Math.max(Number(m.bestStreak) || 0, m.streak);
-        adaPerubahan = true;
-        streakNaikBaru = true;
+    } else if (m.lastStreakDate !== hariIni) {
+        if (!m.lastStreakDate || streakLama <= 0) {
+            m.streak = 1;
+            m.lastStreakDate = hariIni;
+            m.lastLoginDate = hariIni;
+            m.bestStreak = Math.max(Number(m.bestStreak) || 0, m.streak);
+            adaPerubahan = true;
+            notifPesan = "🔥 Login Streak dimulai! Hari ke-1!";
+        } else {
+            let selisihHari = window.hitungSelisihHariTanggal(m.lastStreakDate, hariIni);
+            if (selisihHari === 1) {
+                m.streak = streakLama + 1;
+                m.lastStreakDate = hariIni;
+                m.lastLoginDate = hariIni;
+                m.bestStreak = Math.max(Number(m.bestStreak) || 0, m.streak);
+                m.lastBurnedStreak = 0;
+                adaPerubahan = true;
+                notifPesan = "🔥 Login Streak Hari ke-" + m.streak + "! Cek Profil untuk klaim hadiah!";
+            } else if (selisihHari >= 2 && selisihHari <= 4) {
+                let hariTerlewat = selisihHari - 1; // 1, 2, atau 3 hari terlewat
+                m.isFrozen = true;
+                m.freezeMissedDays = hariTerlewat;
+                m.freezeTarget = window.TARGET_SOAL_STREAK_FREEZE[hariTerlewat] || 100;
+                m.freezeProgress = 0;
+                m.lastLoginDate = hariIni;
+                adaPerubahan = true;
+                notifPesan = "❄️ Streak " + streakLama + " harimu MEMBEKU (terlewat " + hariTerlewat + " hari)! Kerjakan " + m.freezeTarget + " soal benar di mana pun untuk mencairkannya!";
+            } else if (selisihHari >= 5) {
+                // Lewat 4 hari atau lebih -> Streak Hangus
+                let hangusAngka = streakLama;
+                m.isFrozen = false;
+                m.freezeMissedDays = 0;
+                m.freezeTarget = 0;
+                m.freezeProgress = 0;
+                m.streak = 1;
+                m.lastStreakDate = hariIni;
+                m.lastLoginDate = hariIni;
+                m.lastBurnedStreak = hangusAngka;
+                adaPerubahan = true;
+                notifPesan = "💔 Streak " + hangusAngka + " harimu hangus (terlewat 4+ hari). Ayo bangkit dari Hari ke-1!";
+            }
+        }
     }
 
-    // 3. Sinkronkan otomatis jika hari ini siswa sudah sempat Check-in
+    lb.loginStreak = Number(m.streak) || 0;
+    lb.streak = Number(m.streak) || 0;
+
+    // 3. Sinkronkan otomatis jika hari ini siswa sudah Check-in
     if (typeof window.apakahSudahCheckinHariIni === "function" && window.apakahSudahCheckinHariIni() && (Number(m.progres.checkin) || 0) < 1) {
         m.progres.checkin = 1;
         adaPerubahan = true;
@@ -2968,14 +3569,113 @@ window.ambilAtauInisialisasiMisiSiswa = function(simpanJikaBerubah) {
         window.simpanLeaderboardSiswaKeDB(cleanKey, lb);
     }
 
-    if (streakNaikBaru && !window._streakToastShownToday && typeof window.tampilkanBadgeHadiahKuis === "function") {
+    if (notifPesan && !window._streakToastShownToday && typeof window.tampilkanBadgeHadiahKuis === "function") {
         window._streakToastShownToday = true;
         setTimeout(function() {
-            window.tampilkanBadgeHadiahKuis(null, "🔥 Login Streak Hari ke-" + m.streak + "! Cek Misi Harianmu!");
-        }, 1400);
+            window.tampilkanBadgeHadiahKuis(null, notifPesan);
+        }, 1200);
     }
 
     return m;
+};
+
+window.tambahProgresCairkanStreakFreeze = function(jmlSoalBenar, skipSave) {
+    let m = window.ambilAtauInisialisasiMisiSiswa(false);
+    if (!m || m.isPreviewAdmin || !m.isFrozen) return;
+
+    let tambah = Math.max(0, Number(jmlSoalBenar) || 0);
+    if (tambah <= 0) return;
+
+    let target = Number(m.freezeTarget) || 100;
+    m.freezeProgress = Math.min(target, (Number(m.freezeProgress) || 0) + tambah);
+
+    let hariIni = window.dapatkanTanggalLokalYYYYMMDD(0);
+    let baruCair = false;
+
+    if (m.freezeProgress >= target) {
+        m.isFrozen = false;
+        m.freezeMissedDays = 0;
+        m.freezeTarget = 0;
+        m.freezeProgress = 0;
+        m.streak = (Number(m.streak) || 0) + 1;
+        m.lastStreakDate = hariIni;
+        m.lastLoginDate = hariIni;
+        m.bestStreak = Math.max(Number(m.bestStreak) || 0, m.streak);
+        baruCair = true;
+    }
+
+    let rawU = sessionStorage.getItem("username") || "";
+    let cleanKey = window.normalisasiUsernameSiswa ? window.normalisasiUsernameSiswa(rawU) : rawU.trim().toLowerCase();
+    let lb = window.leaderboardSiswaData ? window.leaderboardSiswaData[cleanKey] : null;
+    if (lb) {
+        lb.loginStreak = Number(m.streak) || 0;
+        lb.streak = Number(m.streak) || 0;
+        if (!skipSave && typeof window.simpanLeaderboardSiswaKeDB === "function") {
+            window.simpanLeaderboardSiswaKeDB(cleanKey, lb);
+        }
+    }
+
+    window.perbaruiBadgeTombolMisiHarian();
+    window.segarkanUIMisiDanStreakSemuaTempat();
+
+    if (baruCair) {
+        if (typeof window.catatRiwayatAktivitasSiswa === "function") {
+            window.catatRiwayatAktivitasSiswa("soal", "❄️ Streak Freeze Dicairkan!", "Streak kembali aktif di Hari ke-" + m.streak);
+        }
+        if (typeof window.tampilkanBadgeHadiahKuis === "function") {
+            window.tampilkanBadgeHadiahKuis(null, "🔥 Streak Freeze CAIR! Login Streak lanjut ke Hari ke-" + m.streak + "!");
+        }
+    }
+};
+
+window.resetStreakBekuSatuHari = function() {
+    let m = window.ambilAtauInisialisasiMisiSiswa(false);
+    if (!m) return;
+    if (m.isPreviewAdmin) {
+        return alert("ℹ️ Mode Pratinjau Admin: Reset streak hanya berfungsi untuk akun Siswa.");
+    }
+    if (!m.isFrozen || (Number(m.streak) || 0) > 1) {
+        return alert("ℹ️ Opsi reset hanya tersedia jika streak yang membeku masih 1 hari.");
+    }
+    if (!confirm("Reset streak beku 1 hari ini dan mulai streak aktif baru dari Hari ke-1 sekarang?\n\nKamu tidak perlu mengerjakan target soal pencairan.")) {
+        return;
+    }
+
+    let hariIni = window.dapatkanTanggalLokalYYYYMMDD(0);
+    m.isFrozen = false;
+    m.freezeMissedDays = 0;
+    m.freezeTarget = 0;
+    m.freezeProgress = 0;
+    m.streak = 1;
+    m.lastStreakDate = hariIni;
+    m.lastLoginDate = hariIni;
+    m.bestStreak = Math.max(Number(m.bestStreak) || 0, 1);
+
+    let rawU = sessionStorage.getItem("username") || "";
+    let cleanKey = window.normalisasiUsernameSiswa ? window.normalisasiUsernameSiswa(rawU) : rawU.trim().toLowerCase();
+    let lb = window.leaderboardSiswaData ? window.leaderboardSiswaData[cleanKey] : null;
+    if (lb) {
+        lb.loginStreak = 1;
+        lb.streak = 1;
+        if (typeof window.simpanLeaderboardSiswaKeDB === "function") {
+            window.simpanLeaderboardSiswaKeDB(cleanKey, lb);
+        }
+    }
+
+    if (typeof window.catatRiwayatAktivitasSiswa === "function") {
+        window.catatRiwayatAktivitasSiswa("soal", "🔄 Reset Streak Beku (1 Hari)", "Memulai kembali Login Streak aktif di Hari ke-1");
+    }
+
+    window.perbaruiBadgeTombolMisiHarian();
+    window.segarkanUIMisiDanStreakSemuaTempat();
+    let modalLB = document.getElementById("modal-leaderboard");
+    if (modalLB && modalLB.style.display === "flex" && typeof window.renderTabelLeaderboard === "function") {
+        window.renderTabelLeaderboard();
+    }
+
+    if (typeof window.tampilkanBadgeHadiahKuis === "function") {
+        window.tampilkanBadgeHadiahKuis(null, "🔥 Streak direset! Login Streak kembali aktif di Hari ke-1.");
+    }
 };
 
 window.catatProgresMisiHarian = function(idMisi, tambahJumlah, skipSave) {
@@ -3001,13 +3701,10 @@ window.catatProgresMisiHarian = function(idMisi, tambahJumlah, skipSave) {
     }
 
     window.perbaruiBadgeTombolMisiHarian();
-    if (lama < cfg.target && baru >= cfg.target && typeof window.tampilkanBadgeHadiahKuis === "function") {
-        window.tampilkanBadgeHadiahKuis(null, "🎯 Misi '" + cfg.judul + "' selesai! Klaim +" + cfg.hadiah + " XP & Coin di menu Misi!");
-    }
+    window.segarkanUIMisiDanStreakSemuaTempat();
 
-    let modal = document.getElementById("modal-misi-harian");
-    if (modal && modal.style.display === "flex") {
-        window.renderIsiModalMisiHarian();
+    if (lama < cfg.target && baru >= cfg.target && typeof window.tampilkanBadgeHadiahKuis === "function") {
+        window.tampilkanBadgeHadiahKuis(null, "🎯 Misi '" + cfg.judul + "' selesai! Klaim +" + cfg.hadiahXP + " XP & +" + cfg.hadiahCoin + " Coin di Profil!");
     }
 };
 
@@ -3024,30 +3721,373 @@ window.hitungJumlahHadiahMisiSiapKlaim = function(m) {
     });
 
     if (selesaiSemua && !m.claimed.all) siap++;
+    siap += window.ambilDaftarMilestoneSiapKlaim(m).length;
     return siap;
 };
 
 window.perbaruiBadgeTombolMisiHarian = function() {
     let lbl = document.getElementById("header-misi-label");
     let badge = document.getElementById("badge-header-misi");
-    if (!lbl || !badge) return;
 
     let m = window.ambilAtauInisialisasiMisiSiswa(false);
     if (!m) {
-        lbl.innerText = "Misi";
-        badge.style.display = "none";
+        if (lbl) lbl.innerText = "Misi";
+        if (badge) badge.style.display = "none";
         return;
     }
 
     let streakVal = Number(m.streak) || 1;
-    lbl.innerText = streakVal + " Hari";
+    if (lbl) lbl.innerText = (m.isFrozen ? "❄️ " : "") + streakVal + " Hari";
 
     let jmlSiap = window.hitungJumlahHadiahMisiSiapKlaim(m);
-    if (jmlSiap > 0) {
-        badge.innerText = String(jmlSiap);
-        badge.style.display = "inline-block";
+    if (badge) {
+        if (jmlSiap > 0) {
+            badge.innerText = String(jmlSiap);
+            badge.style.display = "inline-block";
+        } else {
+            badge.style.display = "none";
+        }
+    }
+};
+
+window.klaimHadiahMilestoneStreak = function(milestoneAngka) {
+    let m = window.ambilAtauInisialisasiMisiSiswa(false);
+    if (!m) return;
+    if (m.isPreviewAdmin) return alert("ℹ️ Mode Pratinjau Admin: Klaim hadiah hanya berfungsi untuk akun Siswa.");
+    if (m.isFrozen) return alert("❄️ Streak sedang membeku! Selesaikan target soal benar dulu untuk mencairkan streak sebelum klaim milestone.");
+
+    let ms = Number(milestoneAngka) || 0;
+    if (ms < 10 || ms % 10 !== 0 || (Number(m.streak) || 0) < ms) return;
+
+    if (!m.claimedMilestones || typeof m.claimedMilestones !== "object") m.claimedMilestones = {};
+    if (m.claimedMilestones[String(ms)]) return;
+
+    let hadiah = window.hitungHadiahMilestoneStreak(ms);
+    m.claimedMilestones[String(ms)] = true;
+
+    let labelBonus50 = hadiah.bonus50Coin > 0 ? " + Bonus Kelipatan 50 (+100.000 Coin)" : "";
+    window.beriHadiahXPdanCoinTerpisah(
+        hadiah.xp,
+        hadiah.totalCoin,
+        "streak_milestone_" + ms,
+        "🏆 Klaim Milestone Streak " + ms + " Hari" + labelBonus50
+    );
+
+    window.perbaruiBadgeTombolMisiHarian();
+    window.segarkanUIMisiDanStreakSemuaTempat();
+
+    if (typeof window.tampilkanBadgeHadiahKuis === "function") {
+        window.tampilkanBadgeHadiahKuis(
+            null,
+            "🏆 Streak " + ms + " Hari! +" + hadiah.xp.toLocaleString("id-ID") + " XP & +" + hadiah.totalCoin.toLocaleString("id-ID") + " Coin!"
+        );
+    }
+};
+
+window.klaimHadiahMisiHarian = function(idMisi) {
+    let m = window.ambilAtauInisialisasiMisiSiswa(false);
+    if (!m) return;
+    if (m.isPreviewAdmin) {
+        return alert("ℹ️ Mode Pratinjau Admin: Klaim hadiah hanya berfungsi untuk akun Siswa.");
+    }
+
+    let addXP = 0;
+    let addCoin = 0;
+    let labelHadiah = "";
+
+    if (idMisi === "all") {
+        let semuaSelesai = window.KONFIG_MISI_HARIAN.every(function(cfg) {
+            return (Number(m.progres[cfg.id]) || 0) >= cfg.target;
+        });
+        if (!semuaSelesai || m.claimed.all) return;
+        m.claimed.all = true;
+        addXP = window.BONUS_SAPU_BERSIH_MISI.xp;
+        addCoin = window.BONUS_SAPU_BERSIH_MISI.coin;
+        labelHadiah = "Bonus Sapu Bersih Harian";
     } else {
-        badge.style.display = "none";
+        let cfg = window.KONFIG_MISI_HARIAN.find(function(x) { return x.id === idMisi; });
+        if (!cfg) return;
+        if ((Number(m.progres[idMisi]) || 0) < cfg.target || m.claimed[idMisi]) return;
+        m.claimed[idMisi] = true;
+        addXP = cfg.hadiahXP;
+        addCoin = cfg.hadiahCoin;
+        labelHadiah = cfg.judul;
+    }
+
+    window.beriHadiahXPdanCoinTerpisah(addXP, addCoin, "misi_harian_" + idMisi, "🎯 Misi Harian: " + labelHadiah);
+    window.perbaruiBadgeTombolMisiHarian();
+    window.segarkanUIMisiDanStreakSemuaTempat();
+
+    if (typeof window.tampilkanBadgeHadiahKuis === "function") {
+        window.tampilkanBadgeHadiahKuis(null, "🎉 " + labelHadiah + ": +" + addXP.toLocaleString("id-ID") + " XP & +" + addCoin.toLocaleString("id-ID") + " Coin!");
+    }
+};
+
+// Pembangun HTML Terpadu (Dipakai baik di Profil Siswa maupun Modal Misi Harian)
+window.bangunHTMLPanelStreakDanMisi = function(m, isCompactProfil) {
+    if (!m) {
+        return '<div style="text-align:center; padding:24px; color:#64748b; font-weight:700;">⏳ Menyinkronkan data profil siswa...</div>';
+    }
+
+    let streak = Number(m.streak) || 1;
+    let best = Math.max(streak, Number(m.bestStreak) || 1);
+    let gelarStreak = streak >= 50 ? "👑 Dewa Konsisten" : (streak >= 30 ? "🏆 Legenda Konsisten" : (streak >= 14 ? "⚡ Pejuang Tangguh" : (streak >= 7 ? "🔥 Semangat Membara" : "🌱 Langkah Pertama")));
+
+    // 1. Kartu Hero Streak (Aktif vs Beku/Freeze)
+    let heroHtml = "";
+    if (m.isFrozen) {
+        let fTarget = Number(m.freezeTarget) || 100;
+        let fProg = Math.min(fTarget, Number(m.freezeProgress) || 0);
+        let fPct = Math.min(100, Math.round((fProg / fTarget) * 100));
+        let sisaSoal = Math.max(0, fTarget - fProg);
+        let missDays = Math.min(3, Math.max(1, Number(m.freezeMissedDays) || 1));
+        let hariIniNow = window.dapatkanTanggalLokalYYYYMMDD(0);
+        let selisihAktif = m.lastStreakDate ? Math.max(0, window.hitungSelisihHariTanggal(m.lastStreakDate, hariIniNow)) : missDays + 1;
+        let sisaHariBatas = Math.max(0, 4 - selisihAktif);
+        let labelBatas = sisaHariBatas === 0
+            ? "⚠️ Hari Terakhir (Besok Hangus)"
+            : ("⏳ Sisa " + sisaHariBatas + " Hari (Maks 4 Hr)");
+
+        let resetSatuHariHtml = (streak <= 1)
+            ? '<div style="margin-top:10px; padding-top:10px; border-top:1px dashed rgba(186,230,253,0.45); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">' +
+                  '<span style="font-size:11px; color:#e0f2fe; flex:1; min-width:170px;">💡 Karena streak baru <b>1 Hari</b>, kamu bisa langsung meresetnya tanpa mengerjakan target soal.</span>' +
+                  '<button type="button" onclick="window.resetStreakBekuSatuHari()" style="background:#fef08a; color:#0c4a6e; border:none; border-radius:18px; padding:6px 12px; font-size:11.5px; font-weight:900; cursor:pointer; white-space:nowrap;">🔄 Reset Streak (Hari ke-1)</button>' +
+              '</div>'
+            : '';
+
+        heroHtml =
+            '<div style="background:linear-gradient(135deg,#0c4a6e,#0284c7); color:#ffffff; border:2px solid #7dd3fc; border-radius:12px; padding:14px; margin-bottom:12px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">' +
+                    '<div>' +
+                        '<div style="font-size:10.5px; font-weight:800; color:#bae6fd; text-transform:uppercase; letter-spacing:0.6px;">❄️ STREAK FREEZE AKTIF (TERLEWAT ' + missDays + ' HARI)</div>' +
+                        '<div style="font-size:24px; font-weight:900; line-height:1.15; margin-top:2px;">❄️ ' + streak + ' Hari (Membeku)</div>' +
+                        '<div style="font-size:11.5px; color:#e0f2fe; margin-top:3px;">Jawab benar <b>' + sisaSoal + ' soal lagi</b> di mana pun (Latihan / Kuis / Ujian) untuk mencairkan streak!</div>' +
+                    '</div>' +
+                    '<span style="background:rgba(12,74,110,0.65); border:1px solid #bae6fd; padding:3px 9px; border-radius:14px; font-size:10.5px; font-weight:800;">' + labelBatas + '</span>' +
+                '</div>' +
+                '<div style="margin-top:10px; background:rgba(255,255,255,0.22); height:10px; border-radius:999px; overflow:hidden;">' +
+                    '<div style="width:' + fPct + '%; height:100%; background:#fde047; transition:width 0.3s;"></div>' +
+                '</div>' +
+                '<div style="display:flex; justify-content:space-between; font-size:11px; font-weight:800; color:#fef08a; margin-top:4px;">' +
+                    '<span>Progres Pencairan: ' + fProg.toLocaleString("id-ID") + ' / ' + fTarget.toLocaleString("id-ID") + ' Soal Benar</span>' +
+                    '<span>' + fPct + '%</span>' +
+                '</div>' +
+                resetSatuHariHtml +
+            '</div>';
+    } else {
+        let siklus7 = ((streak - 1) % 7) + 1;
+        let dotsHtml = "";
+        for (let i = 1; i <= 7; i++) {
+            let aktif = i <= siklus7;
+            dotsHtml +=
+                '<div class="misi-streak-day ' + (aktif ? 'done' : '') + '">' +
+                    '<span>' + (aktif ? '🔥' : i) + '</span>' +
+                    '<small>H-' + i + '</small>' +
+                '</div>';
+        }
+        heroHtml =
+            '<div class="misi-streak-hero" style="margin-bottom:12px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">' +
+                    '<div>' +
+                        '<div style="font-size:10.5px; font-weight:800; color:#fed7aa; text-transform:uppercase; letter-spacing:0.6px;">Login Streak Aktif</div>' +
+                        '<div style="font-size:25px; font-weight:900; color:#ffffff; line-height:1.15;">🔥 ' + streak + ' Hari Beruntun</div>' +
+                        '<div style="font-size:11px; color:#fef08a; font-weight:700; margin-top:2px;">' + gelarStreak + ' • Rekor Terbaik: ' + best + ' Hari</div>' +
+                    '</div>' +
+                    '<div class="misi-date-chip">📅 ' + m.tanggal + '</div>' +
+                '</div>' +
+                '<div class="misi-streak-days-row">' + dotsHtml + '</div>' +
+                '<div style="font-size:10.5px; color:#ffedd5; margin-top:8px; line-height:1.35;">❄️ <b>Aturan Freeze:</b> Lewat 1 hr = 100 soal • 2 hr = 500 soal • 3 hr = 1.500 soal • 4 hr = Hangus.</div>' +
+            '</div>';
+    }
+
+    // 2. Panel Klaim Milestone Streak (10, 20, 30, 40, 50, 60, 70, 80, ...)
+    let siapList = window.ambilDaftarMilestoneSiapKlaim(m);
+    let nextMs = Math.max(10, (Math.floor(streak / 10) + 1) * 10);
+    let nextHadiah = window.hitungHadiahMilestoneStreak(nextMs);
+    let prevBase = nextMs - 10;
+    let pctNext = Math.max(0, Math.min(100, Math.round(((streak - prevBase) / 10) * 100)));
+
+    let milestoneBtnsHtml = "";
+    if (siapList.length > 0) {
+        milestoneBtnsHtml = siapList.map(function(h) {
+            let extra50 = h.bonus50Coin > 0 ? ' + 👑 100.000 Coin!' : '';
+            return '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:linear-gradient(135deg,#fef9e7,#dcfce7); border:1.5px solid #22c55e; border-radius:9px; padding:8px 10px;">' +
+                '<div>' +
+                    '<div style="font-size:12px; font-weight:900; color:#15803d;">🏆 Milestone ' + h.milestone + ' Hari Tercapai!</div>' +
+                    '<div style="font-size:11px; font-weight:700; color:#334155;">+' + h.xp.toLocaleString("id-ID") + ' XP &amp; +' + h.totalCoin.toLocaleString("id-ID") + ' Coin' + extra50 + '</div>' +
+                '</div>' +
+                '<button type="button" class="misi-btn-claim" onclick="window.klaimHadiahMilestoneStreak(' + h.milestone + ')">🎁 Klaim</button>' +
+            '</div>';
+        }).join("");
+    }
+
+    let daftarPreviewTier = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(function(ms) {
+        let h = window.hitungHadiahMilestoneStreak(ms);
+        let claimed = Boolean(m.claimedMilestones && m.claimedMilestones[String(ms)]);
+        let bg = claimed ? '#dcfce7' : (streak >= ms ? '#fef3c7' : '#f8fafc');
+        let col = claimed ? '#15803d' : (streak >= ms ? '#b45309' : '#475569');
+        let bonusTag = h.bonus50Coin > 0 ? ' <b style="color:#d97706;">(+100rb Coin!)</b>' : '';
+        return '<div style="display:flex; justify-content:space-between; font-size:10.5px; padding:4px 8px; border-radius:6px; background:' + bg + '; color:' + col + '; font-weight:700;">' +
+            '<span>' + (claimed ? '✅ ' : '🔥 ') + ms + ' Streak</span>' +
+            '<span>' + h.xp.toLocaleString("id-ID") + ' XP &amp; Coin' + bonusTag + '</span>' +
+        '</div>';
+    }).join("");
+
+    let milestoneBoxHtml =
+        '<div style="background:#ffffff; border:1.5px solid #fcd34d; border-radius:10px; padding:11px 12px; margin-bottom:12px; display:flex; flex-direction:column; gap:8px;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">' +
+                '<span style="font-size:12.5px; font-weight:900; color:#b45309;">🏆 Hadiah Milestone Streak</span>' +
+                '<span style="font-size:10.5px; font-weight:800; color:#0369a1; background:#e0f2fe; padding:2px 8px; border-radius:999px;">Target Berikutnya: ' + nextMs + ' Hari</span>' +
+            '</div>' +
+            milestoneBtnsHtml +
+            '<div>' +
+                '<div style="display:flex; justify-content:space-between; font-size:11px; font-weight:700; color:#475569; margin-bottom:4px;">' +
+                    '<span>Menuju <b>' + nextMs + ' Streak</b> (+' + nextHadiah.xp.toLocaleString("id-ID") + ' XP &amp; +' + nextHadiah.totalCoin.toLocaleString("id-ID") + ' Coin' + (nextHadiah.bonus50Coin > 0 ? ' incl. 👑 Bonus 50!' : '') + ')</span>' +
+                    '<span>' + streak + '/' + nextMs + '</span>' +
+                '</div>' +
+                '<div class="misi-progress-track"><div class="misi-progress-fill" style="width:' + pctNext + '%; background:#f59e0b;"></div></div>' +
+            '</div>' +
+            '<details style="font-size:11px; color:#64748b;">' +
+                '<summary style="cursor:pointer; font-weight:800; color:#0b3954;">📜 Lihat Daftar Hadiah Milestone (10–100+ &amp; Bonus Kelipatan 50)</summary>' +
+                '<div style="display:flex; flex-direction:column; gap:4px; margin-top:7px;">' +
+                    daftarPreviewTier +
+                    '<div style="font-size:10px; color:#64748b; padding:3px 4px;">✨ Kelipatan +10 setelah 70 terus naik +5.000 XP &amp; Coin, dan tiap kelipatan 50 (50, 100, 150, ...) selalu dapat ekstra <b>+100.000 Coin</b>!</div>' +
+                '</div>' +
+            '</details>' +
+        '</div>';
+
+    // 3. Daftar Misi Harian (Belajar + My World)
+    let jmlSelesai = 0;
+    let belajarHtml = "";
+    let myWorldHtml = "";
+
+    window.KONFIG_MISI_HARIAN.forEach(function(cfg) {
+        let cur = Math.min(cfg.target, Number(m.progres[cfg.id]) || 0);
+        let pct = Math.round((cur / cfg.target) * 100);
+        let selesai = cur >= cfg.target;
+        let sudahKlaim = Boolean(m.claimed[cfg.id]);
+        if (selesai) jmlSelesai++;
+
+        let tombolHtml = "";
+        if (sudahKlaim) {
+            tombolHtml = '<button type="button" class="misi-btn-claimed" disabled>✓ Diklaim</button>';
+        } else if (selesai) {
+            tombolHtml = '<button type="button" class="misi-btn-claim" onclick="window.klaimHadiahMisiHarian(\'' + cfg.id + '\')">🎁 Klaim</button>';
+        } else {
+            tombolHtml = '<button type="button" class="misi-btn-go" onclick="' + cfg.aksiFn + '">' + cfg.aksiTeks + ' ➔</button>';
+        }
+
+        let cardHtml =
+            '<div class="misi-item-card ' + (selesai && !sudahKlaim ? 'ready-claim' : '') + '">' +
+                '<div class="misi-item-icon">' + cfg.ikon + '</div>' +
+                '<div class="misi-item-main">' +
+                    '<div class="misi-item-title">' + cfg.judul + '</div>' +
+                    '<div class="misi-item-desc">' + cfg.deskripsi + '</div>' +
+                    '<div class="misi-progress-row">' +
+                        '<div class="misi-progress-track"><div class="misi-progress-fill" style="width:' + pct + '%;"></div></div>' +
+                        '<span class="misi-progress-num">' + cur + '/' + cfg.target + '</span>' +
+                    '</div>' +
+                    '<div class="misi-reward-tag">Hadiah: <b>+' + cfg.hadiahXP + ' XP &amp; +' + cfg.hadiahCoin + ' Coin</b></div>' +
+                '</div>' +
+                '<div class="misi-item-action">' + tombolHtml + '</div>' +
+            '</div>';
+
+        if (cfg.kategori === "My World") myWorldHtml += cardHtml;
+        else belajarHtml += cardHtml;
+    });
+
+    let totalMisi = window.KONFIG_MISI_HARIAN.length;
+    let semuaSelesai = (jmlSelesai >= totalMisi);
+    let sudahKlaimAll = Boolean(m.claimed.all);
+    let bonusAllBtn = sudahKlaimAll
+        ? '<button type="button" class="misi-btn-claimed" style="width:100%; padding:10px;" disabled>✅ Bonus Sapu Bersih Hari Ini Sudah Diklaim!</button>'
+        : (semuaSelesai
+            ? '<button type="button" class="misi-btn-claim-grand" onclick="window.klaimHadiahMisiHarian(\'all\')">🎁 Klaim Bonus Sapu Bersih (+' + window.BONUS_SAPU_BERSIH_MISI.xp + ' XP &amp; +' + window.BONUS_SAPU_BERSIH_MISI.coin.toLocaleString("id-ID") + ' Coin)</button>'
+            : '<div style="font-size:11.5px; color:#64748b; font-weight:700; text-align:center;">Selesaikan <b>' + jmlSelesai + '/' + totalMisi + '</b> misi hari ini untuk membuka <b>Bonus +' + window.BONUS_SAPU_BERSIH_MISI.xp + ' XP &amp; +' + window.BONUS_SAPU_BERSIH_MISI.coin.toLocaleString("id-ID") + ' Coin</b>!</div>');
+
+    let infoPreview = m.isPreviewAdmin
+        ? '<div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:7px 10px; border-radius:8px; font-size:11px; font-weight:700; margin-bottom:10px;">👁️ Mode Pratinjau Admin (Klaim hadiah hanya aktif untuk akun Siswa).</div>'
+        : '';
+
+    return infoPreview +
+        heroHtml +
+        milestoneBoxHtml +
+        '<div style="font-size:11.5px; font-weight:800; color:#0b3954; margin:6px 0 6px 2px;">📚 Misi Belajar Harian</div>' +
+        '<div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">' + belajarHtml + '</div>' +
+        '<div style="font-size:11.5px; font-weight:800; color:#0f766e; margin:6px 0 6px 2px;">🌍 Misi Harian My World</div>' +
+        '<div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">' + myWorldHtml + '</div>' +
+        '<div class="misi-grand-bonus-box">' + bonusAllBtn + '</div>';
+};
+
+// Panel Klaim Streak, Freeze, Milestone, & Misi Harian Langsung di Dalam Profil Siswa
+window.pastikanAreaStreakDanMisiDiProfilAda = function() {
+    let modalProfil = document.getElementById("modal-profil-siswa");
+    if (!modalProfil) return;
+    let body = modalProfil.querySelector(".modal-body");
+    if (!body) return;
+
+    let sec = document.getElementById("profil-streak-misi-section");
+    if (!sec) {
+        sec = document.createElement("div");
+        sec.id = "profil-streak-misi-section";
+        sec.style.cssText = "background:#f8fafc; padding:14px; border-radius:12px; border:2px solid #f97316; margin-bottom:15px; box-shadow:0 4px 12px rgba(249,115,22,0.12);";
+        sec.innerHTML =
+            '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">' +
+                '<div>' +
+                    '<div style="font-size:14px; font-weight:900; color:#0b3954;">🔥 Streak, Milestone, &amp; Misi Harian</div>' +
+                    '<div id="profil-streak-misi-sub" style="font-size:11px; color:#64748b; font-weight:600;">Klaim hadiah Streak &amp; Misi My World langsung di sini!</div>' +
+                '</div>' +
+                '<button type="button" id="btn-toggle-misi-profil" class="btn-action" style="background:linear-gradient(135deg,#ea580c,#c2410c); width:auto; padding:7px 14px; font-size:12px; border-radius:20px;" onclick="window.toggleDrawerMisiDiProfil()">🎁 Buka &amp; Klaim</button>' +
+            '</div>' +
+            '<div id="profil-streak-misi-drawer" style="display:none; margin-top:12px; border-top:1px dashed #fdba74; padding-top:12px;"></div>';
+
+        let shopSec = document.getElementById("profil-shop-section");
+        if (shopSec && shopSec.parentElement === body) {
+            body.insertBefore(sec, shopSec);
+        } else if (body.firstElementChild && body.firstElementChild.nextSibling) {
+            body.insertBefore(sec, body.firstElementChild.nextSibling);
+        } else {
+            body.appendChild(sec);
+        }
+    }
+
+    window.renderPanelStreakDanMisiDiProfil();
+};
+
+window.toggleDrawerMisiDiProfil = function() {
+    let dr = document.getElementById("profil-streak-misi-drawer");
+    let btn = document.getElementById("btn-toggle-misi-profil");
+    if (!dr) return;
+    let buka = (dr.style.display === "none");
+    dr.style.display = buka ? "block" : "none";
+    if (btn) btn.innerHTML = buka ? "🔼 Tutup Panel" : "🎁 Buka &amp; Klaim";
+    if (buka) window.renderPanelStreakDanMisiDiProfil();
+};
+
+window.renderPanelStreakDanMisiDiProfil = function() {
+    let dr = document.getElementById("profil-streak-misi-drawer");
+    let sub = document.getElementById("profil-streak-misi-sub");
+    let btn = document.getElementById("btn-toggle-misi-profil");
+    if (!dr) return;
+
+    let m = window.ambilAtauInisialisasiMisiSiswa(true);
+    let jmlSiap = window.hitungJumlahHadiahMisiSiapKlaim(m);
+
+    if (sub && m) {
+        let statusTxt = m.isFrozen
+            ? ("❄️ Streak Beku (" + m.streak + " Hari • " + (m.freezeProgress || 0) + "/" + (m.freezeTarget || 100) + " soal)")
+            : ("🔥 Streak Aktif: " + (m.streak || 1) + " Hari");
+        sub.innerHTML = statusTxt + (jmlSiap > 0 ? (' • <b style="color:#16a34a;">🎁 ' + jmlSiap + ' Hadiah Siap Diklaim!</b>') : ' • Klaim hadiah langsung di sini');
+    }
+
+    // Jika ada hadiah siap klaim atau streak sedang beku, otomatis buka drawer agar siswa langsung melihatnya
+    if (dr.style.display === "none" && (jmlSiap > 0 || (m && m.isFrozen))) {
+        dr.style.display = "block";
+        if (btn) btn.innerHTML = "🔼 Tutup Panel";
+    }
+
+    if (dr.style.display !== "none") {
+        dr.innerHTML = window.bangunHTMLPanelStreakDanMisi(m, true);
     }
 };
 
@@ -3063,11 +4103,11 @@ window.pastikanModalMisiHarianAda = function() {
     };
 
     modal.innerHTML =
-        '<div class="modal-box" style="width:520px; max-height:88dvh;">' +
+        '<div class="modal-box" style="width:540px; max-height:88dvh;">' +
             '<div class="modal-header" style="background:linear-gradient(135deg, #0b3954, #c2410c); color:#ffffff;">' +
                 '<div>' +
-                    '<h3 style="margin:0;">🔥 Misi Harian & Login Streak</h3>' +
-                    '<div style="font-size:11px; color:#fef08a; margin-top:2px;">Bangun kebiasaan belajar setiap hari & kumpulkan bonus XP + Coin!</div>' +
+                    '<h3 style="margin:0;">🔥 Misi Harian, My World, &amp; Streak</h3>' +
+                    '<div style="font-size:11px; color:#fef08a; margin-top:2px;">Jaga Streak, cairkan Freeze, &amp; klaim bonus XP + Coin di sini atau di Profil!</div>' +
                 '</div>' +
                 '<button type="button" class="close-btn" style="color:#ffffff;" onclick="window.tutupModal(\'modal-misi-harian\')">✕</button>' +
             '</div>' +
@@ -3095,133 +4135,68 @@ window.bukaModalMisiHarian = function() {
 window.renderIsiModalMisiHarian = function() {
     let body = document.getElementById("misi-harian-modal-body");
     if (!body) return;
-
     let m = window.ambilAtauInisialisasiMisiSiswa(false);
-    if (!m) {
-        body.innerHTML = '<div style="text-align:center; padding:30px; color:#64748b; font-weight:700;">⏳ Menyinkronkan data profil siswa... Coba buka lagi dalam 2 detik.</div>';
-        return;
-    }
-
-    let streak = Number(m.streak) || 1;
-    let best = Math.max(streak, Number(m.bestStreak) || 1);
-    let gelarStreak = streak >= 30 ? "👑 Legenda Konsisten" : (streak >= 14 ? "🏆 Pejuang Tangguh" : (streak >= 7 ? "⚡ Semangat Membara" : (streak >= 3 ? "🔥 Mulai Terbiasa" : "🌱 Langkah Pertama")));
-
-    // 7 lingkaran hari minggu ini (visual progres 7 hari beruntun)
-    let siklus7 = ((streak - 1) % 7) + 1;
-    let dotsHtml = "";
-    for (let i = 1; i <= 7; i++) {
-        let aktif = i <= siklus7;
-        dotsHtml +=
-            '<div class="misi-streak-day ' + (aktif ? 'done' : '') + '">' +
-                '<span>' + (aktif ? '🔥' : i) + '</span>' +
-                '<small>H-' + i + '</small>' +
-            '</div>';
-    }
-
-    let jmlSelesai = 0;
-    let daftarMisiHtml = "";
-
-    window.KONFIG_MISI_HARIAN.forEach(function(cfg) {
-        let cur = Math.min(cfg.target, Number(m.progres[cfg.id]) || 0);
-        let pct = Math.round((cur / cfg.target) * 100);
-        let selesai = cur >= cfg.target;
-        let sudahKlaim = Boolean(m.claimed[cfg.id]);
-        if (selesai) jmlSelesai++;
-
-        let tombolHtml = "";
-        if (sudahKlaim) {
-            tombolHtml = '<button type="button" class="misi-btn-claimed" disabled>✓ Diklaim</button>';
-        } else if (selesai) {
-            tombolHtml = '<button type="button" class="misi-btn-claim" onclick="window.klaimHadiahMisiHarian(\'' + cfg.id + '\')">🎁 Klaim +' + cfg.hadiah + '</button>';
-        } else {
-            tombolHtml = '<button type="button" class="misi-btn-go" onclick="' + cfg.aksiFn + '">' + cfg.aksiTeks + ' ➔</button>';
-        }
-
-        daftarMisiHtml +=
-            '<div class="misi-item-card ' + (selesai && !sudahKlaim ? 'ready-claim' : '') + '">' +
-                '<div class="misi-item-icon">' + cfg.ikon + '</div>' +
-                '<div class="misi-item-main">' +
-                    '<div class="misi-item-title">' + cfg.judul + '</div>' +
-                    '<div class="misi-item-desc">' + cfg.deskripsi + '</div>' +
-                    '<div class="misi-progress-row">' +
-                        '<div class="misi-progress-track"><div class="misi-progress-fill" style="width:' + pct + '%;"></div></div>' +
-                        '<span class="misi-progress-num">' + cur + '/' + cfg.target + '</span>' +
-                    '</div>' +
-                    '<div class="misi-reward-tag">Hadiah: <b>+' + cfg.hadiah + ' XP & +' + cfg.hadiah + ' Coin</b></div>' +
-                '</div>' +
-                '<div class="misi-item-action">' + tombolHtml + '</div>' +
-            '</div>';
-    });
-
-    let semuaSelesai = (jmlSelesai >= window.KONFIG_MISI_HARIAN.length);
-    let sudahKlaimAll = Boolean(m.claimed.all);
-    let bonusAllBtn = sudahKlaimAll
-        ? '<button type="button" class="misi-btn-claimed" style="width:100%; padding:10px;" disabled>✅ Bonus Sapu Bersih Hari Ini Sudah Diklaim!</button>'
-        : (semuaSelesai
-            ? '<button type="button" class="misi-btn-claim-grand" onclick="window.klaimHadiahMisiHarian(\'all\')">🎁 Klaim Bonus Sapu Bersih (+100 XP & +100 Coin)</button>'
-            : '<div style="font-size:11.5px; color:#64748b; font-weight:700; text-align:center;">Selesaikan <b>' + jmlSelesai + '/3</b> misi hari ini untuk membuka <b>Bonus +100 XP & +100 Coin</b>!</div>');
-
-    let infoPreview = m.isPreviewAdmin
-        ? '<div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:8px 12px; border-radius:8px; font-size:11px; font-weight:700; margin-bottom:12px;">👁️ Mode Pratinjau Admin (Klaim hadiah hanya berlaku pada akun Siswa).</div>'
-        : '';
-
-    body.innerHTML =
-        infoPreview +
-        '<div class="misi-streak-hero">' +
-            '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">' +
-                '<div>' +
-                    '<div style="font-size:11px; font-weight:800; color:#fed7aa; text-transform:uppercase; letter-spacing:0.6px;">Login Streak Aktif</div>' +
-                    '<div style="font-size:28px; font-weight:900; color:#ffffff; line-height:1.15;">🔥 ' + streak + ' Hari Beruntun</div>' +
-                    '<div style="font-size:11.5px; color:#fef08a; font-weight:700; margin-top:2px;">' + gelarStreak + ' • Rekor Terbaik: ' + best + ' Hari</div>' +
-                '</div>' +
-                '<div class="misi-date-chip">📅 ' + m.tanggal + '</div>' +
-            '</div>' +
-            '<div class="misi-streak-days-row">' + dotsHtml + '</div>' +
-        '</div>' +
-        '<div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">' + daftarMisiHtml + '</div>' +
-        '<div class="misi-grand-bonus-box">' + bonusAllBtn + '</div>';
+    body.innerHTML = window.bangunHTMLPanelStreakDanMisi(m, false);
 };
 
-window.klaimHadiahMisiHarian = function(idMisi) {
-    let m = window.ambilAtauInisialisasiMisiSiswa(false);
-    if (!m) return;
-    if (m.isPreviewAdmin) {
-        return alert("ℹ️ Mode Pratinjau Admin: Klaim hadiah hanya berfungsi untuk akun Siswa.");
+window.segarkanUIMisiDanStreakSemuaTempat = function() {
+    let modalMisi = document.getElementById("modal-misi-harian");
+    if (modalMisi && modalMisi.style.display === "flex") {
+        window.renderIsiModalMisiHarian();
     }
-
-    let hadiahPoin = 0;
-    let labelHadiah = "";
-
-    if (idMisi === "all") {
-        let semuaSelesai = window.KONFIG_MISI_HARIAN.every(function(cfg) {
-            return (Number(m.progres[cfg.id]) || 0) >= cfg.target;
-        });
-        if (!semuaSelesai || m.claimed.all) return;
-        m.claimed.all = true;
-        hadiahPoin = 100;
-        labelHadiah = "Bonus Sapu Bersih Harian";
-    } else {
-        let cfg = window.KONFIG_MISI_HARIAN.find(function(x) { return x.id === idMisi; });
-        if (!cfg) return;
-        if ((Number(m.progres[idMisi]) || 0) < cfg.target || m.claimed[idMisi]) return;
-        m.claimed[idMisi] = true;
-        hadiahPoin = cfg.hadiah;
-        labelHadiah = cfg.judul;
-    }
-
-    if (typeof window.tambahXPSiswa === "function") {
-        window.tambahXPSiswa(hadiahPoin, "misi_harian_" + idMisi);
-    }
-
-    window.renderIsiModalMisiHarian();
-    window.perbaruiBadgeTombolMisiHarian();
-    if (typeof window.tampilkanBadgeHadiahKuis === "function") {
-        window.tampilkanBadgeHadiahKuis(null, "🎉 " + labelHadiah + ": +" + hadiahPoin + " XP & +" + hadiahPoin + " Coin!");
+    let modalProfil = document.getElementById("modal-profil-siswa");
+    if (modalProfil && modalProfil.style.display === "flex") {
+        window.renderPanelStreakDanMisiDiProfil();
     }
 };
 
-// Otomatis cek Login Streak begitu data profil siswa selesai dimuat dari server
+// Pelacak otomatis aktivitas My World (Kunjungi My World, Visit Teman, & Belanja Item Pet)
+window.pasangPelacakMisiMyWorld = function() {
+    if (typeof window.bukaModalMyPet === "function" && !window.bukaModalMyPet._misiHooked) {
+        let origBukaPet = window.bukaModalMyPet;
+        let wrappedPet = function() {
+            let res = origBukaPet.apply(this, arguments);
+            if (typeof window.catatProgresMisiHarian === "function") {
+                window.catatProgresMisiHarian("visit_myworld", 1, false);
+            }
+            return res;
+        };
+        wrappedPet._misiHooked = true;
+        window.bukaModalMyPet = wrappedPet;
+    }
+
+    if (typeof window.kunjungiHabitatSiswaLain === "function" && !window.kunjungiHabitatSiswaLain._misiHooked) {
+        let origVisit = window.kunjungiHabitatSiswaLain;
+        let wrappedVisit = function() {
+            let res = origVisit.apply(this, arguments);
+            if (typeof window.catatProgresMisiHarian === "function") {
+                window.catatProgresMisiHarian("visit_friend", 1, false);
+            }
+            return res;
+        };
+        wrappedVisit._misiHooked = true;
+        window.kunjungiHabitatSiswaLain = wrappedVisit;
+    }
+
+    if (typeof window.catatRiwayatAktivitasSiswa === "function" && !window.catatRiwayatAktivitasSiswa._misiHooked) {
+        let origHist = window.catatRiwayatAktivitasSiswa;
+        let wrappedHist = function(kategori, judul, detail) {
+            let res = origHist.apply(this, arguments);
+            if (kategori === "pet" && typeof window.catatProgresMisiHarian === "function") {
+                window.catatProgresMisiHarian("shop_myworld", 1, false);
+            }
+            return res;
+        };
+        wrappedHist._misiHooked = true;
+        window.catatRiwayatAktivitasSiswa = wrappedHist;
+    }
+};
+
+document.addEventListener("DOMContentLoaded", window.pasangPelacakMisiMyWorld);
+window.addEventListener("load", window.pasangPelacakMisiMyWorld);
+
 window._streakInitTimer = setInterval(function() {
+    window.pasangPelacakMisiMyWorld();
     if (sessionStorage.getItem("statusLogin") === "siswa" && window.leaderboardLoaded) {
         clearInterval(window._streakInitTimer);
         window.ambilAtauInisialisasiMisiSiswa(true);
@@ -3322,6 +4297,7 @@ window.pastikanAreaHistoryDiProfilAda = function() {
                 '<select id="filter-history-profil" class="input-box" style="margin:0; flex:1; min-width:180px; padding:7px 10px; font-size:12px; font-weight:700; cursor:pointer;" onchange="window.renderDaftarHistoryProfil()">' +
                     '<option value="semua">📋 Semua Aktivitas (Keseluruhan)</option>' +
                     '<option value="soal">📝 Soal Dikerjakan (Latihan & Ujian)</option>' +
+                    '<option value="flashcards">🃏 Sesi Flashcards (Active Recall)</option>' +
                     '<option value="checkin">😊 Check-in Harian</option>' +
                     '<option value="border">🖼️ Pembelian Border Shop</option>' +
                     '<option value="pet">🐾 Pembelian Barang My Pet</option>' +
@@ -3430,10 +4406,11 @@ window.renderDaftarHistoryProfil = function() {
     }
 
     let gayaKat = {
-        soal:    { ikon: "📝", bg: "#ebf5fb", border: "#3498db", label: "Soal", warna: "#1d4ed8" },
-        checkin: { ikon: "😊", bg: "#fef9e7", border: "#f1c40f", label: "Check-in", warna: "#b45309" },
-        border:  { ikon: "🖼️", bg: "#f5eef8", border: "#8e44ad", label: "Border", warna: "#7e22ce" },
-        pet:     { ikon: "🐾", bg: "#e8f8f5", border: "#16a085", label: "My Pet", warna: "#0f766e" }
+        soal:       { ikon: "📝", bg: "#ebf5fb", border: "#3498db", label: "Soal", warna: "#1d4ed8" },
+        flashcards: { ikon: "🃏", bg: "#ecfdf5", border: "#00E1FF", label: "Flashcards", warna: "#2370A1" },
+        checkin:    { ikon: "😊", bg: "#fef9e7", border: "#f1c40f", label: "Check-in", warna: "#b45309" },
+        border:     { ikon: "🖼️", bg: "#f5eef8", border: "#8e44ad", label: "Border", warna: "#7e22ce" },
+        pet:        { ikon: "🐾", bg: "#e8f8f5", border: "#16a085", label: "My Pet", warna: "#0f766e" }
     };
 
     let esc = function(s) {
