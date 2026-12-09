@@ -1,23 +1,27 @@
 /* =========================================================================
-   A4 LAYOUT ENGINE (STABIL — SEJAJAR 100% A4, KUIS, MEDIA, & MODUL INTERAKTIF)
-   - Lembar A4 Fix: 794x1123px (Margin 2cm) diskalakan ke 80% layar
+   A4 LANDSCAPE LAYOUT & 1-PAGE FULLSCREEN PRESENTATION ENGINE
+   - Lembar A4 Landscape Fix: 1123x794px (297x210 mm, Margin 1,5 cm)
    - Blok Kuis, Modul Interaktif, Video, & PDF: lebar identik (--a4-visual-width)
      TANPA CSS zoom agar tombol Ekstrak, iframe, & input berjalan 100% normal
-   - Observer ringan (childList saja) -> tidak mengganggu Ekstrak/Media/Modul
-   - Menjaga tombol kanan bawah (Dark Mode, Zoom +/-, Fullscreen, Scroll) selalu aktif
+   - Mode Fullscreen 1 Halaman: tampil tepat 1 page pas di layar + Prev / Next
+     + lompat halaman + tombol Draw langsung + panah keyboard (← / → / ESC)
+   - Cetak PDF & Export Word otomatis A4 Landscape
    ========================================================================= */
 
 (function() {
-    const A4_WIDTH_PX = 794;
-    const A4_HEIGHT_PX = 1123;
-    const A4_MARGIN_PX = 75.6;
+    const A4_WIDTH_PX = 1123;      // 297 mm @ 96 DPI (Landscape)
+    const A4_HEIGHT_PX = 794;      // 210 mm @ 96 DPI (Landscape)
+    const A4_MARGIN_PX = 56.7;     // 15 mm (1,5 cm)
     const A4_SAFE_BOTTOM_PX = A4_HEIGHT_PX - A4_MARGIN_PX;
 
     let _a4Updating = false;
     let _a4Timer = null;
+    let _a4PresentActive = false;
+    let _a4PresentIdx = 0;
+    let _a4NativeFSActive = false;
 
     // =========================================================================
-    // 1. DETEKSI HOME & KALKULASI LEBAR SERAGAM (80% LAYAR)
+    // 1. DETEKSI HOME & KALKULASI SKALA LAYAR (NORMAL & FULLSCREEN 1 HALAMAN)
     // =========================================================================
     window.a4ApakahHalamanHome = function() {
         let homeLayout = document.querySelector('.home-three-col-layout.is-home-active');
@@ -33,11 +37,15 @@
     window.a4HitungSkalaLayar = function() {
         let isHome = window.a4ApakahHalamanHome();
         let vw = document.documentElement.clientWidth || window.innerWidth || 1200;
+        let vh = window.innerHeight || document.documentElement.clientHeight || 768;
 
         if (isHome) {
+            if (_a4PresentActive) window.a4TutupFullscreenHalaman(true);
             document.body.classList.remove('a4-workspace-active');
             document.documentElement.style.setProperty('--a4-screen-scale', '1');
             document.documentElement.style.setProperty('--a4-visual-width', '820px');
+            document.documentElement.style.setProperty('--a4-present-scale', '1');
+            document.documentElement.style.setProperty('--a4-present-width', '100%');
             return;
         }
 
@@ -46,13 +54,25 @@
         if (vw <= 768) {
             document.documentElement.style.setProperty('--a4-screen-scale', '1');
             document.documentElement.style.setProperty('--a4-visual-width', '100%');
+            document.documentElement.style.setProperty('--a4-present-scale', '1');
+            document.documentElement.style.setProperty('--a4-present-width', '100%');
             return;
         }
 
-        let targetVisualWidth = Math.round(vw * 0.80);
+        // Skala normal halaman materi (84% lebar layar untuk kertas Landscape)
+        let targetVisualWidth = Math.round(vw * 0.84);
         let scale = targetVisualWidth / A4_WIDTH_PX;
         document.documentElement.style.setProperty('--a4-screen-scale', scale.toFixed(4));
         document.documentElement.style.setProperty('--a4-visual-width', Math.round(A4_WIDTH_PX * scale) + 'px');
+
+        // Skala Fullscreen 1 Halaman (maksimal vertikal, ruang atas & bawah dirampingkan)
+        let topReserve = document.body.classList.contains('drawing-mode-active') ? 46 : 8;
+        let botReserve = 42;
+        let availW = Math.max(320, vw - 20);
+        let availH = Math.max(240, vh - topReserve - botReserve);
+        let presentScale = Math.min(availW / A4_WIDTH_PX, availH / A4_HEIGHT_PX);
+        document.documentElement.style.setProperty('--a4-present-scale', presentScale.toFixed(4));
+        document.documentElement.style.setProperty('--a4-present-width', Math.round(A4_WIDTH_PX * presentScale) + 'px');
     };
 
     // =========================================================================
@@ -118,7 +138,7 @@
     };
 
     // =========================================================================
-    // 3. PEMISAH OTOMATIS KONTEN YANG MELUBER KE LEMBAR A4 BERIKUTNYA
+    // 3. PEMISAH OTOMATIS KONTEN YANG MELUBER KE LEMBAR A4 LANDSCAPE BERIKUTNYA
     // =========================================================================
     window.a4PisahKontenMeluber = function(blockIdx) {
         let wrappers = document.querySelectorAll('#blocks-container > .block-wrapper');
@@ -138,8 +158,9 @@
         }
 
         let cbRect = cb.getBoundingClientRect();
-        let a4Scale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--a4-screen-scale')) || 1;
-        let pageZoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--user-page-zoom')) || 1;
+        let scaleVar = _a4PresentActive ? '--a4-present-scale' : '--a4-screen-scale';
+        let a4Scale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(scaleVar)) || 1;
+        let pageZoom = _a4PresentActive ? 1 : (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--user-page-zoom')) || 1);
         let batasVisualY = cbRect.top + (A4_SAFE_BOTTOM_PX * a4Scale * pageZoom);
 
         let nodesPindah = [];
@@ -160,7 +181,7 @@
         }
 
         if (nodesPindah.length === 0) {
-            return alert('ℹ️ Konten sudah pas di dalam 1 lembar A4.');
+            return alert('ℹ️ Konten sudah pas di dalam 1 lembar A4 Landscape.');
         }
 
         let htmlPindah = nodesPindah.map(function(n) {
@@ -196,7 +217,303 @@
     };
 
     // =========================================================================
-    // 4. SINKRONISASI VISUAL SEMUA CONTENT BLOCK (A4 vs KUIS/MEDIA/MODUL)
+    // 4. MODE FULLSCREEN 1 HALAMAN (NEXT / PREVIOUS / POP-UP PILIH HALAMAN / DRAW)
+    // =========================================================================
+    let _a4PickerOpen = false;
+
+    window.a4AmbilJudulBlok = function(wrap, idx) {
+        if (!wrap) return 'Halaman ' + (idx + 1);
+        let bar = wrap.querySelector('.block-collapse-bar > div') || wrap.querySelector('.block-collapse-bar');
+        let txt = bar ? bar.innerText.replace(/[▼▲▶▾▴▸🖥️]/g, '').replace(/\s+/g, ' ').trim() : '';
+        if (!txt || txt === 'Judul Materi...') return 'Halaman ' + (idx + 1);
+        return txt;
+    };
+
+    window.a4PastikanNavBarFullscreen = function() {
+        let nav = document.getElementById('a4-present-nav-bar');
+        if (nav) return nav;
+        nav = document.createElement('div');
+        nav.id = 'a4-present-nav-bar';
+        nav.className = 'a4-present-nav-bar';
+        document.body.appendChild(nav);
+        return nav;
+    };
+
+    window.a4PastikanJudulKiriBawahFullscreen = function() {
+        let el = document.getElementById('a4-present-corner-title');
+        if (el) return el;
+        el = document.createElement('div');
+        el.id = 'a4-present-corner-title';
+        el.className = 'a4-present-corner-title';
+        document.body.appendChild(el);
+        return el;
+    };
+
+    window.a4TutupMenuHalamanFullscreen = function() {
+        _a4PickerOpen = false;
+        let menu = document.getElementById('a4-present-page-menu');
+        if (menu) menu.classList.remove('is-open');
+    };
+
+    window.a4ToggleMenuHalamanFullscreen = function(ev) {
+        if (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+        }
+        let menu = document.getElementById('a4-present-page-menu');
+        if (!menu) return;
+        _a4PickerOpen = !menu.classList.contains('is-open');
+        menu.classList.toggle('is-open', _a4PickerOpen);
+        if (_a4PickerOpen) {
+            let activeItem = menu.querySelector('.a4-pmenu-item.is-active');
+            if (activeItem) {
+                activeItem.scrollIntoView({ block: 'nearest' });
+            }
+        }
+    };
+
+    if (!window._a4PickerOutsideBound) {
+        window._a4PickerOutsideBound = true;
+        document.addEventListener('pointerdown', function(e) {
+            if (!_a4PickerOpen) return;
+            if (!e.target.closest || !e.target.closest('#a4-present-picker-wrap')) {
+                window.a4TutupMenuHalamanFullscreen();
+            }
+        }, true);
+    }
+
+    window.a4TerapkanHalamanFullscreenAktif = function(shouldResetScroll) {
+        let wrappers = Array.from(document.querySelectorAll('#blocks-container > .block-wrapper'));
+        if (wrappers.length === 0) {
+            window.a4TutupFullscreenHalaman(false);
+            return;
+        }
+
+        if (_a4PresentIdx < 0) _a4PresentIdx = 0;
+        if (_a4PresentIdx >= wrappers.length) _a4PresentIdx = wrappers.length - 1;
+
+        wrappers.forEach(function(w, i) {
+            w.classList.toggle('a4-present-current', i === _a4PresentIdx);
+        });
+
+        let activeWrap = wrappers[_a4PresentIdx];
+        if (shouldResetScroll) {
+            let editorWrap = document.getElementById('main-editor-wrapper');
+            if (editorWrap) editorWrap.scrollTop = 0;
+        }
+
+        window.a4HitungSkalaLayar();
+        window.a4RenderNavBarFullscreen(wrappers);
+
+        // Segarkan kanvas coretan & MathJax pada halaman yang baru ditampilkan
+        setTimeout(function() {
+            if (typeof window.inisialisasiSemuaCanvas === 'function') {
+                window.inisialisasiSemuaCanvas();
+            }
+            if (activeWrap && window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+                let belumRender = Array.from(activeWrap.querySelectorAll('.latex-inline, .math-latex-block')).filter(function(node) {
+                    return !node.querySelector('mjx-container');
+                });
+                if (belumRender.length > 0) {
+                    window.MathJax.typesetPromise(belumRender).catch(function() {});
+                }
+            }
+        }, 120);
+    };
+
+    window.a4RenderNavBarFullscreen = function(wrappersOpt) {
+        let nav = window.a4PastikanNavBarFullscreen();
+        let cornerTitle = window.a4PastikanJudulKiriBawahFullscreen();
+        if (!_a4PresentActive) {
+            nav.style.display = 'none';
+            cornerTitle.style.display = 'none';
+            _a4PickerOpen = false;
+            return;
+        }
+
+        let wrappers = wrappersOpt || Array.from(document.querySelectorAll('#blocks-container > .block-wrapper'));
+        let total = wrappers.length;
+        let isFirst = _a4PresentIdx <= 0;
+        let isLast = _a4PresentIdx >= total - 1;
+        let isAdmin = (typeof window.isAdminSession === 'function' && window.isAdminSession()) || (sessionStorage.getItem('statusLogin') === 'admin');
+        let isDrawing = Boolean(window.isDrawingMode);
+
+        let judulAktif = window.a4AmbilJudulBlok(wrappers[_a4PresentIdx], _a4PresentIdx);
+        cornerTitle.innerText = judulAktif;
+        cornerTitle.title = judulAktif;
+        cornerTitle.style.display = 'block';
+
+        let labelTombol = 'Hal ' + (_a4PresentIdx + 1) + ' / ' + total;
+        let safeLabel = labelTombol.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+        let sigList = wrappers.map(function(w, i) { return i + ':' + window.a4AmbilJudulBlok(w, i); }).join('|');
+        let sigNow = _a4PresentIdx + '|' + total + '|' + (isDrawing ? '1' : '0') + '|' + (isAdmin ? '1' : '0') + '|' + sigList;
+
+        // Jangan render ulang DOM bar navigasi jika tidak ada perubahan (menjaga menu pilih halaman tetap terbuka stabil)
+        if (nav.getAttribute('data-nav-sig') === sigNow) {
+            nav.style.display = 'flex';
+            return;
+        }
+        nav.setAttribute('data-nav-sig', sigNow);
+
+        let itemsHtml = wrappers.map(function(w, i) {
+            let judul = window.a4AmbilJudulBlok(w, i);
+            let safeJudul = judul.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            let isCur = (i === _a4PresentIdx);
+            return '<button type="button" class="a4-pmenu-item' + (isCur ? ' is-active' : '') + '" onclick="window.a4LompatHalamanFullscreen(' + i + ')">' +
+                '<span class="a4-pmenu-no">' + (i + 1) + '</span>' +
+                '<span class="a4-pmenu-txt">' + safeJudul + '</span>' +
+                (isCur ? '<span class="a4-pmenu-dot">●</span>' : '') +
+            '</button>';
+        }).join('');
+
+        let btnDrawHtml = (isAdmin && typeof window.toggleDrawingMode === 'function')
+            ? '<span class="a4-pnav-sep"></span>' +
+              '<button type="button" class="a4-pnav-btn is-draw' + (isDrawing ? ' is-active' : '') + '" onclick="window.toggleDrawingMode()" title="Mode Coret / Stylus">🖍️ Draw</button>'
+            : '';
+
+        nav.innerHTML =
+            '<button type="button" class="a4-pnav-btn" onclick="window.a4GantiHalamanFullscreen(-1)"' + (isFirst ? ' disabled' : '') + ' title="Halaman Sebelumnya (←)">◀ Prev</button>' +
+            '<div id="a4-present-picker-wrap" class="a4-pnav-picker-wrap">' +
+                '<button type="button" class="a4-pnav-picker-btn" onclick="window.a4ToggleMenuHalamanFullscreen(event)" title="Klik untuk memilih halaman">' +
+                    '<span class="a4-pnav-picker-label">' + safeLabel + '</span>' +
+                    '<span class="a4-pnav-picker-arrow">▴</span>' +
+                '</button>' +
+                '<div id="a4-present-page-menu" class="a4-present-page-menu' + (_a4PickerOpen ? ' is-open' : '') + '">' +
+                    '<div class="a4-pmenu-head">📑 Pilih Halaman (' + total + ')</div>' +
+                    '<div class="a4-pmenu-list">' + itemsHtml + '</div>' +
+                '</div>' +
+            '</div>' +
+            '<button type="button" class="a4-pnav-btn" onclick="window.a4GantiHalamanFullscreen(1)"' + (isLast ? ' disabled' : '') + ' title="Halaman Berikutnya (→)">Next ▶</button>' +
+            btnDrawHtml +
+            '<span class="a4-pnav-sep"></span>' +
+            '<button type="button" class="a4-pnav-btn is-exit" onclick="window.a4TutupFullscreenHalaman()" title="Keluar Fullscreen (ESC)">✕ Tutup</button>';
+
+        nav.style.display = 'flex';
+    };
+
+    window.a4BukaFullscreenHalaman = function(blockIdx) {
+        if (window.a4ApakahHalamanHome()) {
+            return alert('ℹ️ Buka salah satu halaman materi terlebih dahulu untuk menggunakan Mode Fullscreen 1 Halaman.');
+        }
+
+        let wrappers = document.querySelectorAll('#blocks-container > .block-wrapper');
+        if (wrappers.length === 0) {
+            return alert('⚠️ Belum ada halaman materi untuk ditampilkan.');
+        }
+
+        if (typeof window.flushSimpanDraw === 'function') {
+            window.flushSimpanDraw(false);
+        }
+
+        if (typeof blockIdx === 'number' && !isNaN(blockIdx) && blockIdx >= 0 && blockIdx < wrappers.length) {
+            _a4PresentIdx = blockIdx;
+        } else {
+            let bestIdx = 0;
+            let bestDist = Infinity;
+            wrappers.forEach(function(w, i) {
+                let d = Math.abs(w.getBoundingClientRect().top - 80);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestIdx = i;
+                }
+            });
+            _a4PresentIdx = bestIdx;
+        }
+
+        _a4PresentActive = true;
+        _a4NativeFSActive = false;
+        _a4PickerOpen = false;
+        document.body.classList.add('a4-present-mode-active');
+
+        try {
+            let rootEl = document.documentElement;
+            if (!document.fullscreenElement && rootEl.requestFullscreen) {
+                let p = rootEl.requestFullscreen();
+                if (p && typeof p.then === 'function') {
+                    p.then(function() { _a4NativeFSActive = true; }).catch(function() {});
+                }
+            }
+        } catch (e) {}
+
+        window.a4TerapkanHalamanFullscreenAktif(true);
+    };
+
+    window.a4TutupFullscreenHalaman = function(skipExitNative) {
+        if (!_a4PresentActive) return;
+
+        if (typeof window.flushSimpanDraw === 'function') {
+            window.flushSimpanDraw(true);
+        }
+
+        let lastIdx = _a4PresentIdx;
+        _a4PresentActive = false;
+        _a4NativeFSActive = false;
+        _a4PickerOpen = false;
+        document.body.classList.remove('a4-present-mode-active');
+
+        document.querySelectorAll('#blocks-container > .block-wrapper.a4-present-current').forEach(function(w) {
+            w.classList.remove('a4-present-current');
+        });
+
+        let nav = document.getElementById('a4-present-nav-bar');
+        if (nav) {
+            nav.style.display = 'none';
+            nav.removeAttribute('data-nav-sig');
+        }
+        let cornerTitle = document.getElementById('a4-present-corner-title');
+        if (cornerTitle) cornerTitle.style.display = 'none';
+
+        if (!skipExitNative && document.fullscreenElement && document.exitFullscreen) {
+            try { document.exitFullscreen().catch(function() {}); } catch (e) {}
+        }
+
+        window.a4HitungSkalaLayar();
+        setTimeout(function() {
+            if (typeof window.inisialisasiSemuaCanvas === 'function') {
+                window.inisialisasiSemuaCanvas();
+            }
+            let wrappers = document.querySelectorAll('#blocks-container > .block-wrapper');
+            if (wrappers[lastIdx]) {
+                wrappers[lastIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 120);
+    };
+
+    window.a4ToggleFullscreenHalaman = function(blockIdx) {
+        if (_a4PresentActive) window.a4TutupFullscreenHalaman(false);
+        else window.a4BukaFullscreenHalaman(blockIdx);
+    };
+
+    window.a4GantiHalamanFullscreen = function(arah) {
+        if (!_a4PresentActive) return;
+        let wrappers = document.querySelectorAll('#blocks-container > .block-wrapper');
+        let next = _a4PresentIdx + arah;
+        if (next < 0 || next >= wrappers.length) return;
+
+        window.a4TutupMenuHalamanFullscreen();
+        if (typeof window.flushSimpanDraw === 'function') {
+            window.flushSimpanDraw(true);
+        }
+        _a4PresentIdx = next;
+        window.a4TerapkanHalamanFullscreenAktif(true);
+    };
+
+    window.a4LompatHalamanFullscreen = function(idx) {
+        if (!_a4PresentActive) return;
+        let wrappers = document.querySelectorAll('#blocks-container > .block-wrapper');
+        if (isNaN(idx) || idx < 0 || idx >= wrappers.length) return;
+
+        window.a4TutupMenuHalamanFullscreen();
+        if (typeof window.flushSimpanDraw === 'function') {
+            window.flushSimpanDraw(true);
+        }
+        _a4PresentIdx = idx;
+        window.a4TerapkanHalamanFullscreenAktif(true);
+    };
+
+    // =========================================================================
+    // 5. SINKRONISASI VISUAL SEMUA CONTENT BLOCK (A4 LANDSCAPE vs MEDIA/KUIS)
     // =========================================================================
     window.a4SegarkanSemuaBlok = function() {
         if (_a4Updating) return;
@@ -208,6 +525,11 @@
             let wrappers = document.querySelectorAll('#blocks-container > .block-wrapper');
             let nomorLembarA4 = 0;
 
+            let btnFastPresent = document.getElementById('btn-a4-present-global');
+            if (btnFastPresent) {
+                btnFastPresent.style.display = isHome ? 'none' : 'flex';
+            }
+
             wrappers.forEach(function(wrap, idx) {
                 let shell = wrap.querySelector(':scope > .a4-paper-wrapper, :scope > .dynamic-block-shell');
                 let cb = shell
@@ -218,10 +540,29 @@
 
                 if (isHome || !cb) {
                     wrap.removeAttribute('data-sheet-type');
-                    wrap.classList.remove('sheet-is-a4', 'sheet-is-media', 'sheet-is-overflow', 'has-a4-strip', 'has-embedded-widget');
+                    wrap.classList.remove('sheet-is-a4', 'sheet-is-media', 'sheet-is-overflow', 'has-a4-strip', 'has-embedded-widget', 'a4-present-current');
                     if (oldStrip) oldStrip.remove();
                     if (oldCut) oldCut.remove();
                     return;
+                }
+
+                // Pasang tombol Fullscreen 1 Halaman pada bar judul setiap blok
+                let collapseBar = wrap.querySelector('.block-collapse-bar');
+                if (collapseBar) {
+                    let btnPres = collapseBar.querySelector('.a4-block-present-btn');
+                    if (!btnPres) {
+                        btnPres = document.createElement('button');
+                        btnPres.type = 'button';
+                        btnPres.className = 'a4-block-present-btn';
+                        btnPres.title = 'Tampilkan Halaman Ini Fullscreen (Mode 1 Halaman)';
+                        btnPres.innerText = '🖥️';
+                        btnPres.onclick = function(ev) {
+                            ev.stopPropagation();
+                            window.a4BukaFullscreenHalaman(parseInt(this.getAttribute('data-pidx'), 10));
+                        };
+                        collapseBar.appendChild(btnPres);
+                    }
+                    btnPres.setAttribute('data-pidx', String(idx));
                 }
 
                 // Khusus Slide PDF (.pdf-landscape-block tanpa .a4-paper-wrapper)
@@ -250,7 +591,6 @@
                     wrap.classList.remove('sheet-is-a4');
                 }
 
-                // Untuk Kuis & Modul Interaktif: jangan pasang strip A4 agar tombol Ekstrak/header bersih
                 if (isWidgetTetap) {
                     wrap.classList.remove('sheet-is-overflow', 'has-a4-strip');
                     if (oldStrip) oldStrip.remove();
@@ -259,7 +599,7 @@
                 }
 
                 let collapsible = cb.closest('.block-collapsible-area');
-                let isCollapsed = Boolean(collapsible && collapsible.style.display === 'none');
+                let isCollapsed = Boolean(collapsible && collapsible.style.display === 'none' && !_a4PresentActive);
 
                 let isOverflow = false;
                 let perkiraanHal = 1;
@@ -281,7 +621,7 @@
                 }
 
                 let statusHtml = (tipe === 'a4')
-                    ? '<span class="a4-badge-type is-a4">📄 Lembar A4 #' + nomorLembarA4 + ' (210×297 mm • Margin 2 cm)</span>' +
+                    ? '<span class="a4-badge-type is-a4">📄 A4 Landscape #' + nomorLembarA4 + ' (297×210 mm • Margin 1,5 cm)</span>' +
                         (isOverflow
                             ? '<span class="a4-badge-warn">⚠️ Melebihi 1 halaman (~' + perkiraanHal + ' hal)</span>'
                             : '<span class="a4-badge-ok">✅ Pas 1 Halaman</span>')
@@ -289,10 +629,11 @@
 
                 let aksiHtml = '<div class="a4-strip-actions">' +
                     (isOverflow
-                        ? '<button type="button" class="a4-strip-btn is-split" onclick="window.a4PisahKontenMeluber(' + idx + ')" title="Pindahkan otomatis konten di bawah garis merah ke lembar A4 baru">✂️ Pisah ke Lembar Baru</button>'
+                        ? '<button type="button" class="a4-strip-btn is-split" onclick="window.a4PisahKontenMeluber(' + idx + ')" title="Pindahkan otomatis konten di bawah garis merah ke lembar A4 Landscape baru">✂️ Pisah ke Lembar Baru</button>'
                         : '') +
+                    '<button type="button" class="a4-strip-btn" onclick="window.a4BukaFullscreenHalaman(' + idx + ')" title="Presentasikan Halaman Ini Fullscreen">🖥️ 1-Page</button>' +
                     '<button type="button" class="a4-strip-btn" onclick="window.a4ToggleTipeBlokByIdx(' + idx + ')">' +
-                        (tipe === 'a4' ? '🔄 Jadikan Blok Media' : '🔄 Jadikan Lembar A4') +
+                        (tipe === 'a4' ? '🔄 Jadikan Blok Media' : '🔄 Jadikan A4 Landscape') +
                     '</button>' +
                 '</div>';
 
@@ -307,7 +648,7 @@
                     if (!cut) {
                         cut = document.createElement('div');
                         cut.className = 'a4-overflow-cutline';
-                        cut.innerHTML = '<span>✂️ BATAS BAWAH KERTAS A4 (297 mm) — Konten di bawah garis ini melewati 1 halaman</span>';
+                        cut.innerHTML = '<span>✂️ BATAS BAWAH KERTAS A4 LANDSCAPE (210 mm) — Konten di bawah garis ini melewati 1 halaman</span>';
                         collapsible.style.position = 'relative';
                         collapsible.appendChild(cut);
                     }
@@ -316,6 +657,10 @@
                     oldCut.remove();
                 }
             });
+
+            if (_a4PresentActive) {
+                window.a4TerapkanHalamanFullscreenAktif(false);
+            }
         } finally {
             _a4Updating = false;
         }
@@ -329,7 +674,7 @@
     };
 
     // =========================================================================
-    // 5. MESIN PRINT PDF A4 & EXPORT WORD (.doc) LANGSUNG DARI LEMBAR MATERI
+    // 6. MESIN PRINT PDF A4 LANDSCAPE & EXPORT WORD (.doc) LANGSUNG
     // =========================================================================
     window.a4KumpulkanLembarSiapCetak = function() {
         let wrappers = document.querySelectorAll('#blocks-container > .block-wrapper');
@@ -341,7 +686,7 @@
             if (!cb) return;
             let tipe = wrap.getAttribute('data-sheet-type') || window.a4DeteksiTipeBlok(cb, wrap);
             let judulBar = wrap.querySelector('.block-collapse-bar');
-            let judulBlok = judulBar ? judulBar.innerText.replace(/[▼▲▾▴]/g, '').trim() : ('Bagian ' + (idx + 1));
+            let judulBlok = judulBar ? judulBar.innerText.replace(/[▼▲▾▴🖥️]/g, '').trim() : ('Bagian ' + (idx + 1));
 
             if (tipe === 'a4') {
                 let clone = cb.cloneNode(true);
@@ -367,7 +712,7 @@
 
     window.a4PrintAtauExportMateri = function(format) {
         if (window.a4ApakahHalamanHome()) {
-            return alert('ℹ️ Buka salah satu halaman Bab Materi terlebih dahulu untuk mencetak lembar A4.');
+            return alert('ℹ️ Buka salah satu halaman Bab Materi terlebih dahulu untuk mencetak lembar A4 Landscape.');
         }
 
         let data = window.a4KumpulkanLembarSiapCetak();
@@ -377,7 +722,7 @@
 
         let judulHal = (typeof window.maDeteksiJudulHalamanAktif === 'function')
             ? window.maDeteksiJudulHalamanAktif()
-            : (document.title || 'MATERI_A4');
+            : (document.title || 'MATERI_A4_LANDSCAPE');
 
         let sheetsHtml = data.lembarA4.map(function(sheet, i) {
             let isLast = (i === data.lembarA4.length - 1);
@@ -387,7 +732,7 @@
         let cssCetak =
             '* { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }' +
             'body { font-family: "Quicksand", "Times New Roman", Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #111111; margin: 0; padding: 0; background: #cbd5e1; }' +
-            '.a4-physical-sheet { width: 210mm; min-height: 297mm; padding: 20mm; margin: 16px auto; background: #ffffff; box-shadow: 0 6px 24px rgba(0,0,0,0.18); page-break-after: always; break-after: page; overflow-wrap: break-word; }' +
+            '.a4-physical-sheet { width: 297mm; min-height: 210mm; padding: 15mm; margin: 16px auto; background: #ffffff; box-shadow: 0 6px 24px rgba(0,0,0,0.18); page-break-after: always; break-after: page; overflow-wrap: break-word; }' +
             '.a4-physical-sheet.is-last { page-break-after: auto; break-after: auto; }' +
             '.a4-physical-sheet img { max-width: 100% !important; height: auto !important; }' +
             '.a4-physical-sheet table { width: 100% !important; border-collapse: collapse !important; margin: 8pt 0; }' +
@@ -396,8 +741,8 @@
             '.a4-physical-sheet p { margin: 0 0 5pt 0; }' +
             '.a4-print-bar { position: sticky; top: 0; z-index: 99; background: #0b3954; color: #fff; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; font-family: Poppins, Arial, sans-serif; font-size: 13px; }' +
             '.a4-print-bar button { border: none; border-radius: 20px; padding: 7px 14px; font-weight: bold; cursor: pointer; font-size: 12px; margin-left: 6px; }' +
-            '@page { size: A4 portrait; margin: 0; }' +
-            '@media print { body { background: #ffffff !important; } .a4-print-bar { display: none !important; } .a4-physical-sheet { width: 210mm !important; min-height: 297mm !important; margin: 0 !important; box-shadow: none !important; } }';
+            '@page { size: A4 landscape; margin: 0; }' +
+            '@media print { body { background: #ffffff !important; } .a4-print-bar { display: none !important; } .a4-physical-sheet { width: 297mm !important; min-height: 210mm !important; margin: 0 !important; box-shadow: none !important; } }';
 
         if (format === 'word') {
             let wordSheets = data.lembarA4.map(function(sheet, i) {
@@ -408,10 +753,10 @@
             }).join('');
 
             let wordHtml =
-                '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+                '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="[http://www.w3.org/TR/REC-html40](http://www.w3.org/TR/REC-html40)">' +
                 '<head><meta charset="utf-8"><title>' + judulHal + '</title>' +
                 '<style>' +
-                    '@page SectionA4 { size: 210mm 297mm; margin: 20mm 20mm 20mm 20mm; }' +
+                    '@page SectionA4 { size: 297mm 210mm; mso-page-orientation: landscape; margin: 15mm 15mm 15mm 15mm; }' +
                     'div.SectionA4 { page: SectionA4; font-family: "Times New Roman", serif; font-size: 11pt; line-height: 1.5; }' +
                     'table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #333; padding: 5pt; }' +
                     'img { max-width: 100%; height: auto; }' +
@@ -421,7 +766,7 @@
             let url = URL.createObjectURL(blob);
             let a = document.createElement('a');
             a.href = url;
-            a.download = 'MATERI_A4_' + judulHal.toUpperCase().replace(/[^A-Z0-9]+/g, '_') + '.doc';
+            a.download = 'MATERI_A4_LANDSCAPE_' + judulHal.toUpperCase().replace(/[^A-Z0-9]+/g, '_') + '.doc';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -429,18 +774,18 @@
             return;
         }
 
-        let win = window.open('', '_blank', 'width=920,height=780');
-        if (!win) return alert('Pop-up diblokir browser. Izinkan pop-up untuk mencetak lembar A4.');
+        let win = window.open('', '_blank', 'width=1160,height=780');
+        if (!win) return alert('Pop-up diblokir browser. Izinkan pop-up untuk mencetak lembar A4 Landscape.');
 
         let infoSkip = data.mediaCatatan.length > 0
             ? (' (' + data.mediaCatatan.length + ' blok media/kuis dilewati otomatis)')
             : '';
 
         let htmlDoc =
-            '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Print A4 - ' + judulHal + '</title>' +
+            '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Print A4 Landscape - ' + judulHal + '</title>' +
             '<style>' + cssCetak + '</style></head><body>' +
             '<div class="a4-print-bar">' +
-                '<div><b>🖨️ Lembar Materi A4 (Margin 2 cm)</b> — ' + data.lembarA4.length + ' Lembar' + infoSkip + '</div>' +
+                '<div><b>🖨️ Lembar Materi A4 Landscape (Margin 1,5 cm)</b> — ' + data.lembarA4.length + ' Lembar' + infoSkip + '</div>' +
                 '<div>' +
                     '<button type="button" style="background:#f1c40f; color:#0b3954;" onclick="window.print()">🖨️ Cetak / Save PDF</button>' +
                     '<button type="button" style="background:#38bdf8; color:#0b3954;" onclick="window.opener && window.opener.a4PrintAtauExportMateri(\'word\')">📄 Export Word</button>' +
@@ -479,7 +824,7 @@
     };
 
     // =========================================================================
-    // 6. CSS OVERRIDE A4 FIX + LEBAR SERAGAM KUIS/MEDIA/MODUL + FAST SCROLL FIX
+    // 7. CSS OVERRIDE A4 LANDSCAPE + MODE FULLSCREEN 1 HALAMAN + NAVIGASI
     // =========================================================================
     window.a4PasangCSS = function() {
         let old = document.getElementById('a4-layout-engine-css');
@@ -487,36 +832,45 @@
         let st = document.createElement('style');
         st.id = 'a4-layout-engine-css';
         st.textContent =
-            ':root { --a4-screen-scale: 1; --a4-visual-width: 80vw; }' +
+            ':root { --a4-screen-scale: 1; --a4-visual-width: 84vw; --a4-present-scale: 1; --a4-present-width: 90vw; }' +
 
-            /* Pastikan tombol kanan bawah (Dark Mode, Zoom +/-, Fullscreen, Scroll) selalu di atas & bisa diklik */
+            /* Tombol kanan bawah (Dark Mode, Zoom +/-, Fullscreen 1-Page, Scroll) */
             '.fast-scroll-btns { z-index: 9550 !important; pointer-events: auto !important; zoom: 1 !important; transform: translateZ(0); }' +
-            '.fast-scroll-btns button { pointer-events: auto !important; cursor: pointer !important; }' +
-            'body.drawing-mode-active .fast-scroll-btns, body.strict-mode-active .fast-scroll-btns, body.modal-open-lock .fast-scroll-btns { display: none !important; }' +
+            '.fast-scroll-btns button { pointer-events: auto !important; cursor: pointer !important; display: flex; align-items: center; justify-content: center; }' +
+            'body.drawing-mode-active .fast-scroll-btns, body.strict-mode-active .fast-scroll-btns, body.modal-open-lock .fast-scroll-btns, body.a4-present-mode-active .fast-scroll-btns { display: none !important; }' +
+
+            /* Tombol 1-Page kecil di ujung kanan bar judul blok */
+            '.a4-block-present-btn {' +
+                'background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; border-radius: 8px;' +
+                'height: 28px; padding: 0 9px; font-size: 13px; cursor: pointer; flex-shrink: 0;' +
+                'display: inline-flex; align-items: center; justify-content: center; transition: 0.15s;' +
+            '}' +
+            '.a4-block-present-btn:hover { background: #0284c7; color: #ffffff; border-color: #0284c7; }' +
 
             /* Wadah utama ruang kerja materi (kecuali Home) */
             'body.a4-workspace-active #main-editor-wrapper { background-color: #dbe4ee !important; padding-top: 18px !important; padding-bottom: 70px !important; }' +
             'body.a4-workspace-active #blocks-container { width: 100% !important; max-width: 100% !important; gap: 22px !important; align-items: center !important; }' +
             'body.a4-workspace-active #blocks-container > .block-wrapper { width: 100% !important; display: flex !important; justify-content: center !important; }' +
 
-            /* Area Draw menutupi 100% seluruh kertas putih dari tepi ke tepi (tidak dibatasi margin teks 2cm) */
+            /* Area Draw menutupi 100% seluruh kertas putih dari tepi ke tepi */
             'body.a4-workspace-active .block-collapsible-area { position: relative !important; }' +
             'body.a4-workspace-active .block-collapsible-area > canvas.drawing-layer {' +
                 'position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;' +
                 'width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; max-width: none !important;' +
             '}' +
-            /* JENIS 1: LEMBAR KERTAS A4 FIX (794x1123px diskalakan tepat ke 80% layar) */
+
+            /* JENIS 1: LEMBAR KERTAS A4 LANDSCAPE FIX (1123x794px) */
             'body.a4-workspace-active .block-wrapper.sheet-is-a4:not(.pdf-focus-fullscreen) > .a4-paper-wrapper,' +
             'body.a4-workspace-active .block-wrapper.sheet-is-a4:not(.pdf-focus-fullscreen) > .dynamic-block-shell {' +
-                'width: 794px !important; max-width: 794px !important; min-width: 794px !important;' +
+                'width: 1123px !important; max-width: 1123px !important; min-width: 1123px !important;' +
                 'zoom: var(--a4-screen-scale, 1);' +
                 'margin: 0 auto !important; position: relative !important;' +
             '}' +
             'body.a4-workspace-active .block-wrapper.sheet-is-a4 > .a4-paper-wrapper > .block-collapsible-area > .content-block,' +
             'body.a4-workspace-active .block-wrapper.sheet-is-a4 > .dynamic-block-shell > .block-collapsible-area > .content-block {' +
-                'width: 794px !important; max-width: 794px !important;' +
-                'min-height: 1123px !important;' +
-                'padding: 75.6px 75.6px 75.6px 75.6px !important;' +
+                'width: 1123px !important; max-width: 1123px !important;' +
+                'min-height: 794px !important;' +
+                'padding: 56.7px 56.7px 56.7px 56.7px !important;' +
                 'background-color: #ffffff;' +
                 'border: 1px solid #94a3b8 !important;' +
                 'border-radius: 3px !important;' +
@@ -524,18 +878,18 @@
                 'box-sizing: border-box !important;' +
             '}' +
 
-            /* Siku panduan margin 2cm (75.6px) saat Admin di Mode Edit */
-            'body.a4-workspace-active.mode-edit-aktif .block-wrapper.sheet-is-a4 > .a4-paper-wrapper > .block-collapsible-area > .content-block:not(.bg-pattern-lines):not(.bg-pattern-grid):not(.bg-pattern-dots),' +
-            'body.a4-workspace-active.force-edit-mode .block-wrapper.sheet-is-a4 > .a4-paper-wrapper > .block-collapsible-area > .content-block:not(.bg-pattern-lines):not(.bg-pattern-grid):not(.bg-pattern-dots) {' +
-                'background-image: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'794\' height=\'1123\' viewBox=\'0 0 794 1123\'%3E%3Cpath d=\'M 52 75.6 L 75.6 75.6 L 75.6 52\' fill=\'none\' stroke=\'%23cbd5e1\' stroke-width=\'1.3\'/%3E%3Cpath d=\'M 742 75.6 L 718.4 75.6 L 718.4 52\' fill=\'none\' stroke=\'%23cbd5e1\' stroke-width=\'1.3\'/%3E%3Cpath d=\'M 52 1047.4 L 75.6 1047.4 L 75.6 1071\' fill=\'none\' stroke=\'%23cbd5e1\' stroke-width=\'1.3\'/%3E%3Cpath d=\'M 742 1047.4 L 718.4 1047.4 L 718.4 1071\' fill=\'none\' stroke=\'%23cbd5e1\' stroke-width=\'1.3\'/%3E%3C/svg%3E") !important;' +
+            /* Siku panduan margin 1,5cm (56.7px) pada A4 Landscape saat Admin di Mode Edit */
+            'body.a4-workspace-active.mode-edit-aktif:not(.a4-present-mode-active) .block-wrapper.sheet-is-a4 > .a4-paper-wrapper > .block-collapsible-area > .content-block:not(.bg-pattern-lines):not(.bg-pattern-grid):not(.bg-pattern-dots),' +
+            'body.a4-workspace-active.force-edit-mode:not(.a4-present-mode-active) .block-wrapper.sheet-is-a4 > .a4-paper-wrapper > .block-collapsible-area > .content-block:not(.bg-pattern-lines):not(.bg-pattern-grid):not(.bg-pattern-dots) {' +
+                'background-image: url("data:image/svg+xml,%3Csvg xmlns=\'[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)\' width=\'1123\' height=\'794\' viewBox=\'0 0 1123 794\'%3E%3Cpath d=\'M 36 56.7 L 56.7 56.7 L 56.7 36\' fill=\'none\' stroke=\'%23cbd5e1\' stroke-width=\'1.4\'/%3E%3Cpath d=\'M 1087 56.7 L 1066.3 56.7 L 1066.3 36\' fill=\'none\' stroke=\'%23cbd5e1\' stroke-width=\'1.4\'/%3E%3Cpath d=\'M 36 737.3 L 56.7 737.3 L 56.7 758\' fill=\'none\' stroke=\'%23cbd5e1\' stroke-width=\'1.4\'/%3E%3Cpath d=\'M 1087 737.3 L 1066.3 737.3 L 1066.3 758\' fill=\'none\' stroke=\'%23cbd5e1\' stroke-width=\'1.4\'/%3E%3C/svg%3E") !important;' +
                 'background-repeat: no-repeat !important; background-position: top center !important;' +
             '}' +
 
-            /* JENIS 2: BLOK KUIS, MODUL INTERAKTIF, VIDEO, & PDF — LEBAR IDENTIK DENGAN LEMBAR A4 TANPA ZOOM */
+            /* JENIS 2: BLOK KUIS, MODUL INTERAKTIF, VIDEO, & PDF — LEBAR IDENTIK DENGAN LEMBAR A4 LANDSCAPE */
             'body.a4-workspace-active .block-wrapper.sheet-is-media:not(.pdf-focus-fullscreen) > .a4-paper-wrapper,' +
             'body.a4-workspace-active .block-wrapper.sheet-is-media:not(.pdf-focus-fullscreen) > .dynamic-block-shell,' +
             'body.a4-workspace-active .block-wrapper:not(.pdf-focus-fullscreen) > .pdf-landscape-block {' +
-                'width: var(--a4-visual-width, 80vw) !important; max-width: var(--a4-visual-width, 80vw) !important; min-width: 0 !important;' +
+                'width: var(--a4-visual-width, 84vw) !important; max-width: var(--a4-visual-width, 84vw) !important; min-width: 0 !important;' +
                 'zoom: 1 !important;' +
                 'margin: 0 auto !important; position: relative !important; box-sizing: border-box !important;' +
             '}' +
@@ -555,11 +909,9 @@
             'body.a4-workspace-active .block-wrapper.sheet-is-media .quiz-container {' +
                 'width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;' +
             '}' +
-            'body.a4-workspace-active .block-wrapper.sheet-is-media .quiz-question-text {' +
-                'padding-right: 44px;' +
-            '}' +
+            'body.a4-workspace-active .block-wrapper.sheet-is-media .quiz-question-text { padding-right: 44px; }' +
 
-            /* Posisi tombol kontrol blok rapi (tidak pernah menabrak tombol Ekstrak Kuis) */
+            /* Posisi tombol kontrol blok rapi */
             'body.a4-workspace-active .block-wrapper.has-a4-strip > .a4-paper-wrapper > .block-controls,' +
             'body.a4-workspace-active .block-wrapper.has-a4-strip > .dynamic-block-shell > .block-controls {' +
                 'top: 34px !important; right: 10px !important; left: auto !important; flex-direction: row !important;' +
@@ -591,13 +943,192 @@
             '.a4-strip-btn:hover { background: #f1c40f; color: #0b3954; border-color: #f1c40f; }' +
             '.a4-strip-btn.is-split { background: #ea580c; border-color: #fde047; color: #ffffff; }' +
 
-            /* Garis potong merah batas bawah 1 halaman A4 (297mm) */
+            /* Garis potong merah batas bawah 1 halaman A4 Landscape (210mm) */
             '.a4-overflow-cutline { display: none; position: absolute; left: 0; right: 0; border-top: 2.5px dashed #dc2626; z-index: 80; pointer-events: none; text-align: center; }' +
             'body.a4-workspace-active.mode-edit-aktif .a4-overflow-cutline,' +
             'body.a4-workspace-active.force-edit-mode .a4-overflow-cutline { display: block; }' +
             '.a4-overflow-cutline span { display: inline-block; transform: translateY(-50%); background: #dc2626; color: #ffffff; font-family: Poppins, sans-serif; font-size: 9.5px; font-weight: 800; padding: 2px 10px; border-radius: 12px; }' +
 
-            /* Dark Mode lengkap untuk ruang kerja A4 */
+            /* =================================================================
+               MODE FULLSCREEN 1 HALAMAN (PRESENTATION / FOCUS VIEW)
+               ================================================================= */
+            'body.a4-present-mode-active { overflow: hidden !important; background: #0f172a !important; }' +
+            'body.a4-present-mode-active #header-wrap,' +
+            'body.a4-present-mode-active #main-nav,' +
+            'body.a4-present-mode-active #admin-menu-bar,' +
+            'body.a4-present-mode-active .toolbar-wrapper,' +
+            'body.a4-present-mode-active .bottom-breadcrumb-bar,' +
+            'body.a4-present-mode-active #page-cakupan-panel-wrap,' +
+            'body.a4-present-mode-active .right-edge-adder,' +
+            'body.a4-present-mode-active .preview-btn,' +
+            'body.a4-present-mode-active .myworld-floating-btn,' +
+            'body.a4-present-mode-active .mypet-floating-btn { display: none !important; }' +
+
+            'body.a4-present-mode-active #main-editor-wrapper {' +
+                'position: fixed !important; inset: 0 !important; z-index: 9400 !important;' +
+                'width: 100vw !important; height: 100dvh !important; margin: 0 !important;' +
+                'padding: 8px 10px 46px 10px !important; background: #0f172a !important;' +
+                'display: block !important; overflow-y: auto !important; overflow-x: hidden !important;' +
+                '-webkit-overflow-scrolling: touch !important; overscroll-behavior: contain !important;' +
+                'box-sizing: border-box !important; zoom: 1 !important;' +
+            '}' +
+            'body.a4-present-mode-active.drawing-mode-active #main-editor-wrapper { padding-top: 46px !important; }' +
+            'body.a4-present-mode-active #home-three-col-layout {' +
+                'width: 100% !important; max-width: 100% !important; min-height: calc(100dvh - 54px) !important;' +
+                'height: auto !important; margin: 0 auto !important; padding: 0 !important;' +
+                'display: flex !important; flex-direction: column !important; align-items: center !important;' +
+                'justify-content: flex-start !important; overflow: visible !important;' +
+            '}' +
+            'body.a4-present-mode-active #blocks-container {' +
+                'width: 100% !important; height: auto !important; margin: auto 0 !important;' +
+                'gap: 0 !important; flex-shrink: 0 !important; overflow: visible !important;' +
+            '}' +
+            'body.a4-present-mode-active #blocks-container > .block-wrapper { display: none !important; padding: 0 !important; margin: 0 !important; }' +
+            'body.a4-present-mode-active #blocks-container > .block-wrapper.a4-present-current {' +
+                'display: flex !important; justify-content: center !important; align-items: flex-start !important;' +
+                'width: 100% !important; height: auto !important; flex-shrink: 0 !important; overflow: visible !important;' +
+            '}' +
+            'body.a4-present-mode-active #blocks-container > .block-wrapper.a4-present-current .block-collapsible-area { display: block !important; height: auto !important; overflow: visible !important; }' +
+            'body.a4-present-mode-active #blocks-container > .block-wrapper.a4-present-current .block-collapse-bar,' +
+            'body.a4-present-mode-active #blocks-container > .block-wrapper.a4-present-current .a4-sheet-admin-strip,' +
+            'body.a4-present-mode-active #blocks-container > .block-wrapper.a4-present-current .block-controls,' +
+            'body.a4-present-mode-active #blocks-container > .block-wrapper.a4-present-current .btn-add-block-below,' +
+            'body.a4-present-mode-active #blocks-container > .block-wrapper.a4-present-current .btn-collapse-bottom-right,' +
+            'body.a4-present-mode-active #blocks-container > .block-wrapper.a4-present-current .a4-overflow-cutline { display: none !important; }' +
+
+            'body.a4-present-mode-active .block-wrapper.sheet-is-a4.a4-present-current > .a4-paper-wrapper,' +
+            'body.a4-present-mode-active .block-wrapper.sheet-is-a4.a4-present-current > .dynamic-block-shell {' +
+                'zoom: var(--a4-present-scale, 1) !important; border-radius: 6px !important; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55) !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.sheet-is-media.a4-present-current > .a4-paper-wrapper,' +
+            'body.a4-present-mode-active .block-wrapper.sheet-is-media.a4-present-current > .dynamic-block-shell,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current > .pdf-landscape-block {' +
+                'width: var(--a4-present-width, 90vw) !important; max-width: 96vw !important; height: auto !important;' +
+                'zoom: 1 !important; border-radius: 10px !important; overflow: visible !important; margin-bottom: 28px !important;' +
+            '}' +
+
+            /* Sembunyikan Header Tombol Kuis, Tombol Aksi Soal, & Info Kunci Admin Merah di Mode Presentasi */
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-header,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .short-answer-box > div,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text > div:has(button[onclick*="hapusSoalSistem"]),' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text button[onclick*="geserSoalInline"],' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text button[onclick*="bukaModalFormSoalInline"],' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text button[onclick*="pilihGambarUntukSoalInline"],' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text button[onclick*="hapusSoalSistem"] {' +
+                'display: none !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text { padding-right: 0 !important; }' +
+
+            /* Perbesar +100% (2x) Teks Uji Pemahaman / Kuis & Blok Media di Mode Presentasi untuk Proyektor */
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-container { padding: 26px 30px !important; }' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-card { padding: 24px 26px !important; margin-bottom: 24px !important; }' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text > div,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text .quiz-editable-field,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text .quiz-editable-field *:not(button) {' +
+                'font-size: 30px !important; line-height: 1.45 !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text button {' +
+                'font-size: 16px !important; padding: 6px 10px !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn span,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn .quiz-editable-field,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn .quiz-editable-field *:not(button) {' +
+                'font-size: 28px !important; line-height: 1.4 !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn { padding: 14px 20px !important; }' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-options input[type="radio"],' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-options input[type="checkbox"] {' +
+                'width: 24px !important; height: 24px !important; margin-top: 12px !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .short-answer-box input,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .short-answer-box textarea {' +
+                'font-size: 28px !important; padding: 14px 18px !important; line-height: 1.4 !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .short-answer-box > div {' +
+                'font-size: 22px !important; line-height: 1.45 !important; padding: 12px 16px !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-container .btn-action {' +
+                'font-size: 18px !important; padding: 10px 18px !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current [id^="bahas-box-"] { padding: 22px 24px !important; }' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current [id^="bahas-box-"] .content-block,' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current [id^="bahas-box-"] .content-block *:not(button) {' +
+                'font-size: 28px !important; line-height: 1.5 !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-nav-btn {' +
+                'width: 44px !important; height: 44px !important; font-size: 18px !important;' +
+            '}' +
+            'body.a4-present-mode-active .block-wrapper.sheet-is-media:not(.has-embedded-widget).a4-present-current .content-block {' +
+                'font-size: 26px !important; line-height: 1.5 !important;' +
+            '}' +
+
+            /* Judul Content Block di Kiri Bawah Mode Presentasi (Jelas di Proyektor) */
+            '.a4-present-corner-title {' +
+                'display: none; position: fixed; bottom: 7px; left: 16px; z-index: 10045;' +
+                'max-width: calc(50vw - 185px); color: #e2e8f0; font-family: Poppins, sans-serif;' +
+                'font-size: 18px; font-weight: 800; line-height: 1.25; letter-spacing: 0.2px;' +
+                'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' +
+                'text-shadow: 0 1px 4px rgba(0,0,0,0.65); pointer-events: none;' +
+            '}' +
+
+            /* Bar Navigasi Bawah Fullscreen 1 Halaman (Versi Mini & Ramping) */
+            '.a4-present-nav-bar {' +
+                'display: none; position: fixed; bottom: 6px; left: 50%; transform: translateX(-50%);' +
+                'z-index: 10050; align-items: center; gap: 5px; padding: 4px 8px; max-width: 96vw;' +
+                'background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px); color: #f8fafc;' +
+                'border: 1px solid rgba(148, 163, 184, 0.32); border-radius: 999px;' +
+                'box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42); font-family: Poppins, sans-serif; box-sizing: border-box;' +
+            '}' +
+            '.a4-pnav-btn {' +
+                'border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1); color: #ffffff;' +
+                'border-radius: 999px; padding: 3px 9px; font-family: Poppins, sans-serif; font-size: 10.5px;' +
+                'line-height: 1.3; font-weight: 700; cursor: pointer; white-space: nowrap; transition: 0.15s;' +
+            '}' +
+            '.a4-pnav-btn:hover:not(:disabled) { background: #38bdf8; color: #0b3954; border-color: #38bdf8; }' +
+            '.a4-pnav-btn:disabled { opacity: 0.35; cursor: not-allowed; }' +
+            '.a4-pnav-btn.is-draw { background: #fef08a; color: #0b3954; border-color: #facc15; }' +
+            '.a4-pnav-btn.is-draw.is-active { background: #16a34a; color: #ffffff; border-color: #4ade80; }' +
+            '.a4-pnav-btn.is-exit { background: #dc2626; border-color: #ef4444; color: #ffffff; }' +
+            '.a4-pnav-btn.is-exit:hover { background: #b91c1c; color: #ffffff; }' +
+            '.a4-pnav-picker-wrap { position: relative; display: inline-flex; align-items: center; }' +
+            '.a4-pnav-picker-btn {' +
+                'display: inline-flex; align-items: center; gap: 5px; background: rgba(30, 41, 59, 0.96); color: #f8fafc;' +
+                'border: 1px solid rgba(148, 163, 184, 0.42); border-radius: 999px; padding: 3px 10px;' +
+                'font-family: Poppins, sans-serif; font-size: 10.5px; line-height: 1.3; font-weight: 700; cursor: pointer;' +
+                'max-width: 140px; transition: 0.15s;' +
+            '}' +
+            '.a4-pnav-picker-btn:hover { border-color: #38bdf8; background: #1e293b; }' +
+            '.a4-pnav-picker-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
+            '.a4-pnav-picker-arrow { font-size: 9.5px; color: #38bdf8; flex-shrink: 0; }' +
+            '.a4-present-page-menu {' +
+                'display: none; position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);' +
+                'width: min(340px, 88vw); background: #0f172a; border: 1.5px solid #38bdf8; border-radius: 12px;' +
+                'box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6); overflow: hidden; z-index: 10060; flex-direction: column;' +
+            '}' +
+            '.a4-present-page-menu.is-open { display: flex; }' +
+            '.a4-pmenu-head {' +
+                'padding: 9px 12px; font-size: 11.5px; font-weight: 800; color: #7dd3fc;' +
+                'background: rgba(2, 132, 199, 0.18); border-bottom: 1px solid rgba(148, 163, 184, 0.25);' +
+            '}' +
+            '.a4-pmenu-list { max-height: min(320px, 52dvh); overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 3px; }' +
+            '.a4-pmenu-item {' +
+                'width: 100%; border: none; background: transparent; color: #e2e8f0; text-align: left;' +
+                'padding: 8px 10px; border-radius: 8px; font-family: Poppins, sans-serif; font-size: 12px;' +
+                'font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.12s;' +
+            '}' +
+            '.a4-pmenu-item:hover { background: rgba(56, 189, 248, 0.2); color: #ffffff; }' +
+            '.a4-pmenu-item.is-active { background: #0284c7; color: #ffffff; font-weight: 800; }' +
+            '.a4-pmenu-no {' +
+                'min-width: 22px; height: 22px; border-radius: 6px; background: rgba(255,255,255,0.14);' +
+                'display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex-shrink: 0;' +
+            '}' +
+            '.a4-pmenu-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
+            '.a4-pmenu-dot { color: #fde047; font-size: 11px; flex-shrink: 0; }' +
+            '.a4-pnav-sep { width: 1px; height: 14px; background: rgba(255,255,255,0.22); flex-shrink: 0; }' +
+
+            /* Dark Mode lengkap untuk ruang kerja A4 Landscape */
             'body.dark-mode-active.a4-workspace-active #main-editor-wrapper { background-color: #0f172a !important; }' +
             'body.dark-mode-active.a4-workspace-active .block-wrapper.sheet-is-a4 > .a4-paper-wrapper > .block-collapsible-area > .content-block,' +
             'body.dark-mode-active.a4-workspace-active .block-wrapper.sheet-is-media:not(.has-embedded-widget) > .a4-paper-wrapper > .block-collapsible-area > .content-block {' +
@@ -614,21 +1145,65 @@
                     'width: 100% !important; max-width: 100% !important; min-width: 0 !important; zoom: 1 !important;' +
                 '}' +
                 'body.a4-workspace-active .block-wrapper.sheet-is-a4 > .a4-paper-wrapper > .block-collapsible-area > .content-block { min-height: 220px !important; padding: 16px 14px !important; }' +
+                '.a4-present-corner-title { display: none !important; }' +
+                '.a4-present-nav-bar { padding: 4px 7px; gap: 4px; bottom: 6px; }' +
+                '.a4-pnav-btn { padding: 3px 8px; font-size: 10px; }' +
+                '.a4-pnav-picker-btn { max-width: 110px; font-size: 10px; padding: 3px 7px; }' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text,' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text > div,' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text .quiz-editable-field,' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text .quiz-editable-field *:not(button),' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn,' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn span,' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current .short-answer-box input,' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current .short-answer-box textarea,' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current [id^="bahas-box-"] .content-block,' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current [id^="bahas-box-"] .content-block *:not(button) { font-size: 17px !important; }' +
+                'body.a4-present-mode-active .block-wrapper.a4-present-current .short-answer-box > div { font-size: 14px !important; }' +
             '}';
         document.head.appendChild(st);
     };
 
     window.a4PasangTombolPrintAdmin = function() {
         let bar = document.getElementById('admin-menu-bar');
-        if (!bar || document.getElementById('btn-admin-print-a4')) return;
-        let span = document.createElement('span');
-        span.id = 'btn-admin-print-a4';
-        span.innerHTML = '🖨️ Print A4';
-        span.title = 'Cetak Lembar Materi A4 (Margin 2 cm) ke PDF atau Word';
-        span.onclick = function() { window.a4PrintAtauExportMateri('pdf'); };
-        let btnMA = document.getElementById('btn-admin-modul-ajar');
-        if (btnMA) bar.insertBefore(span, btnMA);
-        else bar.appendChild(span);
+        if (bar) {
+            if (!document.getElementById('btn-admin-print-a4')) {
+                let span = document.createElement('span');
+                span.id = 'btn-admin-print-a4';
+                span.innerHTML = '🖨️ Print A4';
+                span.title = 'Cetak Lembar Materi A4 Landscape (Margin 1,5 cm) ke PDF atau Word';
+                span.onclick = function() { window.a4PrintAtauExportMateri('pdf'); };
+                let btnMA = document.getElementById('btn-admin-modul-ajar');
+                if (btnMA) bar.insertBefore(span, btnMA);
+                else bar.appendChild(span);
+            }
+            if (!document.getElementById('btn-admin-present-a4')) {
+                let spanPres = document.createElement('span');
+                spanPres.id = 'btn-admin-present-a4';
+                spanPres.innerHTML = '🖥️ Mode 1 Halaman';
+                spanPres.title = 'Buka Mode Fullscreen 1 Halaman (Prev / Next)';
+                spanPres.style.color = '#0284c7';
+                spanPres.onclick = function() { window.a4ToggleFullscreenHalaman(); };
+                let btnPrint = document.getElementById('btn-admin-print-a4');
+                if (btnPrint) bar.insertBefore(spanPres, btnPrint);
+                else bar.appendChild(spanPres);
+            }
+        }
+
+        // Pasang tombol cepat Mode Fullscreen 1 Halaman di panel bulat kanan bawah (untuk Siswa & Guru)
+        let fastBtns = document.querySelector('.fast-scroll-btns');
+        if (fastBtns && !document.getElementById('btn-a4-present-global')) {
+            let btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'btn-a4-present-global';
+            btn.innerText = '🖥️';
+            btn.title = 'Mode Fullscreen 1 Halaman (Prev / Next)';
+            btn.style.display = window.a4ApakahHalamanHome() ? 'none' : 'flex';
+            btn.onclick = function() { window.a4ToggleFullscreenHalaman(); };
+            let fsBtn = document.getElementById('btn-fullscreen-global');
+            if (fsBtn) fastBtns.insertBefore(btn, fsBtn);
+            else fastBtns.appendChild(btn);
+        }
     };
 
     // Pengaman tombol kanan bawah (Dark Mode & Zoom +/- tetap berfungsi penuh di semua halaman)
@@ -658,8 +1233,47 @@
     };
 
     // =========================================================================
-    // 7. INISIALISASI OBSERVER RINGAN (TIDAK MENGGANGGU EKSTRAK / MEDIA / MODUL)
+    // 8. INISIALISASI OBSERVER RINGAN & KEYBOARD SHORTCUT FULLSCREEN
     // =========================================================================
+    document.addEventListener('keydown', function(e) {
+        if (!_a4PresentActive) return;
+
+        let activeEl = document.activeElement;
+        let isTyping = activeEl && (
+            activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.tagName === 'SELECT' ||
+            activeEl.isContentEditable
+        );
+
+        if (e.key === 'Escape') {
+            if (window.isDrawingMode && typeof window.toggleDrawingMode === 'function') {
+                window.toggleDrawingMode();
+                return;
+            }
+            window.a4TutupFullscreenHalaman(false);
+            return;
+        }
+
+        if (isTyping) return;
+
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+            e.preventDefault();
+            window.a4GantiHalamanFullscreen(1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+            e.preventDefault();
+            window.a4GantiHalamanFullscreen(-1);
+        }
+    });
+
+    document.addEventListener('fullscreenchange', function() {
+        if (document.fullscreenElement) {
+            if (_a4PresentActive) _a4NativeFSActive = true;
+        } else if (_a4PresentActive && _a4NativeFSActive) {
+            window.a4TutupFullscreenHalaman(true);
+        }
+    });
+
     document.addEventListener('DOMContentLoaded', function() {
         window.a4PasangCSS();
         window.a4PastikanTombolKananBawahAktif();
@@ -671,7 +1285,6 @@
             window.a4HitungSkalaLayar();
         });
 
-        // Hanya pantau penambahan/pergantian blok (childList), bukan setiap klik/atribut internal
         let container = document.getElementById('blocks-container');
         if (container) {
             let obs = new MutationObserver(function() {

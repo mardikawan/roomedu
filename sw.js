@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mahardika-pwa-v38';
+const CACHE_NAME = 'mahardika-pwa-v37';
 
 // Daftar file inti aplikasi (sudah mencakup My World, My Castle, Dashboard, & My Growth)
 const CORE_ASSETS = [
@@ -115,6 +115,30 @@ self.addEventListener('fetch', function(event) {
                     return caches.match('./index.html');
                 }
             });
+        })
+    );
+});
+
+// Menangani klik pada Notifikasi Sistem Operasi (PWA)
+self.addEventListener('notificationclick', function(event) {
+    event.notification.close();
+    const targetUrl = (event.notification.data && event.notification.data.url)
+        ? event.notification.data.url
+        : './index.html?openNotif=1';
+
+    event.waitUntil(
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
+            for (let i = 0; i < clientList.length; i++) {
+                let client = clientList[i];
+                if ('focus' in client) {
+                    client.focus();
+                    client.postMessage({ type: 'OPEN_NOTIF_MODAL' });
+                    return;
+                }
+            }
+            if (clients.openWindow) {
+                return clients.openWindow(targetUrl);
+            }
         })
     );
 });

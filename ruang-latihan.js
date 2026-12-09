@@ -1270,1330 +1270,8 @@ window.tampilkanInfoProgresEventSASDiHasil = function() {
     }
 };
 
-// =========================================================================
-// 5. MESIN 6 MINI-GAMES PENYEGAR OTAK (ROTASI OTOMATIS TIAP 10 SOAL)
-// =========================================================================
-window.minigameRotationIdx = parseInt(sessionStorage.getItem('mg_rot_idx') || '0', 10) || 0;
-window.minigameActiveTimers = [];
-window.minigameOnCloseCallback = null;
-window.minigameRewardClaimed = false;
 
-window.bersihkanTimerMiniGame = function() {
-    (window.minigameActiveTimers || []).forEach(function(t) {
-        clearInterval(t);
-        clearTimeout(t);
-    });
-    window.minigameActiveTimers = [];
-};
 
-window.bukaMiniGameLatihan = function(onCloseCallback) {
-    if (!window.sesiLatihanSiswa || window.sesiLatihanSiswa.disableMiniGames) {
-        if (onCloseCallback) onCloseCallback();
-        return;
-    }
-
-    window.bersihkanTimerMiniGame();
-    window.minigameOnCloseCallback = onCloseCallback || null;
-    window.minigameRewardClaimed = false;
-
-    window.sesiLatihanSiswa.minigameAppearCount = (window.sesiLatihanSiswa.minigameAppearCount || 0) + 1;
-    let appearCount = window.sesiLatihanSiswa.minigameAppearCount;
-
-    let btnOptOut = document.getElementById('btn-fokus-tanpa-game');
-    if (btnOptOut) {
-        if (appearCount === 1 || appearCount % 5 === 0) {
-            btnOptOut.style.display = 'inline-block';
-        } else {
-            btnOptOut.style.display = 'none';
-        }
-    }
-
-    let totalGames = 6;
-    let gameIndex = window.minigameRotationIdx % totalGames;
-    let badgeUrutan = document.getElementById('minigame-badge-urutan');
-    if (badgeUrutan) {
-        badgeUrutan.innerText = '🎮 Istirahat Sejenak • Game ' + (gameIndex + 1) + ' dari ' + totalGames;
-    }
-
-    let modal = document.getElementById('modal-minigame-latihan');
-    if (modal) {
-        modal.style.display = 'flex';
-        modal.style.zIndex = '1000050';
-    }
-
-    window.minigameRotationIdx = (gameIndex + 1) % totalGames;
-    sessionStorage.setItem('mg_rot_idx', String(window.minigameRotationIdx));
-
-    if (gameIndex === 0) window.mulaiGame1MemoryMatch();
-    else if (gameIndex === 1) window.mulaiGame2WhackVirus();
-    else if (gameIndex === 2) window.mulaiGame3SimonSays();
-    else if (gameIndex === 3) window.mulaiGame4BioAnagram();
-    else if (gameIndex === 4) window.mulaiGame5TapGoodCells();
-    else window.mulaiGame6SpotDiff();
-};
-
-window.matikanMiniGamesSesiIni = function() {
-    window.bersihkanTimerMiniGame();
-    if (window.sesiLatihanSiswa) {
-        window.sesiLatihanSiswa.disableMiniGames = true;
-    }
-    let modal = document.getElementById('modal-minigame-latihan');
-    if (modal) modal.style.display = 'none';
-    if (window.minigameOnCloseCallback) {
-        let cb = window.minigameOnCloseCallback;
-        window.minigameOnCloseCallback = null;
-        cb();
-    }
-};
-
-window.lewatiSatuMiniGame = function() {
-    window.bersihkanTimerMiniGame();
-    let modal = document.getElementById('modal-minigame-latihan');
-    if (modal) modal.style.display = 'none';
-    if (window.minigameOnCloseCallback) {
-        let cb = window.minigameOnCloseCallback;
-        window.minigameOnCloseCallback = null;
-        cb();
-    }
-};
-
-window.selesaikanMiniGameDenganHadiah = function(pesanSukses) {
-    if (window.minigameRewardClaimed) return;
-    window.minigameRewardClaimed = true;
-    window.bersihkanTimerMiniGame();
-
-    if (typeof window.tambahXPSiswa === "function") {
-        window.tambahXPSiswa(5, 'minigame');
-    }
-
-    let stage = document.getElementById('minigame-stage-body');
-    if (stage) {
-        stage.innerHTML =
-            '<div style="text-align:center; padding:20px 10px;">' +
-                '<div style="font-size:52px; margin-bottom:8px;">🎉</div>' +
-                '<h3 style="margin:0 0 6px 0; color:#1e293b; font-size:18px;">' + (pesanSukses || 'Permainan Selesai!') + '</h3>' +
-                '<p style="margin:0 0 16px 0; font-size:13px; color:#16a085; font-weight:800;">🎁 Bonus +5 XP Berhasil Ditambahkan!</p>' +
-                '<button type="button" class="btn-action" style="background:#27ae60; width:auto; padding:10px 26px; border-radius:30px; font-size:14px;" onclick="window.lewatiSatuMiniGame()">' +
-                    '🚀 Lanjut Latihan' +
-                '</button>' +
-            '</div>';
-    }
-};
-
-window.jalankanTimerMiniGame = function(detikAwal, onTimeUp) {
-    let sisa = detikAwal;
-    let timerValEl = document.getElementById('minigame-timer-val');
-    if (timerValEl) timerValEl.innerText = sisa;
-
-    let iv = setInterval(function() {
-        sisa--;
-        if (timerValEl) timerValEl.innerText = Math.max(0, sisa);
-        if (sisa <= 0) {
-            clearInterval(iv);
-            if (onTimeUp) onTimeUp();
-        }
-    }, 1000);
-    window.minigameActiveTimers.push(iv);
-};
-
-// GAME 1: MEMORY MATCH
-window.mulaiGame1MemoryMatch = function() {
-    document.getElementById('minigame-title').innerText = '🧠 1. Memory Match Sains';
-    document.getElementById('minigame-subtitle').innerText = 'Buka & cocokkan 8 pasang benda laboratorium di bawah ini!';
-    document.getElementById('minigame-score-val').innerText = '0/8';
-
-    let icons = ['🔬', '🧬', '🦠', '🧪', '🧫', '🫀', '🌿', '⚛️'];
-    let deck = icons.concat(icons).sort(function() { return Math.random() - 0.5; });
-
-    let stage = document.getElementById('minigame-stage-body');
-    let html = '<div class="mg-memory-grid">';
-    deck.forEach(function(ikon, idx) {
-        html += '<div class="mg-memory-card" data-idx="' + idx + '" data-icon="' + ikon + '" onclick="window.klikKartuMemoryMatch(this)">?</div>';
-    });
-    html += '</div>';
-    stage.innerHTML = html;
-
-    window.mgMemoryState = { firstCard: null, lockBoard: false, matchedPairs: 0 };
-
-    window.jalankanTimerMiniGame(45, function() {
-        window.selesaikanMiniGameDenganHadiah('Waktu Selesai! Memori yang hebat!');
-    });
-};
-
-window.klikKartuMemoryMatch = function(cardEl) {
-    let st = window.mgMemoryState;
-    if (!st || st.lockBoard) return;
-    if (cardEl.classList.contains('revealed') || cardEl.classList.contains('matched')) return;
-
-    cardEl.classList.add('revealed');
-    cardEl.innerText = cardEl.getAttribute('data-icon');
-
-    if (!st.firstCard) {
-        st.firstCard = cardEl;
-        return;
-    }
-
-    let secondCard = cardEl;
-    if (st.firstCard.getAttribute('data-icon') === secondCard.getAttribute('data-icon')) {
-        st.firstCard.classList.replace('revealed', 'matched');
-        secondCard.classList.replace('revealed', 'matched');
-        st.firstCard = null;
-        st.matchedPairs++;
-        document.getElementById('minigame-score-val').innerText = st.matchedPairs + '/8';
-
-        if (st.matchedPairs >= 8) {
-            let t = setTimeout(function() {
-                window.selesaikanMiniGameDenganHadiah('Luar Biasa! Semua 8 pasang kartu berhasil ditemukan!');
-            }, 350);
-            window.minigameActiveTimers.push(t);
-        }
-    } else {
-        st.lockBoard = true;
-        let firstRef = st.firstCard;
-        st.firstCard = null;
-        let t = setTimeout(function() {
-            firstRef.classList.remove('revealed');
-            firstRef.innerText = '?';
-            secondCard.classList.remove('revealed');
-            secondCard.innerText = '?';
-            st.lockBoard = false;
-        }, 550);
-        window.minigameActiveTimers.push(t);
-    }
-};
-
-// GAME 2: WHACK-A-VIRUS
-window.mulaiGame2WhackVirus = function() {
-    document.getElementById('minigame-title').innerText = '🦠 2. Whack-a-Virus!';
-    document.getElementById('minigame-subtitle').innerText = 'Tap Virus (🦠/👾) secepatnya! Jangan pukul Sel Imun (🛡️)!';
-    document.getElementById('minigame-score-val').innerText = '0';
-
-    let stage = document.getElementById('minigame-stage-body');
-    let html = '<div class="mg-whack-grid">';
-    for (let i = 0; i < 9; i++) {
-        html += '<div class="mg-whack-hole" id="mg-hole-' + i + '" onclick="window.pukulLubangVirus(' + i + ')"></div>';
-    }
-    html += '</div>';
-    stage.innerHTML = html;
-
-    window.mgWhackScore = 0;
-
-    let spawnIv = setInterval(function() {
-        let holes = document.querySelectorAll('.mg-whack-hole');
-        holes.forEach(function(h) {
-            h.innerText = '';
-            h.className = 'mg-whack-hole';
-            h.removeAttribute('data-type');
-        });
-
-        let countSpawn = Math.random() > 0.45 ? 2 : 1;
-        for (let c = 0; c < countSpawn; c++) {
-            let rIdx = Math.floor(Math.random() * 9);
-            let hole = document.getElementById('mg-hole-' + rIdx);
-            if (hole) {
-                let isGood = Math.random() < 0.22;
-                hole.innerText = isGood ? '🛡️' : (Math.random() > 0.5 ? '🦠' : '👾');
-                hole.className = 'mg-whack-hole ' + (isGood ? 'active-good' : 'active-virus');
-                hole.setAttribute('data-type', isGood ? 'good' : 'virus');
-            }
-        }
-    }, 700);
-    window.minigameActiveTimers.push(spawnIv);
-
-    window.jalankanTimerMiniGame(20, function() {
-        window.selesaikanMiniGameDenganHadiah('Selesai! Kamu berhasil membasmi ' + window.mgWhackScore + ' virus!');
-    });
-};
-
-window.pukulLubangVirus = function(idx) {
-    let hole = document.getElementById('mg-hole-' + idx);
-    if (!hole) return;
-    let tipe = hole.getAttribute('data-type');
-    if (!tipe) return;
-
-    hole.removeAttribute('data-type');
-    if (tipe === 'virus') {
-        window.mgWhackScore++;
-        hole.innerText = '💥';
-    } else {
-        window.mgWhackScore = Math.max(0, window.mgWhackScore - 1);
-        hole.innerText = '⚠️';
-    }
-    hole.className = 'mg-whack-hole';
-    document.getElementById('minigame-score-val').innerText = String(window.mgWhackScore);
-};
-
-// GAME 3: SIMON SAYS (8 - 10 KETUKAN)
-window.buatPolaSimonBeragam = function(panjangKetukan) {
-    let poolWajib = [0, 1, 2, 3, 0, 1, 2, 3];
-    while (poolWajib.length < panjangKetukan) {
-        poolWajib.push(Math.floor(Math.random() * 4));
-    }
-    for (let i = poolWajib.length - 1; i > 0; i--) {
-        let j = Math.floor(Math.random() * (i + 1));
-        let temp = poolWajib[i];
-        poolWajib[i] = poolWajib[j];
-        poolWajib[j] = temp;
-    }
-    for (let k = 2; k < poolWajib.length; k++) {
-        if (poolWajib[k] === poolWajib[k - 1] && poolWajib[k] === poolWajib[k - 2]) {
-            poolWajib[k] = (poolWajib[k] + 1 + Math.floor(Math.random() * 3)) % 4;
-        }
-    }
-    return poolWajib;
-};
-
-window.mulaiGame3SimonSays = function() {
-    let targetKetukan = 8 + Math.floor(Math.random() * 3);
-    document.getElementById('minigame-title').innerText = '⚡ 3. Simon Says: Pola ' + targetKetukan + ' Ketukan';
-    document.getElementById('minigame-subtitle').innerText = 'Ingat urutan ' + targetKetukan + ' ketukan dari 4 warna tombol di bawah, lalu tirukan!';
-    document.getElementById('minigame-score-val').innerText = '0/' + targetKetukan;
-
-    let stage = document.getElementById('minigame-stage-body');
-    stage.innerHTML =
-        '<div id="mg-simon-status" style="font-size:13px; font-weight:800; color:#0b3954; margin-bottom:8px; text-align:center;">👀 Perhatikan pola ' + targetKetukan + ' ketukan warna...</div>' +
-        '<div id="mg-simon-dots" style="display:flex; gap:5px; margin-bottom:14px; justify-content:center; flex-wrap:wrap;"></div>' +
-        '<div class="mg-simon-grid">' +
-            '<div class="mg-simon-pad" id="mg-pad-0" style="background:#e74c3c;" onclick="window.klikPadSimon(0)">🔴</div>' +
-            '<div class="mg-simon-pad" id="mg-pad-1" style="background:#2ecc71;" onclick="window.klikPadSimon(1)">🟢</div>' +
-            '<div class="mg-simon-pad" id="mg-pad-2" style="background:#3498db;" onclick="window.klikPadSimon(2)">🔵</div>' +
-            '<div class="mg-simon-pad" id="mg-pad-3" style="background:#f1c40f;" onclick="window.klikPadSimon(3)">🟡</div>' +
-        '</div>' +
-        '<button type="button" id="btn-ulang-pola-simon" class="minigame-skip-btn" style="margin-top:14px; display:none;" onclick="window.putarUlangPolaSimon()">🔄 Putar Ulang Pola</button>';
-
-    window.mgSimonState = {
-        sequence: window.buatPolaSimonBeragam(targetKetukan),
-        targetLen: targetKetukan,
-        userStep: 0,
-        acceptingInput: false
-    };
-
-    window.renderIndikatorTitikSimon();
-    window.jalankanTimerMiniGame(50, function() {
-        window.selesaikanMiniGameDenganHadiah('Waktu selesai! Latihan memori pola yang bagus!');
-    });
-    window.mulaiRondeSimonSays();
-};
-
-window.renderIndikatorTitikSimon = function() {
-    let st = window.mgSimonState;
-    let dotsEl = document.getElementById('mg-simon-dots');
-    if (!st || !dotsEl) return;
-
-    let html = '';
-    for (let i = 0; i < st.targetLen; i++) {
-        let done = i < st.userStep;
-        let bg = done ? '#27ae60' : '#cbd5e1';
-        html += '<span style="width:12px; height:12px; border-radius:50%; background:' + bg + '; display:inline-block; transition:0.2s;"></span>';
-    }
-    dotsEl.innerHTML = html;
-};
-
-window.nyalakanPadSimon = function(padIdx) {
-    let pad = document.getElementById('mg-pad-' + padIdx);
-    if (!pad) return;
-    pad.classList.add('lit');
-    let t = setTimeout(function() {
-        pad.classList.remove('lit');
-    }, 300);
-    window.minigameActiveTimers.push(t);
-};
-
-window.putarUlangPolaSimon = function() {
-    if (!window.mgSimonState || !window.mgSimonState.acceptingInput) return;
-    window.mulaiRondeSimonSays();
-};
-
-window.mulaiRondeSimonSays = function() {
-    let st = window.mgSimonState;
-    if (!st) return;
-    st.acceptingInput = false;
-    st.userStep = 0;
-    window.renderIndikatorTitikSimon();
-    document.getElementById('minigame-score-val').innerText = '0/' + st.targetLen;
-
-    let btnReplay = document.getElementById('btn-ulang-pola-simon');
-    if (btnReplay) btnReplay.style.display = 'none';
-
-    let statusEl = document.getElementById('mg-simon-status');
-    if (statusEl) statusEl.innerText = '👀 Perhatikan urutan ' + st.targetLen + ' ketukan...';
-
-    st.sequence.forEach(function(padIdx, i) {
-        let t = setTimeout(function() {
-            if (statusEl) statusEl.innerText = '👀 Ketukan ke-' + (i + 1) + ' dari ' + st.targetLen + '...';
-            window.nyalakanPadSimon(padIdx);
-            if (i === st.sequence.length - 1) {
-                let t2 = setTimeout(function() {
-                    st.acceptingInput = true;
-                    if (statusEl) statusEl.innerText = '👆 Giliranmu! Tekan ' + st.targetLen + ' urutan warna tadi!';
-                    if (btnReplay) btnReplay.style.display = 'inline-block';
-                }, 420);
-                window.minigameActiveTimers.push(t2);
-            }
-        }, (i + 1) * 520);
-        window.minigameActiveTimers.push(t);
-    });
-};
-
-window.klikPadSimon = function(padIdx) {
-    let st = window.mgSimonState;
-    if (!st || !st.acceptingInput) return;
-
-    window.nyalakanPadSimon(padIdx);
-
-    if (padIdx === st.sequence[st.userStep]) {
-        st.userStep++;
-        window.renderIndikatorTitikSimon();
-        document.getElementById('minigame-score-val').innerText = st.userStep + '/' + st.targetLen;
-
-        if (st.userStep >= st.sequence.length) {
-            st.acceptingInput = false;
-            let t = setTimeout(function() {
-                window.selesaikanMiniGameDenganHadiah('Luar Biasa! Kamu berhasil mengingat seluruh ' + st.targetLen + ' ketukan warna dengan tepat!');
-            }, 300);
-            window.minigameActiveTimers.push(t);
-        }
-    } else {
-        st.acceptingInput = false;
-        let statusEl = document.getElementById('mg-simon-status');
-        if (statusEl) statusEl.innerText = '❌ Urutan salah di ketukan ke-' + (st.userStep + 1) + '! Perhatikan ulang polanya...';
-        let t = setTimeout(function() {
-            window.mulaiRondeSimonSays();
-        }, 1000);
-        window.minigameActiveTimers.push(t);
-    }
-};
-
-// GAME 4: SUSUN KATA PENGETAHUAN UMUM
-window.mulaiGame4BioAnagram = function() {
-    document.getElementById('minigame-title').innerText = '🔤 4. Susun Kata: Pengetahuan Umum';
-    document.getElementById('minigame-subtitle').innerText = 'Susun huruf acak di bawah untuk menjawab pertanyaan pengetahuan umum!';
-    document.getElementById('minigame-score-val').innerText = '1 Kata';
-
-    const daftarKataUmum = [
-        { kata: 'KAPUAS', hint: 'Apa nama sungai terpanjang di Indonesia yang terletak di Kalimantan Barat?' },
-        { kata: 'TOBA', hint: 'Apa nama danau vulkanik terbesar di Indonesia yang berada di Sumatera Utara?' },
-        { kata: 'KERINCI', hint: 'Apa nama gunung berapi tertinggi di Indonesia yang terletak di Sumatera?' },
-        { kata: 'SOEKARNO', hint: 'Siapa nama tokoh proklamator sekaligus Presiden pertama Republik Indonesia?' },
-        { kata: 'BOROBUDUR', hint: 'Apa nama candi Buddha terbesar di dunia yang terletak di Magelang, Jawa Tengah?' },
-        { kata: 'ANGKLUNG', hint: 'Apa nama alat musik tradisional dari Jawa Barat yang terbuat dari bambu?' },
-        { kata: 'GARUDA', hint: 'Apa nama burung yang menjadi lambang negara Indonesia?' },
-        { kata: 'PASIFIK', hint: 'Apa nama samudra terluas dan terdalam di permukaan bumi?' },
-        { kata: 'SAHARA', hint: 'Apa nama gurun pasir panas terluas di dunia yang terletak di benua Afrika?' },
-        { kata: 'RENDANG', hint: 'Apa nama masakan khas Sumatera Barat yang pernah dinobatkan sebagai makanan terenak di dunia?' },
-        { kata: 'MAJAPAHIT', hint: 'Apa nama kerajaan besar di Nusantara yang memiliki mahapatih bernama Gajah Mada?' },
-        { kata: 'MONAS', hint: 'Apa singkatan dari tugu peringatan kemerdekaan yang menjadi ikon kota Jakarta?' },
-        { kata: 'SUMATERA', hint: 'Apa nama pulau besar di bagian paling barat Indonesia yang membentang dari Aceh hingga Lampung?' },
-        { kata: 'BATIK', hint: 'Apa nama kain bergambar khas Indonesia yang diakui UNESCO sebagai warisan budaya dunia?' },
-        { kata: 'TOKYO', hint: 'Apa nama ibu kota dari negara Jepang?' }
-    ];
-
-    let terpilih = daftarKataUmum[Math.floor(Math.random() * daftarKataUmum.length)];
-    let hurufAsli = terpilih.kata.split('');
-    let hurufAcak = hurufAsli.slice().sort(function() { return Math.random() - 0.5; });
-    if (hurufAcak.join('') === terpilih.kata) hurufAcak.reverse();
-
-    window.mgAnagramState = {
-        target: terpilih.kata,
-        hint: terpilih.hint,
-        shuffled: hurufAcak,
-        pickedIndices: []
-    };
-
-    window.renderUIBioAnagram();
-    window.jalankanTimerMiniGame(35, function() {
-        window.selesaikanMiniGameDenganHadiah('Waktu habis! Jawaban yang benar adalah: ' + terpilih.kata);
-    });
-};
-
-window.renderUIBioAnagram = function() {
-    let st = window.mgAnagramState;
-    let stage = document.getElementById('minigame-stage-body');
-    if (!st || !stage) return;
-
-    let currentWord = st.pickedIndices.map(function(i) { return st.shuffled[i]; }).join('');
-
-    let slotsHtml = '';
-    for (let i = 0; i < st.target.length; i++) {
-        let char = currentWord[i] || '';
-        slotsHtml += '<div class="mg-anagram-slot" onclick="window.hapusHurufTerakhirAnagram()">' + char + '</div>';
-    }
-
-    let tilesHtml = '';
-    st.shuffled.forEach(function(ch, idx) {
-        let isUsed = st.pickedIndices.includes(idx) ? ' used' : '';
-        tilesHtml += '<button type="button" class="mg-anagram-tile' + isUsed + '" onclick="window.pilihHurufAnagram(' + idx + ')">' + ch + '</button>';
-    });
-
-    stage.innerHTML =
-        '<div style="background:#fef9e7; border:1px solid #f9e79f; padding:10px 14px; border-radius:8px; font-size:12px; color:#9a3412; text-align:center; width:100%; box-sizing:border-box;">' +
-            '💡 <b>Petunjuk:</b> "' + st.hint + '"' +
-        '</div>' +
-        '<div class="mg-anagram-slots">' + slotsHtml + '</div>' +
-        '<div class="mg-anagram-tiles">' + tilesHtml + '</div>' +
-        '<div style="margin-top:14px;">' +
-            '<button type="button" class="minigame-skip-btn" onclick="window.hapusHurufTerakhirAnagram()">⌫ Hapus Huruf</button>' +
-        '</div>';
-
-    if (currentWord.length === st.target.length) {
-        if (currentWord === st.target) {
-            let t = setTimeout(function() {
-                window.selesaikanMiniGameDenganHadiah('Tepat sekali! Jawabannya adalah ' + st.target + '!');
-            }, 250);
-            window.minigameActiveTimers.push(t);
-        } else {
-            let t = setTimeout(function() {
-                st.pickedIndices = [];
-                window.renderUIBioAnagram();
-            }, 450);
-            window.minigameActiveTimers.push(t);
-        }
-    }
-};
-
-window.pilihHurufAnagram = function(idx) {
-    let st = window.mgAnagramState;
-    if (!st || st.pickedIndices.includes(idx)) return;
-    if (st.pickedIndices.length < st.target.length) {
-        st.pickedIndices.push(idx);
-        window.renderUIBioAnagram();
-    }
-};
-
-window.hapusHurufTerakhirAnagram = function() {
-    let st = window.mgAnagramState;
-    if (!st || st.pickedIndices.length === 0) return;
-    st.pickedIndices.pop();
-    window.renderUIBioAnagram();
-};
-
-// GAME 5: TAP THE GOOD CELLS
-window.mulaiGame5TapGoodCells = function() {
-    document.getElementById('minigame-title').innerText = '🛡️ 5. Tap the Good Cells!';
-    document.getElementById('minigame-subtitle').innerText = 'Tap Sel Baik (🛡️/💊/🧬) dan hindari Racun/Patogen (🦠/☠️)!';
-    document.getElementById('minigame-score-val').innerText = '0';
-
-    let stage = document.getElementById('minigame-stage-body');
-    stage.innerHTML = '<div id="mg-cells-arena" class="mg-cells-arena"></div>';
-
-    window.mgCellsScore = 0;
-
-    let spawnIv = setInterval(function() {
-        let arena = document.getElementById('mg-cells-arena');
-        if (!arena) return;
-
-        let cell = document.createElement('div');
-        let isGood = Math.random() < 0.72;
-        let goodIcons = ['🛡️', '💊', '🧬'];
-        let badIcons = ['🦠', '☠️'];
-
-        cell.className = 'mg-floating-cell ' + (isGood ? 'good-cell' : 'bad-cell');
-        cell.innerText = isGood
-            ? goodIcons[Math.floor(Math.random() * goodIcons.length)]
-            : badIcons[Math.floor(Math.random() * badIcons.length)];
-
-        let maxX = Math.max(20, arena.clientWidth - 54);
-        let maxY = Math.max(20, arena.clientHeight - 54);
-        cell.style.left = Math.floor(Math.random() * maxX) + 'px';
-        cell.style.top = Math.floor(Math.random() * maxY) + 'px';
-
-        cell.onclick = function() {
-            if (isGood) {
-                window.mgCellsScore++;
-                cell.innerText = '✨';
-            } else {
-                window.mgCellsScore = Math.max(0, window.mgCellsScore - 1);
-                cell.innerText = '💥';
-            }
-            document.getElementById('minigame-score-val').innerText = String(window.mgCellsScore);
-            setTimeout(function() { if (cell.parentNode) cell.remove(); }, 120);
-        };
-
-        arena.appendChild(cell);
-
-        let removeTimer = setTimeout(function() {
-            if (cell.parentNode) cell.remove();
-        }, 1600);
-        window.minigameActiveTimers.push(removeTimer);
-    }, 520);
-    window.minigameActiveTimers.push(spawnIv);
-
-    window.jalankanTimerMiniGame(20, function() {
-        window.selesaikanMiniGameDenganHadiah('Selesai! Kamu berhasil mengumpulkan ' + window.mgCellsScore + ' Sel Baik!');
-    });
-};
-
-// GAME 6: CARI 5 PERBEDAAN GAMBAR
-window.DAFTAR_TEMA_SPOT_DIFF = [
-    {
-        judul: "Pemandangan Pagi di Pegunungan",
-        baseSVG:
-            '<rect x="0" y="0" width="240" height="170" fill="#bae6fd"/>' +
-            '<polygon points="10,135 75,55 140,135" fill="#64748b"/>' +
-            '<polygon points="75,55 57,78 93,78" fill="#f8fafc"/>' +
-            '<polygon points="95,135 165,45 235,135" fill="#475569"/>' +
-            '<rect x="0" y="130" width="240" height="40" fill="#4ade80"/>' +
-            '<rect x="35" y="95" width="46" height="36" fill="#fef08a" stroke="#ca8a04" stroke-width="1.5"/>' +
-            '<polygon points="30,95 58,72 86,95" fill="#ef4444"/>' +
-            '<rect x="190" y="102" width="10" height="30" fill="#78350f"/>' +
-            '<circle cx="195" cy="92" r="18" fill="#16a34a"/>',
-        diffs: [
-            { id: 0, x: 35, y: 30, r: 20, svgA: '<circle cx="35" cy="30" r="14" fill="#facc15"/>', svgB: '<circle cx="35" cy="30" r="14" fill="#fb923c"/>' },
-            { id: 1, x: 120, y: 32, r: 22, svgA: '<ellipse cx="120" cy="32" rx="18" ry="9" fill="#ffffff"/>', svgB: '' },
-            { id: 2, x: 58, y: 115, r: 18, svgA: '<rect x="52" y="108" width="12" height="23" fill="#92400e"/>', svgB: '<rect x="52" y="108" width="12" height="23" fill="#2563eb"/>' },
-            { id: 3, x: 195, y: 88, r: 20, svgA: '<circle cx="189" cy="88" r="3.5" fill="#ef4444"/><circle cx="201" cy="94" r="3.5" fill="#ef4444"/>', svgB: '' },
-            { id: 4, x: 135, y: 150, r: 20, svgA: '<circle cx="135" cy="150" r="6" fill="#ec4899"/><circle cx="135" cy="150" r="2.5" fill="#facc15"/>', svgB: '<circle cx="135" cy="150" r="6" fill="#a855f7"/><circle cx="135" cy="150" r="2.5" fill="#ffffff"/>' }
-        ]
-    },
-    {
-        judul: "Meja Belajar & Eksperimen",
-        baseSVG:
-            '<rect x="0" y="0" width="240" height="170" fill="#f1f5f9"/>' +
-            '<rect x="0" y="125" width="240" height="45" fill="#d97706"/>' +
-            '<rect x="75" y="45" width="85" height="58" rx="5" fill="#1e293b" stroke="#475569" stroke-width="3"/>' +
-            '<rect x="108" y="103" width="18" height="16" fill="#64748b"/>' +
-            '<rect x="92" y="118" width="50" height="7" rx="3" fill="#475569"/>' +
-            '<rect x="15" y="25" width="45" height="6" fill="#78350f"/>' +
-            '<rect x="185" y="96" width="22" height="28" rx="3" fill="#ef4444"/>',
-        diffs: [
-            { id: 0, x: 195, y: 32, r: 22, svgA: '<circle cx="195" cy="32" r="15" fill="#ffffff" stroke="#0f172a" stroke-width="2"/><line x1="195" y1="32" x2="195" y2="21" stroke="#0f172a" stroke-width="2"/><line x1="195" y1="32" x2="203" y2="32" stroke="#0f172a" stroke-width="2"/>', svgB: '<circle cx="195" cy="32" r="15" fill="#fef08a" stroke="#0f172a" stroke-width="2"/><line x1="195" y1="32" x2="195" y2="21" stroke="#0f172a" stroke-width="2"/><line x1="195" y1="32" x2="186" y2="32" stroke="#0f172a" stroke-width="2"/>' },
-            { id: 1, x: 37, y: 16, r: 20, svgA: '<rect x="22" y="8" width="9" height="17" fill="#3b82f6"/><rect x="33" y="6" width="9" height="19" fill="#10b981"/>', svgB: '<rect x="22" y="8" width="9" height="17" fill="#3b82f6"/>' },
-            { id: 2, x: 117, y: 74, r: 22, svgA: '<circle cx="117" cy="74" r="12" fill="#38bdf8"/>', svgB: '<polygon points="117,60 131,86 103,86" fill="#f43f5e"/>' },
-            { id: 3, x: 196, y: 83, r: 20, svgA: '<path d="M192,92 Q190,82 195,76 M200,92 Q198,82 203,76" stroke="#94a3b8" stroke-width="2" fill="none"/>', svgB: '' },
-            { id: 4, x: 42, y: 145, r: 22, svgA: '<rect x="25" y="140" width="36" height="8" rx="3" fill="#22c55e"/>', svgB: '<rect x="25" y="140" width="36" height="8" rx="3" fill="#a855f7"/>' }
-        ]
-    },
-    {
-        judul: "Petualangan Bawah Laut",
-        baseSVG:
-            '<rect x="0" y="0" width="240" height="170" fill="#0284c7"/>' +
-            '<rect x="0" y="140" width="240" height="30" fill="#fde047"/>' +
-            '<ellipse cx="115" cy="75" rx="45" ry="24" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>' +
-            '<rect x="105" y="40" width="16" height="14" fill="#eab308"/>' +
-            '<rect x="105" y="36" width="24" height="6" rx="2" fill="#ca8a04"/>' +
-            '<path d="M25,140 Q18,115 28,95 Q35,115 28,140" fill="#16a34a"/>' +
-            '<path d="M38,140 Q45,118 36,102 Q28,118 38,140" fill="#15803d"/>',
-        diffs: [
-            { id: 0, x: 115, y: 75, r: 20, svgA: '<circle cx="115" cy="75" r="10" fill="#bae6fd" stroke="#0369a1" stroke-width="2"/>', svgB: '<rect x="105" y="65" width="20" height="20" rx="3" fill="#bae6fd" stroke="#0369a1" stroke-width="2"/>' },
-            { id: 1, x: 64, y: 75, r: 18, svgA: '<polygon points="70,75 56,64 56,86" fill="#ef4444"/>', svgB: '<polygon points="70,75 56,64 56,86" fill="#22c55e"/>' },
-            { id: 2, x: 195, y: 45, r: 22, svgA: '<ellipse cx="195" cy="45" rx="14" ry="8" fill="#fb923c"/><polygon points="209,45 220,38 220,52" fill="#fb923c"/>', svgB: '<ellipse cx="195" cy="45" rx="14" ry="8" fill="#f472b6"/><polygon points="209,45 220,38 220,52" fill="#f472b6"/>' },
-            { id: 3, x: 48, y: 38, r: 20, svgA: '<circle cx="48" cy="45" r="5" fill="#e0f2fe"/><circle cx="54" cy="32" r="3.5" fill="#e0f2fe"/>', svgB: '' },
-            { id: 4, x: 180, y: 148, r: 20, svgA: '<polygon points="180,136 184,145 194,146 186,152 188,161 180,156 172,161 174,152 166,146 176,145" fill="#f97316"/>', svgB: '' }
-        ]
-    }
-];
-
-window.mulaiGame6SpotDiff = function() {
-    let temaList = window.DAFTAR_TEMA_SPOT_DIFF;
-    let tema = temaList[Math.floor(Math.random() * temaList.length)];
-
-    document.getElementById('minigame-title').innerText = '🔍 6. Cari 5 Perbedaan Gambar';
-    document.getElementById('minigame-subtitle').innerText = 'Sentuh/klik langsung pada 5 bagian yang berbeda antara Gambar 1 dan Gambar 2!';
-    document.getElementById('minigame-score-val').innerText = '0/5';
-
-    window.mgSpotState = { tema: tema, foundIds: [] };
-    window.renderUISpotDiff();
-
-    window.jalankanTimerMiniGame(45, function() {
-        window.selesaikanMiniGameDenganHadiah('Waktu selesai! Kamu menemukan ' + window.mgSpotState.foundIds.length + ' dari 5 perbedaan!');
-    });
-};
-
-window.renderUISpotDiff = function() {
-    let st = window.mgSpotState;
-    let stage = document.getElementById('minigame-stage-body');
-    if (!st || !stage) return;
-
-    let diffLayerA = '', diffLayerB = '', ringsLayer = '';
-    st.tema.diffs.forEach(function(d) {
-        diffLayerA += d.svgA;
-        diffLayerB += d.svgB;
-        if (st.foundIds.includes(d.id)) {
-            ringsLayer += '<circle cx="' + d.x + '" cy="' + d.y + '" r="16" fill="none" stroke="#22c55e" stroke-width="3.5"/>';
-            ringsLayer += '<circle cx="' + d.x + '" cy="' + d.y + '" r="16" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-dasharray="3,3"/>';
-        }
-    });
-
-    stage.innerHTML =
-        '<div style="font-size:12px; font-weight:800; color:#0b3954; margin-bottom:8px;">🖼️ Tema: ' + st.tema.judul + ' (Ditemukan: ' + st.foundIds.length + '/5)</div>' +
-        '<div class="mg-spot-wrapper">' +
-            '<div class="mg-spot-box">' +
-                '<div class="mg-spot-label">GAMBAR 1</div>' +
-                '<svg viewBox="0 0 240 170" class="mg-spot-svg" onclick="window.klikGambarSpotDiff(event, this)">' +
-                    st.tema.baseSVG + diffLayerA + ringsLayer +
-                '</svg>' +
-            '</div>' +
-            '<div class="mg-spot-box">' +
-                '<div class="mg-spot-label">GAMBAR 2</div>' +
-                '<svg viewBox="0 0 240 170" class="mg-spot-svg" onclick="window.klikGambarSpotDiff(event, this)">' +
-                    st.tema.baseSVG + diffLayerB + ringsLayer +
-                '</svg>' +
-            '</div>' +
-        '</div>';
-};
-
-window.klikGambarSpotDiff = function(evt, svgEl) {
-    let st = window.mgSpotState;
-    if (!st) return;
-
-    let rect = svgEl.getBoundingClientRect();
-    let scaleX = 240 / rect.width;
-    let scaleY = 170 / rect.height;
-    let clickX = (evt.clientX - rect.left) * scaleX;
-    let clickY = (evt.clientY - rect.top) * scaleY;
-
-    let hitDiff = null;
-    st.tema.diffs.forEach(function(d) {
-        if (!st.foundIds.includes(d.id)) {
-            let dist = Math.hypot(clickX - d.x, clickY - d.y);
-            if (dist <= (d.r || 22)) hitDiff = d;
-        }
-    });
-
-    if (hitDiff) {
-        st.foundIds.push(hitDiff.id);
-        document.getElementById('minigame-score-val').innerText = st.foundIds.length + '/5';
-        window.renderUISpotDiff();
-
-        if (st.foundIds.length >= 5) {
-            let t = setTimeout(function() {
-                window.selesaikanMiniGameDenganHadiah('Mata Elang! Kamu berhasil menemukan kelima perbedaan pada gambar!');
-            }, 350);
-            window.minigameActiveTimers.push(t);
-        }
-    } else {
-        let missMark = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        missMark.setAttribute("x", clickX - 6);
-        missMark.setAttribute("y", clickY + 6);
-        missMark.setAttribute("fill", "#ef4444");
-        missMark.setAttribute("font-size", "16");
-        missMark.setAttribute("font-weight", "bold");
-        missMark.textContent = "✕";
-        svgEl.appendChild(missMark);
-        setTimeout(function() { if (missMark.parentNode) missMark.remove(); }, 450);
-    }
-};
-
-// =========================================================================
-// 6. MESIN PRINTER UNIVERSAL SOAL & LEMBAR KUNCI KOSONG (PDF & WORD)
-// =========================================================================
-
-window.bersihkanTeksSoalCetak = function(teks) {
-    let s = String(teks || '').trim();
-    s = s.replace(/^\d+[\.\)]\s*/, '');
-    while (s.toLowerCase().endsWith('<br>')) s = s.slice(0, -4).trim();
-    return s;
-};
-
-window.normalisasiDataSoalUntukCetak = function(dataSoal) {
-    return (dataSoal || []).filter(Boolean).map(function(q) {
-        let rawType = String(q.type || q.tipe || 'PG').toUpperCase();
-        let tipe = 'PG';
-        if (rawType === 'IS' || rawType === 'SHORT_ANSWER' || rawType === 'ISIAN' || rawType === 'ISIAN SINGKAT') tipe = 'IS';
-        else if (rawType === 'ESSAY' || rawType === 'ESAI' || rawType === 'URAIAN') tipe = 'Essay';
-        else if (rawType === 'PGK') tipe = 'PGK';
-
-        let rawOpts = Array.isArray(q.options) ? q.options : [];
-        let opsiBersih = rawOpts.map(function(opt, idx) {
-            let labelAsli = typeof opt === 'object' ? String(opt.label || String.fromCharCode(65 + idx)).toUpperCase().trim() : String.fromCharCode(65 + idx);
-            let teksAsli = typeof opt === 'object' ? String(opt.text !== undefined ? opt.text : '').trim() : String(opt || '').trim().replace(/^[A-Ea-e][\.\)]\s*/, '');
-            return { label: labelAsli, text: teksAsli };
-        });
-
-        if (opsiBersih.length === 0 && tipe === 'PG') tipe = 'IS';
-
-        let rawCorrect = q.correct || q.correctAnswers || q.kunci || [];
-        if (typeof rawCorrect === 'string') rawCorrect = [rawCorrect];
-        else if (!Array.isArray(rawCorrect)) rawCorrect = Object.values(rawCorrect);
-
-        return { type: tipe, question: window.bersihkanTeksSoalCetak(q.question || q.soal || ''), options: opsiBersih, correct: rawCorrect };
-    });
-};
-
-window.ringkasanLayoutLJKOtomatis = function(jmlPG, jmlIS) {
-    let pg = Math.max(0, parseInt(jmlPG, 10) || 0);
-    let is = Math.max(0, parseInt(jmlIS, 10) || 0);
-    let startIs = pg + 1;
-    let endIs = pg + is;
-
-    if (pg === 0 && is === 0) return 'Belum ada baris PG maupun Isian yang dicetak.';
-    if (pg === 0) return '1 Halaman: Lembar Isian penuh No. 1–' + is + '.';
-    if (pg <= 40) {
-        if (is > 0) return '1 Halaman: Kiri PG No. 1–' + pg + ' • Kanan Isian No. ' + startIs + '–' + endIs + '.';
-        return '1 Halaman: Kiri PG No. 1–' + pg + '.';
-    }
-    let teksPg = 'Hal 1: Kiri PG No. 1–40 & Kanan PG No. 41–' + Math.min(80, pg);
-    if (pg > 80) teksPg += ' (+ lanjutan PG s.d. ' + pg + ')';
-    if (is > 0) return teksPg + ' • Hal berikutnya: Isian penuh No. ' + startIs + '–' + endIs + '.';
-    return teksPg + '.';
-};
-
-window.bukaModalPilihOpsiExportSoal = function(format, judulPaket, jumlahPG, jumlahIS, onPilihCallback) {
-    let oldModal = document.getElementById('modal-pilih-format-pdf');
-    if (oldModal) oldModal.remove();
-
-    let modal = document.createElement('div');
-    modal.id = 'modal-pilih-format-pdf';
-    modal.className = 'modal-overlay';
-    modal.style.cssText = 'display:flex; z-index:10000100;';
-
-    function tutup() {
-        modal.remove();
-        if (typeof window.sinkronkanKunciScrollModal === 'function') {
-            window.sinkronkanKunciScrollModal();
-        }
-    }
-
-    modal.onclick = function(e) {
-        if (e.target === modal) tutup();
-    };
-
-    let isPDF = (format === 'pdf');
-    let safeJudul = String(judulPaket || 'EVALUASI PEMBELAJARAN')
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    let defPG = Math.max(0, parseInt(jumlahPG, 10) || 0);
-    let defIS = Math.max(0, parseInt(jumlahIS, 10) || 0);
-    let savedEnterUmum = parseFloat(localStorage.getItem('pref_pdf_umum_enter'));
-    let defEnterUmum = (!isNaN(savedEnterUmum) && savedEnterUmum >= 0 && savedEnterUmum <= 15) ? savedEnterUmum : 3;
-
-    let formatSectionHtml = isPDF
-        ? '<div style="display:flex; flex-direction:column; gap:6px;">' +
-              '<div style="font-size:11.5px; font-weight:800; color:#334155;">1. Pilih Format Halaman Soal</div>' +
-              '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
-                  '<label id="lbl-exp-sbd" style="display:flex; flex-direction:column; gap:4px; padding:11px; border-radius:10px; border:2px solid #0b3954; background:#eff6ff; color:#0b3954; cursor:pointer; font-family:Poppins,sans-serif;">' +
-                      '<div style="display:flex; align-items:center; gap:6px; font-weight:800; font-size:13px;"><input type="radio" name="exp-mode-template" value="sbd" checked style="accent-color:#0b3954;"> 🏫 SBD</div>' +
-                      '<span style="font-size:10.5px; color:#475569; line-height:1.35;">Pakai kop surat SMAS Bodhi Dharma Batam &amp; jarak standar.</span>' +
-                  '</label>' +
-                  '<label id="lbl-exp-umum" style="display:flex; flex-direction:column; gap:5px; padding:11px; border-radius:10px; border:2px solid #cbd5e1; background:#ffffff; color:#0369a1; cursor:pointer; font-family:Poppins,sans-serif;">' +
-                      '<div style="display:flex; align-items:center; gap:6px; font-weight:800; font-size:13px;"><input type="radio" id="radio-exp-umum" name="exp-mode-template" value="umum" style="accent-color:#0284c7;"> 📄 Umum</div>' +
-                      '<span style="font-size:10.5px; color:#475569; line-height:1.35;">Tanpa kop surat (judul paket di atas).</span>' +
-                      '<div style="display:flex; align-items:center; gap:5px; margin-top:2px; font-size:11px; font-weight:700; color:#0369a1;" onclick="event.stopPropagation()">' +
-                          '<span>Jarak:</span>' +
-                          '<input type="number" id="inp-umum-enter" min="0" max="15" step="0.5" value="' + defEnterUmum + '" style="width:52px; padding:2px 5px; border:1.5px solid #0284c7; border-radius:6px; text-align:center; font-weight:800; font-size:11.5px; color:#0b3954;">' +
-                          '<span>× Enter</span>' +
-                      '</div>' +
-                  '</label>' +
-              '</div>' +
-          '</div>'
-        : '';
-
-    modal.innerHTML =
-        '<div class="modal-box" style="width:520px; max-width:95vw; border-radius:14px; overflow:hidden; box-shadow:0 18px 40px rgba(0,0,0,0.32);">' +
-            '<div class="modal-header" style="background:linear-gradient(135deg,#0b3954,#145374); color:#ffffff; padding:14px 18px;">' +
-                '<div>' +
-                    '<h3 style="margin:0; font-size:15.5px;">' + (isPDF ? '🖨️ Pengaturan Export PDF' : '📄 Pengaturan Export Word') + '</h3>' +
-                    '<div style="font-size:11px; color:#bae6fd; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:410px;">' + safeJudul + ' (' + defPG + ' PG' + (defIS > 0 ? ', ' + defIS + ' Isian' : '') + ')</div>' +
-                '</div>' +
-                '<button type="button" id="btn-close-pilih-pdf" class="close-btn" style="color:#ffffff;">✕</button>' +
-            '</div>' +
-            '<div class="modal-body" style="padding:16px 18px; background:#f8fafc; display:flex; flex-direction:column; gap:13px;">' +
-                formatSectionHtml +
-
-                (isPDF ? 
-                '<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">' +
-                    '<div style="font-size:11.5px; font-weight:800; color:#334155;">2. Teks Footer (Bawah Halaman)</div>' +
-                    '<div style="display:flex; flex-direction:column; gap:6px; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px;">' +
-                        '<label style="display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:700; color:#334155; cursor:pointer;"><input type="radio" name="exp-footer-type" value="latihan" checked style="accent-color:#0284c7;"> Latihan Soal [Judul Soal] [Kelas] [No Halaman]</label>' +
-                        '<label style="display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:700; color:#334155; cursor:pointer;"><input type="radio" name="exp-footer-type" value="sumatif" style="accent-color:#0284c7;"> Sumatif Biologi [No Halaman]</label>' +
-                        '<label style="display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:700; color:#334155; cursor:pointer;"><input type="radio" name="exp-footer-type" value="kuis" style="accent-color:#0284c7;"> Kuis Biologi: [Judul Soal] [No Halaman]</label>' +
-                        '<label style="display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:700; color:#334155; cursor:pointer;"><input type="radio" name="exp-footer-type" value="none" style="accent-color:#0284c7;"> Tanpa Footer</label>' +
-                    '</div>' +
-                '</div>' : '') +
-
-                '<div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">' +
-                    '<div style="font-size:11.5px; font-weight:800; color:#334155;">' + (isPDF ? '3. ' : '') + 'Lembar Jawaban Siswa (Halaman Akhir)</div>' +
-
-                    '<label style="display:flex; align-items:center; gap:9px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:9px; padding:9px 11px; cursor:pointer; font-size:12px; font-weight:700; color:#334155;">' +
-                        '<input type="radio" name="exp-jenis-ljk" value="none" style="width:16px; height:16px; accent-color:#0b3954; cursor:pointer;">' +
-                        '<span>Tanpa Lembar Jawaban</span>' +
-                    '</label>' +
-
-                    '<div style="display:flex; flex-direction:column; gap:8px; background:#ffffff; border:2px solid #0284c7; border-radius:10px; padding:10px 12px; font-size:12px; color:#1e293b;">' +
-                        '<label style="display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer;">' +
-                            '<span style="display:inline-flex; align-items:center; gap:8px; font-weight:800; color:#0b3954;">' +
-                                '<input type="radio" id="radio-exp-ljk-auto" name="exp-jenis-ljk" value="auto" checked style="width:16px; height:16px; accent-color:#0284c7; cursor:pointer;">' +
-                                '<span>📋 Sertakan LJK Otomatis (Sesuai Jumlah Soal)</span>' +
-                            '</span>' +
-                            '<span style="background:#e0f2fe; color:#0369a1; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px;">Otomatis</span>' +
-                        '</label>' +
-
-                        '<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding-left:24px;">' +
-                            '<span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; color:#334155;">' +
-                                'Jml PG: <input type="number" id="inp-ljk-auto-pg" min="0" max="120" value="' + defPG + '" style="width:58px; padding:3px 6px; border:1.5px solid #0284c7; border-radius:6px; text-align:center; font-weight:800; font-size:12px;">' +
-                            '</span>' +
-                            '<span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; color:#334155;">' +
-                                'Jml Isian: <input type="number" id="inp-ljk-auto-is" min="0" max="80" value="' + defIS + '" style="width:58px; padding:3px 6px; border:1.5px solid #0284c7; border-radius:6px; text-align:center; font-weight:800; font-size:12px;">' +
-                            '</span>' +
-                            '<div style="display:inline-flex; gap:4px; flex-wrap:wrap;">' +
-                                '<button type="button" id="btn-preset-ljk-soal" style="border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; border-radius:6px; padding:3px 7px; font-size:10px; font-weight:700; cursor:pointer;">↺ Sesuai Soal</button>' +
-                                '<button type="button" id="btn-preset-ljk-40" style="border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; border-radius:6px; padding:3px 7px; font-size:10px; font-weight:700; cursor:pointer;">40 PG + 40 IS</button>' +
-                                '<button type="button" id="btn-preset-ljk-80" style="border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; border-radius:6px; padding:3px 7px; font-size:10px; font-weight:700; cursor:pointer;">80 PG</button>' +
-                            '</div>' +
-                        '</div>' +
-
-                        '<div id="preview-info-ljk-auto" style="margin-left:24px; background:#f0f9ff; border:1px dashed #7dd3fc; border-radius:7px; padding:6px 9px; font-size:11px; color:#0369a1; font-weight:700; line-height:1.4;">' +
-                            window.ringkasanLayoutLJKOtomatis(defPG, defIS) +
-                        '</div>' +
-                    '</div>' +
-                '</div>' +
-
-                '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:2px;">' +
-                    '<button type="button" id="btn-batal-exp-modal" class="btn-action" style="background:#64748b; width:auto; padding:9px 16px; font-size:12.5px;">Batal</button>' +
-                    '<button type="button" id="btn-lanjut-exp-modal" class="btn-action" style="background:#16a34a; width:auto; padding:9px 20px; font-size:12.5px; font-weight:800;">' + (isPDF ? '🖨️ Export PDF Sekarang' : '📄 Download Word Sekarang') + '</button>' +
-                '</div>' +
-            '</div>' +
-        '</div>';
-
-    document.body.appendChild(modal);
-    if (typeof window.sinkronkanKunciScrollModal === 'function') {
-        window.sinkronkanKunciScrollModal();
-    }
-
-    let inpPg = document.getElementById('inp-ljk-auto-pg');
-    let inpIs = document.getElementById('inp-ljk-auto-is');
-    let prevBox = document.getElementById('preview-info-ljk-auto');
-    let radAuto = document.getElementById('radio-exp-ljk-auto');
-
-    function updatePreviewAuto() {
-        if (radAuto) radAuto.checked = true;
-        let pgVal = Math.max(0, Math.min(120, parseInt(inpPg.value, 10) || 0));
-        let isVal = Math.max(0, Math.min(80, parseInt(inpIs.value, 10) || 0));
-        if (prevBox) prevBox.innerText = window.ringkasanLayoutLJKOtomatis(pgVal, isVal);
-    }
-
-    if (inpPg) inpPg.addEventListener('input', updatePreviewAuto);
-    if (inpIs) inpIs.addEventListener('input', updatePreviewAuto);
-
-    document.getElementById('btn-preset-ljk-soal').onclick = function() {
-        inpPg.value = String(defPG); inpIs.value = String(defIS); updatePreviewAuto();
-    };
-    document.getElementById('btn-preset-ljk-40').onclick = function() {
-        inpPg.value = '40'; inpIs.value = '40'; updatePreviewAuto();
-    };
-    document.getElementById('btn-preset-ljk-80').onclick = function() {
-        inpPg.value = '80'; inpIs.value = '0'; updatePreviewAuto();
-    };
-
-    let perbaruiHighlightFormat = function(val) {
-        let lSbd = document.getElementById('lbl-exp-sbd');
-        let lUmum = document.getElementById('lbl-exp-umum');
-        if (lSbd) {
-            lSbd.style.borderColor = (val === 'sbd') ? '#0b3954' : '#cbd5e1';
-            lSbd.style.background = (val === 'sbd') ? '#eff6ff' : '#ffffff';
-        }
-        if (lUmum) {
-            lUmum.style.borderColor = (val === 'umum') ? '#0284c7' : '#cbd5e1';
-            lUmum.style.background = (val === 'umum') ? '#f0f9ff' : '#ffffff';
-        }
-    };
-
-    if (isPDF) {
-        modal.querySelectorAll('input[name="exp-mode-template"]').forEach(function(r) {
-            r.onchange = function() { perbaruiHighlightFormat(r.value); };
-        });
-
-        let inpEnter = document.getElementById('inp-umum-enter');
-        let radUmum = document.getElementById('radio-exp-umum');
-        if (inpEnter && radUmum) {
-            let aktifkanUmum = function() {
-                radUmum.checked = true;
-                perbaruiHighlightFormat('umum');
-            };
-            inpEnter.addEventListener('focus', aktifkanUmum);
-            inpEnter.addEventListener('input', aktifkanUmum);
-        }
-    }
-
-    document.getElementById('btn-close-pilih-pdf').onclick = tutup;
-    document.getElementById('btn-batal-exp-modal').onclick = tutup;
-    document.getElementById('btn-lanjut-exp-modal').onclick = function() {
-        let modeRadio = modal.querySelector('input[name="exp-mode-template"]:checked');
-        let modeTemplate = modeRadio ? modeRadio.value : 'sbd';
-        let ljkRadio = modal.querySelector('input[name="exp-jenis-ljk"]:checked');
-        let cetakLjk = Boolean(ljkRadio && ljkRadio.value === 'auto');
-        let footerRadio = modal.querySelector('input[name="exp-footer-type"]:checked');
-        let footerType = footerRadio ? footerRadio.value : 'latihan';
-        let jmlBarisPG = Math.max(0, Math.min(120, parseInt(inpPg.value, 10) || 0));
-        let jmlBarisIsian = Math.max(0, Math.min(80, parseInt(inpIs.value, 10) || 0));
-
-        let inpEnterEl = document.getElementById('inp-umum-enter');
-        let jarakEnterUmum = inpEnterEl ? parseFloat(inpEnterEl.value) : 3;
-        if (isNaN(jarakEnterUmum) || jarakEnterUmum < 0) jarakEnterUmum = 0;
-        if (jarakEnterUmum > 15) jarakEnterUmum = 15;
-        if (modeTemplate === 'umum') {
-            try { localStorage.setItem('pref_pdf_umum_enter', String(jarakEnterUmum)); } catch (e) {}
-        }
-
-        tutup();
-        if (typeof onPilihCallback === 'function') {
-            onPilihCallback({
-                modeTemplate: modeTemplate,
-                jarakEnterUmum: jarakEnterUmum,
-                cetakLjk: cetakLjk,
-                footerType: footerType,
-                jmlBarisPG: jmlBarisPG,
-                jmlBarisIsian: jmlBarisIsian
-            });
-        }
-    };
-};
-
-window.bangunTabelPGLJK = function(startNo, endNo) {
-    if (endNo < startNo) return '';
-    let html = '<table style="width:100%; border-collapse:collapse; text-align:center; font-size:9pt;">';
-    for (let no = startNo; no <= endNo; no++) {
-        html += '<tr style="height:14pt;"><td style="border:1px solid #000; width:15%; font-weight:bold; padding:0;">' + no + '</td>';
-        ['A', 'B', 'C', 'D', 'E'].forEach(function(opt) {
-            html += '<td style="border:1px solid #000; width:17%; font-weight:bold; padding:0;">' + opt + '</td>';
-        });
-        html += '</tr>';
-    }
-    html += '</table>';
-    return html;
-};
-
-window.bangunTabelIsianLJK = function(startNo, jmlBaris, isHalamanPenuh) {
-    if (!jmlBaris || jmlBaris <= 0) return '';
-    let rowHeight = '14pt';
-    if (isHalamanPenuh) {
-        if (jmlBaris <= 15) rowHeight = '26pt';
-        else if (jmlBaris <= 25) rowHeight = '19pt';
-        else rowHeight = '14.5pt';
-    }
-    let noColW = isHalamanPenuh ? '8%' : '11%';
-    let jwbColW = isHalamanPenuh ? '92%' : '89%';
-
-    let html = '<table style="width:100%; border-collapse:collapse; text-align:left; font-size:9.5pt;">';
-    html += '<tr style="height:16pt;">' +
-        '<td style="border:1px solid #000; width:' + noColW + '; text-align:center; font-weight:bold; padding:2pt 0;">NO</td>' +
-        '<td style="border:1px solid #000; width:' + jwbColW + '; text-align:center; font-weight:bold; padding:2pt 0;">JAWABAN</td>' +
-    '</tr>';
-    for (let i = 0; i < jmlBaris; i++) {
-        html += '<tr style="height:' + rowHeight + ';">' +
-            '<td style="border:1px solid #000; text-align:center; font-weight:bold; padding:0;">' + (startNo + i) + '</td>' +
-            '<td style="border:1px solid #000; padding-left:6pt; font-weight:bold; color:#000;"></td>' +
-        '</tr>';
-    }
-    html += '</table>';
-    return html;
-};
-
-window.cetakDokumenUniversal = function(format, judul, dataSoal) {
-    let soalList = window.normalisasiDataSoalUntukCetak(dataSoal);
-    if (!soalList || soalList.length === 0) {
-        if (typeof window.tampilkanCustomDialog === "function") {
-            window.tampilkanCustomDialog("alert", "Belum ada soal untuk dicetak!", null, null);
-        } else {
-            alert("Belum ada soal untuk dicetak!");
-        }
-        return;
-    }
-
-    let jmlPG = soalList.filter(function(q) { return q.type === 'PG' || q.type === 'PGK'; }).length;
-    let jmlIS = soalList.filter(function(q) { return q.type === 'IS' || q.type === 'Essay'; }).length;
-
-    let eksekusiCetak = function(opsi) {
-        let modeTemplate = (opsi && opsi.modeTemplate) ? opsi.modeTemplate : 'sbd';
-        let cetakKunci = Boolean(opsi && opsi.cetakLjk);
-        let footerType = (opsi && opsi.footerType) ? opsi.footerType : 'latihan';
-        let totalLjkPG = (opsi && typeof opsi.jmlBarisPG === 'number') ? opsi.jmlBarisPG : jmlPG;
-        let totalLjkIS = (opsi && typeof opsi.jmlBarisIsian === 'number') ? opsi.jmlBarisIsian : jmlIS;
-        let isUmum = (modeTemplate === 'umum');
-        let judulUpper = String(judul || 'EVALUASI PEMBELAJARAN').trim().toUpperCase();
-        let kelasStr = (window.sesiUjianSiswa && window.sesiUjianSiswa.kelas) ? window.sesiUjianSiswa.kelas : ((window.sesiLatihanSiswa && window.sesiLatihanSiswa.kelas) ? window.sesiLatihanSiswa.kelas : "");
-        
-        let footerHtml = '';
-        if (format === 'pdf' && footerType !== 'none') {
-            let textKiri = '';
-            if (footerType === 'latihan') textKiri = 'Latihan Soal ' + judulUpper + (kelasStr ? ' ' + kelasStr : '');
-            else if (footerType === 'sumatif') textKiri = 'Sumatif Biologi';
-            else if (footerType === 'kuis') textKiri = 'Kuis Biologi: ' + judulUpper;
-            
-            footerHtml = '<div class="pdf-footer-content">' + textKiri + '</div>';
-        }
-
-        // 1. KOP SURAT SEKOLAH (Hanya dipakai pada mode SBD)
-        let kopSbdHtml =
-            '<table style="width:100%; border-collapse:collapse; border-bottom:3px solid #000; margin-bottom:2pt;">' +
-               '<tr>' +
-                  '<td style="width:15%; text-align:center; vertical-align:middle; padding-bottom:5pt;">' +
-                     '<img src="https://lh3.googleusercontent.com/d/1lxMkCHRQ4uDmeuGUZ4kay_PW8GJU28KE" style="width:115px; height:auto;">' +
-                  '</td>' +
-                  '<td style="width:85%; text-align:center; vertical-align:middle; line-height:1.2; padding-bottom:5pt;">' +
-                     '<div style="font-size:12pt; font-weight:bold; color:#000080; margin-bottom:2pt; font-family:\'Times New Roman\',Times,serif;">Yayasan Buddhayana Batam</div>' +
-                     '<div style="font-size:16pt; font-weight:bold; color:#000080; margin-bottom:2pt; font-family:\'Times New Roman\',Times,serif;">SMAS BODHI DHARMA BATAM</div>' +
-                     '<div style="font-size:14pt; font-weight:bold; color:#cc0000; font-family:\'KaiTi\', \'SimSun\', serif; margin-bottom:2pt;">菩 提 达 摩 学 校</div>' +
-                     '<div style="font-size:9pt; color:#000; font-family:\'Times New Roman\',Times,serif;">NPSN : 69900648<br>TERAKREDITASI A<br>Email : smabodhidharmabatam@gmail.com</div>' +
-                     '<div style="font-size:8pt; color:#000; font-family:\'Times New Roman\',Times,serif;">Komp. Limindo Trade Centre, Kel. Taman Baloi Kec. Batam Kota, Kota Batam - Telp. (0778) 416 7266, 4167436</div>' +
-                  '</td>' +
-               '</tr>' +
-            '</table>' +
-            '<div style="border-top:1px solid #000; width:100%; height:1px; margin-bottom:15pt;"></div>';
-
-        let kopAktifHtml = isUmum ? '' : kopSbdHtml;
-
-        // 2. JUDUL & IDENTITAS SISWA
-        let blokIdentitasHtml =
-            '<div style="margin-bottom:15pt; page-break-inside:avoid; break-inside:avoid;">' +
-                '<p class="MsoNormal" align="center" style="margin:0 0 10pt 0; font-family:\'Times New Roman\',Times,serif; font-size:14pt; font-weight:bold; text-align:center; line-height:1.5; text-transform:uppercase;">' + judulUpper + '</p>' +
-                '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">NAMA &nbsp;: _______________________</p>' +
-                '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">KELAS : _______________________</p>' +
-            '</div>';
-
-        let identitasLjkHtml =
-            '<div style="margin-bottom:8pt; page-break-inside:avoid; break-inside:avoid;">' +
-                '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">NAMA &nbsp;: _______________________</p>' +
-                '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; font-weight:normal; text-align:left; line-height:1.5;">KELAS : _______________________</p>' +
-            '</div>';
-
-        // 3. RAKIT TEKS SOAL & OPSI JAWABAN (Mode Umum: bebas atur jarak Enter; bebas terpotong antar kolom agar tidak ada ruang kosong)
-        let enterUmum = (opsi && typeof opsi.jarakEnterUmum === 'number' && !isNaN(opsi.jarakEnterUmum)) ? opsi.jarakEnterUmum : 3;
-        let jarakBawahSoal = isUmum ? (Number((enterUmum * 14).toFixed(1)) + 'pt') : '12pt';
-        let soalHtml = '';
-        soalList.forEach(function(q, i) {
-            let qText = q.question;
-            if (q.type === 'IS') {
-                if (qText.indexOf('....') === -1) qText += ' ....';
-            } else if (q.type === 'Essay') {
-                qText += '<br>........................................................................................................................<br>........................................................................................................................';
-            }
-
-            soalHtml += '<div class="soal-item-cetak" style="margin-bottom:' + jarakBawahSoal + '; page-break-inside:auto; break-inside:auto;">';
-            soalHtml += '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; line-height:1.25; text-align:justify; orphans:1; widows:1;">' + (i + 1) + '. ' + qText + '</p>';
-
-            if (q.options.length > 0 && q.type !== 'IS' && q.type !== 'Essay') {
-                q.options.forEach(function(opt) {
-                    soalHtml += '<p class="MsoNormal" style="margin:0; font-family:\'Times New Roman\',Times,serif; font-size:10pt; line-height:1.25; text-align:justify; orphans:1; widows:1;">' + opt.label + '. ' + opt.text + '</p>';
-                });
-            }
-            soalHtml += '</div>';
-        });
-
-        // 4. LEMBAR JAWABAN SISWA OTOMATIS MENGIKUTI JUMLAH SOAL (ISIAN MULAI DARI totalLjkPG + 1)
-        let ljkPages = [];
-        if (cetakKunci && (totalLjkPG > 0 || totalLjkIS > 0)) {
-            let startIsianNo = totalLjkPG + 1;
-
-            if (totalLjkPG > 0 && totalLjkPG <= 40 && totalLjkIS <= 40) {
-                // Muat 1 halaman: Kiri PG (1..totalLjkPG), Kanan Isian (totalLjkPG+1 .. totalLjkPG+totalLjkIS)
-                let halSatu = kopAktifHtml +
-                    '<p class="MsoNormal" align="center" style="text-align:center; font-family:\'Times New Roman\',Times,serif; font-size:14pt; font-weight:bold; margin:5pt 0 10pt 0;">LEMBAR JAWABAN SISWA</p>' +
-                    identitasLjkHtml +
-                    '<table style="width:100%; border-collapse:collapse; border:none; font-family:\'Times New Roman\',Times,serif;"><tr>' +
-                        '<td style="width:40%; vertical-align:top; border:none; padding-right:10pt;">' +
-                            '<p style="font-weight:bold; font-size:10pt; margin:0 0 4pt 0;">PILIHAN GANDA (1 - ' + totalLjkPG + ')</p>' +
-                            window.bangunTabelPGLJK(1, totalLjkPG) +
-                        '</td>' +
-                        '<td style="width:60%; vertical-align:top; border:none; padding-left:10pt;">' +
-                            (totalLjkIS > 0
-                                ? ('<p style="font-weight:bold; font-size:10pt; margin:0 0 4pt 0;">ISIAN (' + startIsianNo + ' - ' + (totalLjkPG + totalLjkIS) + ')</p>' +
-                                   window.bangunTabelIsianLJK(startIsianNo, totalLjkIS, false))
-                                : '') +
-                        '</td>' +
-                    '</tr></table>';
-                ljkPages.push(halSatu);
-            } else {
-                // Cetak halaman PG (kiri 40 nomor, kanan sisa hingga 40 nomor; misal 55 PG -> kiri 1-40, kanan 41-55)
-                let offsetPG = 0;
-                while (offsetPG < totalLjkPG) {
-                    let lStart = offsetPG + 1;
-                    let lEnd = Math.min(totalLjkPG, offsetPG + 40);
-                    let rStart = offsetPG + 41;
-                    let rEnd = Math.min(totalLjkPG, offsetPG + 80);
-
-                    let halPG = kopAktifHtml +
-                        '<p class="MsoNormal" align="center" style="text-align:center; font-family:\'Times New Roman\',Times,serif; font-size:14pt; font-weight:bold; margin:5pt 0 10pt 0;">LEMBAR JAWABAN SISWA</p>' +
-                        identitasLjkHtml +
-                        '<table style="width:100%; border-collapse:collapse; border:none; font-family:\'Times New Roman\',Times,serif;"><tr>' +
-                            '<td style="width:50%; vertical-align:top; border:none; padding-right:10pt;">' +
-                                '<p style="font-weight:bold; font-size:10pt; margin:0 0 4pt 0;">PILIHAN GANDA (' + lStart + ' - ' + lEnd + ')</p>' +
-                                window.bangunTabelPGLJK(lStart, lEnd) +
-                            '</td>' +
-                            '<td style="width:50%; vertical-align:top; border:none; padding-left:10pt;">' +
-                                (rEnd >= rStart
-                                    ? ('<p style="font-weight:bold; font-size:10pt; margin:0 0 4pt 0;">PILIHAN GANDA (' + rStart + ' - ' + rEnd + ')</p>' +
-                                       window.bangunTabelPGLJK(rStart, rEnd))
-                                    : '') +
-                            '</td>' +
-                        '</tr></table>';
-                    ljkPages.push(halPG);
-                    offsetPG += 80;
-                }
-
-                // Cetak halaman Isian terpisah (dimulai dari totalLjkPG + 1, dibagi per 40 baris bila sangat banyak)
-                let offsetIS = 0;
-                while (offsetIS < totalLjkIS) {
-                    let chunkIS = Math.min(40, totalLjkIS - offsetIS);
-                    let curStart = startIsianNo + offsetIS;
-                    let curEnd = curStart + chunkIS - 1;
-
-                    let halIS = kopAktifHtml +
-                        '<p class="MsoNormal" align="center" style="text-align:center; font-family:\'Times New Roman\',Times,serif; font-size:14pt; font-weight:bold; margin:5pt 0 10pt 0;">LEMBAR JAWABAN ISIAN</p>' +
-                        identitasLjkHtml +
-                        '<p style="font-weight:bold; font-size:10pt; margin:0 0 5pt 0; font-family:\'Times New Roman\',Times,serif;">ISIAN (' + curStart + ' - ' + curEnd + ')</p>' +
-                        window.bangunTabelIsianLJK(curStart, chunkIS, true);
-                    ljkPages.push(halIS);
-                    offsetIS += chunkIS;
-                }
-            }
-        }
-
-        // 5. EXPORT KE MICROSOFT WORD (.doc)
-        if (format === 'word') {
-            let wordHtml =
-                '<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
-                '<head><meta charset="utf-8"><title>' + judulUpper + '</title>' +
-                '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->' +
-                '<style>' +
-                    'p.MsoNormal, div.MsoNormal, li.MsoNormal { margin: 0in; font-size: 10.0pt; font-family: "Times New Roman", Times, serif; }' +
-                    '@page Section1 { size: 595.3pt 841.9pt; margin: 36.0pt 36.0pt 0pt 36.0pt; mso-header-margin: 36.0pt; mso-footer-margin: 36.0pt; mso-paper-source: 0; }' +
-                    'div.Section1 { page: Section1; }' +
-                    '@page Section2 { size: 595.3pt 841.9pt; margin: 10pt 36.0pt 36.0pt 36.0pt; mso-columns: 2 even 21.3pt; mso-header-margin: 36.0pt; mso-footer-margin: 36.0pt; mso-paper-source: 0; }' +
-                    'div.Section2 { page: Section2; }' +
-                    '@page Section3 { size: 595.3pt 841.9pt; margin: 36.0pt 36.0pt 14.4pt 36.0pt; mso-header-margin: 36.0pt; mso-footer-margin: 14.4pt; mso-paper-source: 0; }' +
-                    'div.Section3 { page: Section3; }' +
-                '</style></head><body lang="ID" style="tab-interval:36.0pt; margin:0; padding:0;">' +
-                '<div class="Section1">' + kopAktifHtml + blokIdentitasHtml + '</div>' +
-                '<span style="font-size:10.0pt; font-family:\'Times New Roman\',Times,serif;"><br clear="all" style="page-break-before:auto; mso-break-type:section-break"></span>' +
-                '<div class="Section2">' + soalHtml + '</div>';
-
-            ljkPages.forEach(function(pageHtml) {
-                wordHtml += '<span style="font-size:10.0pt; font-family:\'Times New Roman\',Times,serif;"><br clear="all" style="page-break-before:always; mso-break-type:section-break"></span>' +
-                            '<div class="Section3">' + pageHtml + '</div>';
-            });
-
-            wordHtml += '</body></html>';
-
-            let blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword' });
-            let url = URL.createObjectURL(blob);
-            let link = document.createElement('a');
-            link.href = url;
-            link.download = judulUpper.replace(/[^a-zA-Z0-9]/g, '_') + '.doc';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            return;
-        }
-
-        // 6. CETAK KE PRINTER / PDF
-        let pdfHtml =
-            '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + judulUpper + '</title>' +
-            '<script>' +
-            'window.MathJax = { tex: { inlineMath: [["$", "$"], ["\\\\(", "\\\\)"]], displayMath: [["$$", "$$"], ["\\\\[", "\\\\]"]] }, startup: { pageReady: function() { return MathJax.startup.defaultPageReady().then(function() { window.mathjaxRendered = true; }); } } };' +
-            '</script>' +
-            '<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>' +
-            '<style>' +
-                '@page { size: A4 portrait; margin: 0.5in; }' +
-                '* { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }' +
-                'body { font-family: "Times New Roman", Times, serif; font-size: 10pt; color: #000000; margin: 0; padding: 0; background: #ffffff; }' +
-                'img { max-width: 100%; height: auto; }' +
-                '.satu-kolom { width: 100%; text-align: left; }' +
-                '.dua-kolom { column-count: 2; column-gap: 2.13ch; width: 100%; text-align: left; column-fill: auto; }' +
-                '.soal-item-cetak, .dua-kolom p { break-inside: auto !important; page-break-inside: auto !important; orphans: 1; widows: 1; }' +
-                '.page-break { page-break-before: always; break-before: page; }' +
-                '.print-table { width: 100%; border-collapse: collapse; border: none; }' +
-                '.pdf-footer-content { font-size: 9pt; color: #333; padding-top: 5px; border-top: 1px solid #000; font-style: italic; text-align: left; margin-top: 10px; }' +
-            '</style></head><body>' +
-                '<table class="print-table">' +
-                '<tbody><tr><td>' +
-                    '<div class="satu-kolom">' + kopAktifHtml + blokIdentitasHtml + '</div>' +
-                    '<div class="dua-kolom">' + soalHtml + '</div>' +
-                '</td></tr></tbody>' +
-                '<tfoot><tr><td>' + footerHtml + '</td></tr></tfoot>' +
-                '</table>';
-
-        ljkPages.forEach(function(pageHtml) {
-            pdfHtml += '<div class="page-break">' + 
-                '<table class="print-table">' +
-                '<tbody><tr><td class="satu-kolom">' + pageHtml + '</td></tr></tbody>' +
-                '<tfoot><tr><td>' + footerHtml + '</td></tr></tfoot>' +
-                '</table></div>';
-        });
-
-        pdfHtml += '</body></html>';
-
-        let printWin = window.open('', '_blank', 'width=850,height=700');
-        if (!printWin) return alert("Pop-up diblokir oleh browser. Izinkan pop-up untuk mencetak PDF.");
-
-        printWin.document.open();
-        printWin.document.write(pdfHtml);
-        printWin.document.close();
-
-        let pendingImgs = Array.from(printWin.document.querySelectorAll('img')).filter(function(im) { return !im.complete; });
-        let sudahPrint = false;
-
-        function eksekusiCetakLanjut() {
-            if (sudahPrint) return;
-            sudahPrint = true;
-            printWin.focus();
-            
-            // Tunggu MathJax merender rumus matematika (maksimal 4 detik)
-            let attempts = 40;
-            let waitMathJax = setInterval(function() {
-                if (printWin.mathjaxRendered || attempts <= 0) {
-                    clearInterval(waitMathJax);
-                    setTimeout(function() { printWin.print(); printWin.close(); }, 350);
-                }
-                attempts--;
-            }, 100);
-        }
-
-        if (pendingImgs.length > 0) {
-            let sisa = pendingImgs.length;
-            pendingImgs.forEach(function(im) {
-                im.onload = im.onerror = function() {
-                    sisa--;
-                    if (sisa <= 0) eksekusiCetakLanjut();
-                };
-            });
-            setTimeout(eksekusiCetakLanjut, 2000);
-        } else {
-            eksekusiCetakLanjut();
-        }
-    };
-
-    window.bukaModalPilihOpsiExportSoal(format, judul, jmlPG, jmlIS, eksekusiCetak);
-};
-
-window.cetakKuisPDF = function(containerId, judul) {
-    let soalArr = [];
-    let judulFinal = judul || 'EVALUASI PEMBELAJARAN';
-    if (containerId && containerId.indexOf('inline-kuis-') === 0) {
-        let idx = containerId.split('-')[2];
-        let blok = window.contentBlocksData ? window.contentBlocksData[idx] : null;
-        if (blok) {
-            soalArr = blok.questions || [];
-            if (blok.quizTitle) judulFinal = blok.quizTitle.replace(/🧩/g, '').trim() || judulFinal;
-        }
-    } else if (window.sesiLatihanSiswa && window.sesiLatihanSiswa.soal) {
-        soalArr = window.sesiLatihanSiswa.soal;
-        if (window.sesiLatihanSiswa.bab) judulFinal = 'LATIHAN ' + (window.sesiLatihanSiswa.mapel || '') + ' - ' + window.sesiLatihanSiswa.bab;
-    } else if (window.sesiUjianSiswa && window.sesiUjianSiswa.soal) {
-        soalArr = window.sesiUjianSiswa.soal;
-        if (window.sesiUjianSiswa.paket) judulFinal = window.sesiUjianSiswa.paket;
-    }
-    window.cetakDokumenUniversal('pdf', judulFinal, soalArr);
-};
-
-window.exportWordKuis = function(containerId, judul) {
-    let soalArr = [];
-    let judulFinal = judul || 'EVALUASI PEMBELAJARAN';
-    if (containerId && containerId.indexOf('inline-kuis-') === 0) {
-        let idx = containerId.split('-')[2];
-        let blok = window.contentBlocksData ? window.contentBlocksData[idx] : null;
-        if (blok) {
-            soalArr = blok.questions || [];
-            if (blok.quizTitle) judulFinal = blok.quizTitle.replace(/🧩/g, '').trim() || judulFinal;
-        }
-    } else if (window.sesiLatihanSiswa && window.sesiLatihanSiswa.soal) {
-        soalArr = window.sesiLatihanSiswa.soal;
-        if (window.sesiLatihanSiswa.bab) judulFinal = 'LATIHAN ' + (window.sesiLatihanSiswa.mapel || '') + ' - ' + window.sesiLatihanSiswa.bab;
-    } else if (window.sesiUjianSiswa && window.sesiUjianSiswa.soal) {
-        soalArr = window.sesiUjianSiswa.soal;
-        if (window.sesiUjianSiswa.paket) judulFinal = window.sesiUjianSiswa.paket;
-    }
-    window.cetakDokumenUniversal('word', judulFinal, soalArr);
-};
 
 // =========================================================================
 // 7. OBSERVER MODAL GERBANG LATIHAN & BANNER PANEN XP
@@ -2616,3 +1294,560 @@ document.addEventListener("DOMContentLoaded", function() {
         obsEnterLat.observe(modalEnterLat, { attributes: true, attributeFilter: ['style'] });
     }
 });
+
+// =========================================================================
+// 3. MANAJER BANK LATIHAN MANDIRI (GROUPING C1, C2, HOTS)
+// =========================================================================
+window.adminLatihanSettings = window.adminLatihanSettings || null;
+
+window.normalisasiTopikLatihan = function(rawTopik) {
+    let s = String(rawTopik || "").trim();
+    return s ? s : "Umum";
+};
+
+window.kunciCachePengaturanLatihan = function() {
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").trim().toLowerCase();
+    return "pref_latihan_settings_" + guru;
+};
+
+window.apakahAcakSoalLatihanAktif = function() {
+    if (window.adminLatihanSettings && typeof window.adminLatihanSettings.acakSoal === "boolean") {
+        return window.adminLatihanSettings.acakSoal;
+    }
+    try {
+        let raw = localStorage.getItem(window.kunciCachePengaturanLatihan());
+        if (raw) {
+            let parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.acakSoal === "boolean") {
+                window.adminLatihanSettings = parsed;
+                return parsed.acakSoal;
+            }
+        }
+    } catch (e) {}
+    return false;
+};
+
+window.perbaruiTombolAcakLatihanUI = function() {
+    let btn = document.getElementById("btn-toggle-acak-latihan");
+    let lbl = document.getElementById("lbl-toggle-acak-latihan");
+    let aktif = window.apakahAcakSoalLatihanAktif();
+    if (btn) {
+        btn.classList.toggle("is-on", aktif);
+        btn.classList.toggle("is-off", !aktif);
+    }
+    if (lbl) {
+        lbl.innerText = aktif ? "🔀 Acak Soal: AKTIF" : "🔀 Acak Soal: MATI";
+    }
+};
+
+window.muatPengaturanLatihanDariServer = function(forceRefresh, onDone) {
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").trim().toLowerCase();
+    let pathDB = "data_guru/" + guru + "/admin_latihan_settings";
+    window.perbaruiTombolAcakLatihanUI();
+
+    if (typeof window.bacaDataRestFirebase !== "function") {
+        if (onDone) onDone();
+        return;
+    }
+
+    window.bacaDataRestFirebase(pathDB, function(val) {
+        if (val && typeof val === "object") {
+            window.adminLatihanSettings = { acakSoal: Boolean(val.acakSoal) };
+            try {
+                localStorage.setItem(window.kunciCachePengaturanLatihan(), JSON.stringify(window.adminLatihanSettings));
+            } catch (e) {}
+        }
+        window.perbaruiTombolAcakLatihanUI();
+        if (onDone) onDone();
+    }, function() {
+        window.perbaruiTombolAcakLatihanUI();
+        if (onDone) onDone();
+    }, { forceRefresh: Boolean(forceRefresh), ttlMs: forceRefresh ? 0 : 60000 });
+};
+
+window.toggleAcakSoalLatihan = function() {
+    let baru = !window.apakahAcakSoalLatihanAktif();
+    window.adminLatihanSettings = { acakSoal: baru, updatedAt: new Date().toISOString() };
+    try {
+        localStorage.setItem(window.kunciCachePengaturanLatihan(), JSON.stringify(window.adminLatihanSettings));
+    } catch (e) {}
+
+    window.perbaruiTombolAcakLatihanUI();
+
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").trim().toLowerCase();
+    let pathDB = "data_guru/" + guru + "/admin_latihan_settings";
+    if (typeof window.tulisDataRestFirebase === "function") {
+        window.tulisDataRestFirebase(pathDB, window.adminLatihanSettings, "PUT");
+    }
+
+    let toast = document.createElement("div");
+    toast.innerText = baru
+        ? "🔀 Pengacakan Soal Latihan DIHIDUPKAN — soal siswa otomatis diacak."
+        : "📋 Pengacakan Soal Latihan DIMATIKAN — urutan soal mengikuti Bank Soal.";
+    toast.style.cssText = "position:fixed; top:20px; left:50%; transform:translateX(-50%); background:#060608; color:#00E1FF; border:1.5px solid #00E1FF; padding:9px 18px; border-radius:24px; font-family:'Poppins',sans-serif; font-size:12px; font-weight:700; z-index:9999999;";
+    document.body.appendChild(toast);
+    setTimeout(function() { toast.remove(); }, 2200);
+};
+
+window.isiSaranTopikUntukBab = function(kelas, mapel, bab) {
+    let dl = document.getElementById("admin-topik-list");
+    if (!dl) return;
+    let topikSet = new Set();
+    Object.values(window.adminBankLatihanData || {}).forEach(function(it) {
+        if (!it) return;
+        if ((!kelas || it.kelas === kelas) && (!mapel || it.mapel === mapel) && (!bab || it.bab === bab)) {
+            let t = window.normalisasiTopikLatihan(it.topik);
+            if (t !== "Umum") topikSet.add(t);
+        }
+    });
+    let html = "";
+    Array.from(topikSet).sort().forEach(function(t) {
+        html += '<option value="' + t.replace(/"/g, "&quot;") + '"></option>';
+    });
+    dl.innerHTML = html;
+};
+
+window.bukaModalBankLatihanBaru = function() {
+    document.getElementById("admin-bs-kelas").disabled = false;
+    document.getElementById("admin-bs-mapel").disabled = false;
+    document.getElementById("admin-bs-bab").disabled = false;
+    document.getElementById("admin-bs-bab").value = "";
+    let inpTopik = document.getElementById("admin-bs-topik");
+    if (inpTopik) {
+        inpTopik.disabled = false;
+        inpTopik.value = "";
+    }
+    document.getElementById("admin-bs-kesulitan").disabled = false;
+    document.getElementById("admin-bs-text").value = "";
+    window.isiSaranTopikUntukBab("", "", "");
+
+    window.modeSimpanBankLatihan = "new";
+    window.kunciEditBankLatihan = null;
+
+    document.querySelector("#modal-admin-bank-soal .modal-header h3").innerHTML = "📥 Arsip Latihan Mandiri";
+    let btn = document.querySelector("#modal-admin-bank-soal .btn-action");
+    btn.innerHTML = "Arsipkan 💾";
+    btn.style.background = "#8e44ad";
+    btn.style.color = "#ffffff";
+
+    window.bukaModal("modal-admin-bank-soal");
+};
+
+window.editBankLatihan = function(key) {
+    let item = window.adminBankLatihanData[key];
+    if (!item) return;
+
+    document.getElementById("admin-bs-kelas").value = item.kelas;
+    document.getElementById("admin-bs-mapel").value = item.mapel;
+    document.getElementById("admin-bs-bab").value = item.bab;
+    document.getElementById("admin-bs-kesulitan").value = item.kesulitan;
+
+    let topikAsli = window.normalisasiTopikLatihan(item.topik);
+    let inpTopik = document.getElementById("admin-bs-topik");
+    if (inpTopik) {
+        inpTopik.disabled = false;
+        inpTopik.value = (topikAsli === "Umum") ? "" : topikAsli;
+    }
+    window.isiSaranTopikUntukBab(item.kelas, item.mapel, item.bab);
+
+    document.getElementById("admin-bs-kelas").disabled = true;
+    document.getElementById("admin-bs-mapel").disabled = true;
+    document.getElementById("admin-bs-bab").disabled = true;
+    document.getElementById("admin-bs-kesulitan").disabled = true;
+
+    if (typeof window.konversiSoalKeTeksMentah === "function") {
+        document.getElementById("admin-bs-text").value = window.konversiSoalKeTeksMentah(item.soal || []);
+    }
+
+    window.modeSimpanBankLatihan = "edit";
+    window.kunciEditBankLatihan = key;
+
+    let labelTopik = (topikAsli !== "Umum") ? (" • " + topikAsli) : "";
+    document.querySelector("#modal-admin-bank-soal .modal-header h3").innerHTML = "✏️ Edit Arsip Latihan (" + item.kesulitan + labelTopik + ")";
+    let btn = document.querySelector("#modal-admin-bank-soal .btn-action");
+    btn.innerHTML = "Simpan Perubahan 💾";
+    btn.style.background = "#27ae60";
+    btn.style.color = "#ffffff";
+
+    window.bukaModal("modal-admin-bank-soal");
+};
+
+window.tambahSoalBankLatihan = function(key, presetTopik) {
+    let item = window.adminBankLatihanData[key];
+    if (!item) return;
+
+    document.getElementById("admin-bs-kelas").value = item.kelas;
+    document.getElementById("admin-bs-mapel").value = item.mapel;
+    document.getElementById("admin-bs-bab").value = item.bab;
+    document.getElementById("admin-bs-kesulitan").value = item.kesulitan || "C1";
+
+    let inpTopik = document.getElementById("admin-bs-topik");
+    if (inpTopik) {
+        inpTopik.disabled = false;
+        let tPrefill = presetTopik !== undefined ? presetTopik : "";
+        inpTopik.value = (tPrefill === "Umum") ? "" : tPrefill;
+    }
+    window.isiSaranTopikUntukBab(item.kelas, item.mapel, item.bab);
+
+    document.getElementById("admin-bs-kelas").disabled = true;
+    document.getElementById("admin-bs-mapel").disabled = true;
+    document.getElementById("admin-bs-bab").disabled = true;
+    document.getElementById("admin-bs-kesulitan").disabled = false;
+
+    document.getElementById("admin-bs-text").value = "";
+
+    window.modeSimpanBankLatihan = "append_or_new";
+    window.kunciEditBankLatihan = key;
+
+    document.querySelector("#modal-admin-bank-soal .modal-header h3").innerHTML = "➕ Tambah Soal Baru (" + item.bab + ")";
+    let btn = document.querySelector("#modal-admin-bank-soal .btn-action");
+    btn.innerHTML = "Tambahkan Soal 💾";
+    btn.style.background = "#f1c40f";
+    btn.style.color = "#2c3e50";
+
+    window.bukaModal("modal-admin-bank-soal");
+};
+
+window.simpanKeBankSoalPusat = function() {
+    let kelas = document.getElementById('admin-bs-kelas').value;
+    let mapel = document.getElementById('admin-bs-mapel').value;
+    let bab = document.getElementById('admin-bs-bab').value.trim();
+    let inpTopik = document.getElementById('admin-bs-topik');
+    let topik = window.normalisasiTopikLatihan(inpTopik ? inpTopik.value : "");
+    let kesulitan = document.getElementById('admin-bs-kesulitan').value;
+    let rawText = document.getElementById('admin-bs-text').value;
+
+    if (!bab) return alert("Nama Bab wajib diisi!");
+    if (!rawText) return alert("Soal tidak boleh kosong!");
+
+    let blocks = rawText.split(/\n\s*\n|\n---\n/);
+    let questions = [];
+    let reBenarAkhir = /[\(\[]\s*benar\s*[\)\]][\.\;\,\s]*(?![\s\S])/i;
+    let reSalahAkhir = /[\(\[]\s*salah\s*[\)\]][\.\;\,\s]*(?![\s\S])/i;
+
+    blocks.forEach(function(block) {
+        let lines = block.trim().split('\n').map(function(l) { return l.trim(); }).filter(function(l) { return l.length > 0; });
+        if (lines.length === 0) return;
+
+        let qObj = { type: 'PG', question: '', options: [], correct: [], explanation: '' };
+        let isParsingOptions = false;
+
+        lines.forEach(function(line) {
+            let lowerLine = line.toLowerCase();
+            if (lowerLine.startsWith('soal:')) {
+                qObj.question = line.substring(5).trim();
+            } else if (lowerLine.startsWith('tipe:')) {
+                let type = lowerLine.substring(5).trim();
+                if (type === 'is' || type === 'isian singkat' || type === 'isian') qObj.type = 'IS';
+                else if (type === 'essay' || type === 'esai' || type === 'uraian') qObj.type = 'Essay';
+                else if (type === 'pgk' || type.indexOf('kompleks') !== -1) qObj.type = 'PGK';
+            } else if (lowerLine.startsWith('kunci:')) {
+                isParsingOptions = false;
+                let kunciStr = line.substring(6).trim();
+                if (qObj.type === 'IS') {
+                    qObj.correct = kunciStr.split('|').map(function(s) { return s.trim(); });
+                } else if (qObj.type === 'Essay') {
+                    qObj.correct = [kunciStr];
+                } else {
+                    let normHuruf = window.normalisasiKunciPGK(kunciStr, qObj.options);
+                    if (qObj.type === 'PGK' || normHuruf.length > 1) {
+                        qObj.type = 'PGK';
+                        if (normHuruf.length > 0) {
+                            qObj.correct = Array.from(new Set(qObj.correct.concat(normHuruf))).sort();
+                        }
+                    } else if (normHuruf.length === 1) {
+                        qObj.correct = [normHuruf[0]];
+                    } else {
+                        let cleanKunci = kunciStr.toUpperCase();
+                        qObj.correct = [cleanKunci.replace(/[^A-E]/g, '').charAt(0) || cleanKunci];
+                    }
+                }
+            } else if (lowerLine.startsWith('pembahasan:')) {
+                isParsingOptions = false;
+                qObj.explanation = line.substring(11).trim();
+            } else if (/^[a-eA-E][\.\)]/.test(line)) {
+                isParsingOptions = true;
+                let optLabel = line.charAt(0).toUpperCase();
+                let optText = line.substring(2).trim();
+                if (reBenarAkhir.test(optText)) {
+                    qObj.type = 'PGK';
+                    optText = optText.replace(reBenarAkhir, '').trim();
+                    qObj.correct.push(optLabel);
+                } else if (reSalahAkhir.test(optText)) {
+                    qObj.type = 'PGK';
+                    optText = optText.replace(reSalahAkhir, '').trim();
+                }
+
+                qObj.options.push({ label: optLabel, text: optText });
+            } else {
+                if (isParsingOptions && qObj.options.length > 0) {
+                    let lastOpt = qObj.options[qObj.options.length - 1];
+                    let gabungan = lastOpt.text + ' ' + line;
+                    if (reBenarAkhir.test(gabungan)) {
+                        qObj.type = 'PGK';
+                        gabungan = gabungan.replace(reBenarAkhir, '').trim();
+                        qObj.correct.push(lastOpt.label);
+                    } else if (reSalahAkhir.test(gabungan)) {
+                        qObj.type = 'PGK';
+                        gabungan = gabungan.replace(reSalahAkhir, '').trim();
+                    }
+                    lastOpt.text = gabungan;
+                } else if (qObj.explanation) {
+                    qObj.explanation += ' ' + line;
+                } else if (qObj.question && qObj.options.length === 0) {
+                    qObj.question += '<br>' + line;
+                }
+            }
+        });
+
+        if (qObj.type === 'PGK') qObj.correct = window.normalisasiKunciPGK(qObj.correct, qObj.options);
+        if (qObj.question) questions.push(qObj);
+    });
+
+    if (questions.length === 0) return alert("Gagal mengekstrak soal. Pastikan format teks benar (ada kata 'Soal:', opsi 'A.', 'B.', dan 'Kunci:').");
+
+    if (window.modeSimpanBankLatihan === 'edit' && window.kunciEditBankLatihan) {
+        let targetEdit = window.adminBankLatihanData[window.kunciEditBankLatihan];
+        if (targetEdit) {
+            targetEdit.topik = topik;
+            targetEdit.soal = questions;
+        }
+    } else {
+        let existingKey = null;
+        Object.keys(window.adminBankLatihanData).forEach(function(k) {
+            let i = window.adminBankLatihanData[k];
+            if (i && i.kelas === kelas && i.mapel === mapel && i.bab === bab &&
+                window.normalisasiTopikLatihan(i.topik) === topik && i.kesulitan === kesulitan) {
+                existingKey = k;
+            }
+        });
+
+        if (existingKey) {
+            let lama = Array.isArray(window.adminBankLatihanData[existingKey].soal) ? window.adminBankLatihanData[existingKey].soal : [];
+            window.adminBankLatihanData[existingKey].topik = topik;
+            window.adminBankLatihanData[existingKey].soal = lama.concat(questions);
+        } else {
+            let newKey = "bs_" + Date.now();
+            window.adminBankLatihanData[newKey] = {
+                kelas: kelas, mapel: mapel, bab: bab, topik: topik, kesulitan: kesulitan, soal: questions
+            };
+        }
+    }
+
+    window.renderManajerSoal();
+    if (typeof window.simpanBankLatihanKeDB === "function") window.simpanBankLatihanKeDB();
+
+    window.tutupModal('modal-admin-bank-soal');
+    alert("Berhasil menyimpan ke Bank Soal Latihan!");
+};
+
+window.renderManajerSoal = function() {
+    window.perbaruiTombolAcakLatihanUI();
+
+    let listEl = document.getElementById('list-manajer-soal');
+    let selKelas = document.getElementById('filter-manajer-kelas');
+    if (!listEl || !selKelas) return;
+
+    let klsAktif = selKelas.value;
+    let data = window.adminBankLatihanData || {};
+    let keys = Object.keys(data);
+    let kelasSet = new Set();
+    keys.forEach(function(k) { if (data[k] && data[k].kelas) kelasSet.add(data[k].kelas); });
+
+    let filterHtml = '<option value="Semua">Semua Kelas</option>';
+    Array.from(kelasSet).sort().forEach(function(k) {
+        filterHtml += '<option value="' + k + '" ' + (k === klsAktif ? 'selected' : '') + '>' + k + '</option>';
+    });
+    selKelas.innerHTML = filterHtml;
+    if (!klsAktif) klsAktif = "Semua";
+
+    let groupedByBab = {};
+    keys.forEach(function(key) {
+        let item = data[key];
+        if (!item) return;
+        if (klsAktif !== "Semua" && item.kelas !== klsAktif) return;
+
+        let groupKey = item.kelas + "_" + item.mapel + "_" + item.bab;
+        let topikName = window.normalisasiTopikLatihan(item.topik);
+
+        if (!groupedByBab[groupKey]) {
+            groupedByBab[groupKey] = {
+                kelas: item.kelas,
+                mapel: item.mapel,
+                bab: item.bab,
+                repKey: key,
+                topics: {},
+                total: 0
+            };
+        }
+
+        if (!groupedByBab[groupKey].topics[topikName]) {
+            groupedByBab[groupKey].topics[topikName] = {
+                nama: topikName,
+                c1: { key: null, count: 0 },
+                c2: { key: null, count: 0 },
+                hots: { key: null, count: 0 },
+                total: 0
+            };
+        }
+
+        let arrS = Array.isArray(item.soal) ? item.soal : Object.values(item.soal || {});
+        let jmlSoal = arrS.length;
+        groupedByBab[groupKey].total += jmlSoal;
+        groupedByBab[groupKey].topics[topikName].total += jmlSoal;
+
+        let lvl = String(item.kesulitan || "").toUpperCase();
+        if (lvl === "C1") {
+            groupedByBab[groupKey].topics[topikName].c1.key = key;
+            groupedByBab[groupKey].topics[topikName].c1.count += jmlSoal;
+        } else if (lvl === "C2") {
+            groupedByBab[groupKey].topics[topikName].c2.key = key;
+            groupedByBab[groupKey].topics[topikName].c2.count += jmlSoal;
+        } else if (lvl === "HOTS") {
+            groupedByBab[groupKey].topics[topikName].hots.key = key;
+            groupedByBab[groupKey].topics[topikName].hots.count += jmlSoal;
+        }
+    });
+
+    let groupKeys = Object.keys(groupedByBab).sort();
+
+    if (groupKeys.length === 0) {
+        listEl.innerHTML = '<li style="text-align:center; padding:20px; color:#7f8c8d;">Belum ada soal latihan untuk kelas ini.</li>';
+        return;
+    }
+
+    let buatBadgeLevel = function(slot, label, cls) {
+        if (slot && slot.key) {
+            return '<span class="ml-tier-badge ' + cls + '" onclick="window.editBankLatihan(\'' + slot.key + '\')" title="Edit Soal ' + label + '">' + label + ': ' + slot.count + ' ✏️</span>';
+        }
+        return '<span class="ml-tier-badge is-empty">' + label + ': 0</span>';
+    };
+
+    let html = '';
+    groupKeys.forEach(function(gKey) {
+        let g = groupedByBab[gKey];
+        let topikNames = Object.keys(g.topics).sort(function(a, b) {
+            if (a === "Umum") return 1;
+            if (b === "Umum") return -1;
+            return a.localeCompare(b);
+        });
+
+        let hanyaUmum = (topikNames.length === 1 && topikNames[0] === "Umum");
+        let repKey = g.repKey;
+        let safeKls = String(g.kelas || '').replace(/'/g, "\\'");
+        let safeMpl = String(g.mapel || '').replace(/'/g, "\\'");
+        let safeBab = String(g.bab || '').replace(/'/g, "\\'");
+
+        let bodyBadgesHtml = '';
+        if (hanyaUmum) {
+            let tp = g.topics["Umum"];
+            bodyBadgesHtml =
+                '<div class="ml-card-badges">' +
+                    '<span class="ml-tier-badge is-kelas">' + g.kelas + '</span>' +
+                    buatBadgeLevel(tp.c1, 'C1', 'is-c1') +
+                    buatBadgeLevel(tp.c2, 'C2', 'is-c2') +
+                    buatBadgeLevel(tp.hots, 'HOTS', 'is-hots') +
+                '</div>';
+        } else {
+            let rowsTopik = topikNames.map(function(tNama) {
+                let tp = g.topics[tNama];
+                let safeTopik = tNama.replace(/'/g, "\\'");
+                return '<div class="ml-topic-row">' +
+                    '<div class="ml-topic-head">' +
+                        '<span class="ml-topic-name">📌 ' + tNama + '</span>' +
+                        '<button type="button" class="ml-topic-add-btn" onclick="window.tambahSoalBankLatihan(\'' + repKey + '\', \'' + safeTopik + '\')" title="Tambah soal ke topik ' + tNama + '">➕</button>' +
+                    '</div>' +
+                    '<div class="ml-card-badges">' +
+                        buatBadgeLevel(tp.c1, 'C1', 'is-c1') +
+                        buatBadgeLevel(tp.c2, 'C2', 'is-c2') +
+                        buatBadgeLevel(tp.hots, 'HOTS', 'is-hots') +
+                    '</div>' +
+                '</div>';
+            }).join('');
+
+            bodyBadgesHtml =
+                '<div class="ml-card-badges" style="margin-bottom:2px;">' +
+                    '<span class="ml-tier-badge is-kelas">' + g.kelas + '</span>' +
+                    '<span class="ml-tier-badge is-topic-cnt">📂 ' + topikNames.length + ' Topik</span>' +
+                '</div>' +
+                '<div class="ml-topic-list">' + rowsTopik + '</div>';
+        }
+
+        html += '<li class="soal-manager-item ml-card-compact">' +
+            '<div class="ml-card-top">' +
+                '<div class="ml-card-title-wrap">' +
+                    '<strong class="ml-card-title">🚀 ' + g.bab + '</strong>' +
+                    '<span class="ml-card-mapel">(' + g.mapel + ')</span>' +
+                '</div>' +
+                '<span class="ml-card-total-pill">' + g.total + ' Soal</span>' +
+            '</div>' +
+            bodyBadgesHtml +
+            '<div class="ml-card-actions">' +
+                '<button type="button" class="ml-act-btn is-pdf" title="Cetak PDF Bab Ini" onclick="window.cetakBankLatihanGroup(\'pdf\', \'' + safeKls + '\', \'' + safeMpl + '\', \'' + safeBab + '\')">🖨️ PDF</button>' +
+                '<button type="button" class="ml-act-btn is-word" title="Export Word Bab Ini" onclick="window.cetakBankLatihanGroup(\'word\', \'' + safeKls + '\', \'' + safeMpl + '\', \'' + safeBab + '\')">📄 Word</button>' +
+                '<button type="button" class="ml-act-btn is-add" title="Tambah Soal / Topik Baru di Bab Ini" onclick="window.tambahSoalBankLatihan(\'' + repKey + '\', \'\')">➕ Tambah</button>' +
+                '<button type="button" class="ml-act-btn is-del" title="Hapus Semua Soal Bab Ini" onclick="window.hapusBankLatihanGroup(\'' + safeKls + '\', \'' + safeMpl + '\', \'' + safeBab + '\')">🗑️</button>' +
+            '</div>' +
+        '</li>';
+    });
+
+    listEl.innerHTML = html;
+};
+
+window.cetakBankLatihanGroup = function(format, kelas, mapel, bab) {
+    let data = window.adminBankLatihanData || {};
+    let urutan = { 'C1': 1, 'C2': 2, 'HOTS': 3 };
+    let paketCocok = [];
+
+    Object.keys(data).forEach(function(k) {
+        let item = data[k];
+        if (item && item.kelas === kelas && item.mapel === mapel && item.bab === bab) {
+            paketCocok.push(item);
+        }
+    });
+
+    paketCocok.sort(function(a, b) {
+        let lvlA = urutan[(a.kesulitan || '').toUpperCase()] || 99;
+        let lvlB = urutan[(b.kesulitan || '').toUpperCase()] || 99;
+        return lvlA - lvlB;
+    });
+
+    let gabunganSoal = [];
+    paketCocok.forEach(function(p) {
+        let arr = Array.isArray(p.soal) ? p.soal : Object.values(p.soal || {});
+        gabunganSoal = gabunganSoal.concat(arr);
+    });
+
+    if (gabunganSoal.length === 0) {
+        return alert("Belum ada soal pada bab ini untuk dicetak!");
+    }
+
+    let judulCetak = (bab + ' ' + mapel + ' ' + kelas).toUpperCase();
+    if (typeof window.cetakDokumenUniversal === "function") {
+        window.cetakDokumenUniversal(format, judulCetak, gabunganSoal);
+    }
+};
+
+window.hapusBankLatihanGroup = function(kelas, mapel, bab) {
+    window.tampilkanCustomDialog("confirm", 'Hapus seluruh soal (C1, C2, HOTS) untuk bab "' + bab + '" (' + kelas + ')?', null, function(isYes) {
+        if (!isYes) return;
+        let data = window.adminBankLatihanData || {};
+        Object.keys(data).forEach(function(key) {
+            let item = data[key];
+            if (item && item.kelas === kelas && item.mapel === mapel && item.bab === bab) {
+                delete window.adminBankLatihanData[key];
+            }
+        });
+        window.renderManajerSoal();
+        if (typeof window.simpanBankLatihanKeDB === "function") window.simpanBankLatihanKeDB();
+    });
+};
+
+window.hapusBankLatihan = function(key) {
+    window.tampilkanCustomDialog("confirm", "Hapus kumpulan soal latihan ini?", null, function(isYes) {
+        if (!isYes) return;
+        delete window.adminBankLatihanData[key];
+        window.renderManajerSoal();
+        if (typeof window.simpanBankLatihanKeDB === "function") window.simpanBankLatihanKeDB();
+    });
+};

@@ -953,7 +953,7 @@
         }
 
         if (wrap.offsetWidth < 50) {
-            wrap.style.width = '794px';
+            wrap.style.width = '1123px';
             wrap.style.maxWidth = 'none';
         }
         let wrapRect = wrap.getBoundingClientRect();
@@ -975,7 +975,7 @@
         }
 
         let a4Scale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--a4-screen-scale')) || 1;
-        let fallbackPx = Math.round(794 * a4Scale) + 'px';
+        let fallbackPx = Math.round(1123 * a4Scale) + 'px';
         wrap.style.width = fallbackPx;
         wrap.style.maxWidth = fallbackPx;
         window.ckAutoFitSemuaTextarea();
