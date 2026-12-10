@@ -4149,3 +4149,291 @@ document.addEventListener("DOMContentLoaded", function() {
     window.pasangOverrideWalkableFarmGarden();
     window.pasangSemuaProteksiScrollMyWorld();
 });
+
+// =========================================================================
+// 15. INVENTORY AVATAR MY WORLD (LIHAT SEMUA KEPEMILIKAN + PAKAI / MAKAN)
+// =========================================================================
+window.activeWorldInventoryTab = "gear";
+
+window.bukaInventoryMyWorld = function(tabKey) {
+    if (window.modeKunjunganWorld) {
+        return window.tampilkanToastEnvMyWorld("🎒 Inventory hanya menampilkan kepemilikan di My World milik Anda sendiri.");
+    }
+    window.resetTotalInputGerakWorld(false);
+    if (tabKey) window.activeWorldInventoryTab = tabKey;
+    window.renderInventoryMyWorldUI();
+    let ov = document.getElementById("myworld-inventory-overlay");
+    if (ov) ov.style.display = "flex";
+};
+
+window.tutupInventoryMyWorld = function() {
+    let ov = document.getElementById("myworld-inventory-overlay");
+    if (ov) ov.style.display = "none";
+    window.pulihkanGerakSetelahOverlayWorld();
+};
+
+window.pakaiKostumDariInventory = function(slotKey, itemId) {
+    let lb = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+    if (!lb || !lb.myWorldData) return;
+    lb.myWorldData.avatarOutfit[slotKey] = itemId;
+    window.simpanDataWorldKeServer(lb);
+    window.mainkanSuaraWorld("click");
+    window.segarkanVisualAvatarDiPetaWorld();
+    window.renderInventoryMyWorldUI();
+};
+
+window.makanBekalDariInventory = function(foodId) {
+    window.makanBekalStaminaWorld(foodId);
+    window.renderInventoryMyWorldUI();
+};
+
+window.renderInventoryMyWorldUI = function() {
+    let ov = document.getElementById("myworld-inventory-overlay");
+    if (!ov) return;
+    let uName = sessionStorage.getItem("username");
+    let lb = window.pastikanDataV9Expansion(uName);
+    if (!lb || !lb.myWorldData) return;
+
+    let wd = lb.myWorldData;
+    let tab = window.activeWorldInventoryTab || "gear";
+    let saldoCoin = Number(lb.coin !== undefined ? lb.coin : lb.xpTersedia) || 0;
+    let totalXP = Number(lb.xpTotal !== undefined ? lb.xpTotal : lb.xp) || 0;
+    let maxSt = window.MY_WORLD_MAX_STAMINA || 200;
+    let maxTank = (wd.upgrades && wd.upgrades.bigWater) ? 120 : 60;
+    let maxBucket = (wd.upgrades && wd.upgrades.bigWater) ? 20 : 10;
+
+    let cardRow = function(ico, nama, sub, badge, btnHtml) {
+        return '<div class="ws-item-card" style="padding:8px;">' +
+            '<div class="cozy-card-top-row"><span class="cozy-tag neutral">' + badge + '</span></div>' +
+            '<div style="font-size:28px; margin:3px 0;">' + ico + '</div>' +
+            '<div class="cozy-item-name" style="font-size:11.5px;">' + nama + '</div>' +
+            '<div class="cozy-item-sub" style="font-size:9.5px; flex:1;">' + sub + '</div>' +
+            (btnHtml || '') +
+        '</div>';
+    };
+
+    let bodyHtml = "";
+
+    if (tab === "gear") {
+        let gearCards = [];
+        if (wd.hasFishingRod) gearCards.push(cardRow("🎣", "Joran Pancing" + (wd.upgrades && wd.upgrades.proCatch ? " Pro" : ""), "Umpan: 🪱 " + (wd.baitCount || 0), "Alat", ""));
+        if (wd.hasAxe) gearCards.push(cardRow("🪓", (wd.upgrades && wd.upgrades.steelAxe ? "Kapak Baja" : "Kapak Kayu"), "Ketahanan: " + (wd.axeDurability || 0) + " pohon", "Alat", ""));
+        if (wd.hasBugNet) gearCards.push(cardRow("🕸️", "Jaring Serangga" + (wd.upgrades && wd.upgrades.proCatch ? " Halus" : ""), "Tangkap serangga liar", "Alat", ""));
+        if (wd.hasBike) gearCards.push(cardRow("🚲", "Sepeda Petualang", "Kecepatan 2× lipat", wd.ridingBike ? "Dipakai" : "Dimiliki", '<button type="button" class="mypet-green-cta sm" onclick="window.toggleNaikSepedaWorld(); window.renderInventoryMyWorldUI();">' + (wd.ridingBike ? '🚶 Turun' : '🚲 Naik') + '</button>'));
+        (window.MY_WORLD_UPGRADES || []).forEach(function(up) {
+            if (wd.upgrades && wd.upgrades[up.id]) gearCards.push(cardRow(up.ikon, up.nama, up.deskripsi, "Upgrade ✓", ""));
+        });
+
+        let ownedAv = Array.isArray(wd.ownedAvatarItems) ? wd.ownedAvatarItems : [];
+        let avCards = [];
+        let pushAv = function(slotKey, lbl, list) {
+            (list || []).forEach(function(it) {
+                if (it.harga === 0 || ownedAv.indexOf(it.id) !== -1) {
+                    let eq = wd.avatarOutfit && wd.avatarOutfit[slotKey] === it.id;
+                    avCards.push(cardRow(it.ikon, it.nama, lbl, eq ? "✓ Dipakai" : "Dimiliki", eq
+                        ? '<button type="button" class="mypet-gray-cta sm" disabled>✓ Terpasang</button>'
+                        : '<button type="button" class="mypet-green-cta sm" onclick="window.pakaiKostumDariInventory(\'' + slotKey + '\',\'' + it.id + '\')">Pakai</button>'));
+                }
+            });
+        };
+        if (window.MY_WORLD_AVATAR_CATALOG) {
+            pushAv("hat", "Topi", window.MY_WORLD_AVATAR_CATALOG.hats);
+            pushAv("outfit", "Pakaian", window.MY_WORLD_AVATAR_CATALOG.outfits);
+            pushAv("accessory", "Aksesori", window.MY_WORLD_AVATAR_CATALOG.accessories);
+        }
+
+        bodyHtml =
+            '<div class="ws-avatar-layout" style="margin-bottom:10px;">' +
+                '<div class="ws-avatar-preview-box">' +
+                    window.bangunSVGAvatarKustomWorld(wd.avatarOutfit, 86, Boolean(wd.hasBike && wd.ridingBike)) +
+                    '<div style="font-size:11px; font-weight:900; color:#451a03;">' + (wd.avatarOutfit && wd.avatarOutfit.gender === "P" ? "👧 Perempuan" : "👦 Laki-Laki") + '</div>' +
+                '</div>' +
+                '<div style="flex:1; display:flex; flex-direction:column; gap:6px; justify-content:center; font-size:11.5px; color:#334155;">' +
+                    '<div>🪙 <b>Coin:</b> ' + saldoCoin.toLocaleString("id-ID") + ' • ⭐ <b>XP:</b> ' + totalXP.toLocaleString("id-ID") + '</div>' +
+                    '<div>⚡ <b>Stamina:</b> ' + Math.round(wd.stamina || 0) + '/' + maxSt + ' • 🪵 <b>Kayu:</b> ' + (wd.woodCount || 0) + '</div>' +
+                    '<div>🪣 <b>Ember:</b> ' + (wd.wellBucket || 0) + '/' + maxBucket + 'L • 🛢️ <b>Tandon:</b> ' + (wd.waterTank || 0) + '/' + maxTank + 'L</div>' +
+                    '<div>🌱 <b>Air Kebun:</b> ' + (wd.gardenWater || 0) + 'L • 🐄 <b>Air Farm:</b> ' + (wd.farmWater || 0) + 'L</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="ws-av-sec-title">🛠️ Peralatan &amp; Upgrade Dimiliki (' + gearCards.length + ')</div>' +
+            (gearCards.length ? '<div class="ws-pantry-grid" style="margin-bottom:10px;">' + gearCards.join("") + '</div>' : '<div class="exp-empty-note" style="margin-bottom:10px;">Belum membeli peralatan eksplorasi. Kunjungi 🏪 World Shop!</div>') +
+            '<div class="ws-av-sec-title">👕 Koleksi Kostum &amp; Aksesori Avatar (' + avCards.length + ')</div>' +
+            '<div class="ws-pantry-grid">' + avCards.join("") + '</div>';
+    } else if (tab === "foods") {
+        let bekalCards = [];
+        Object.keys(wd.staminaFoods || {}).forEach(function(fid) {
+            let qty = Number(wd.staminaFoods[fid]) || 0;
+            if (qty <= 0) return;
+            let rec = (window.MY_KITCHEN_RECIPES || []).find(function(r) { return r.id === fid; });
+            let snk = (window.MY_WORLD_SNACKS_CATALOG || []).find(function(s) { return s.id === fid; });
+            let cal = (window.MY_KITCHEN_CALORIES || {})[fid] || { kcal: 200, stamina: 20 };
+            let nama = rec ? rec.nama : (snk ? snk.nama : fid);
+            let ico = rec ? rec.ikon : (snk ? snk.ikon : "🍱");
+            bekalCards.push(cardRow(ico, nama, cal.kcal + " kkal • +" + cal.stamina + " ⚡", "x" + qty, '<button type="button" class="mypet-green-cta sm" onclick="window.makanBekalDariInventory(\'' + fid + '\')">🍽️ Makan</button>'));
+        });
+
+        let ingCards = [];
+        Object.keys(wd.kitchenInventory || {}).forEach(function(k) {
+            let qty = Number(wd.kitchenInventory[k]) || 0;
+            if (qty <= 0) return;
+            let it = (window.MY_KITCHEN_INGREDIENTS || {})[k];
+            if (!it) return;
+            ingCards.push(cardRow(it.ikon, it.nama, it.gizi, "x" + qty, ""));
+        });
+
+        bodyHtml =
+            '<div class="ws-av-sec-title">🍱 Bekal Makanan &amp; Jajanan Stamina (' + bekalCards.length + ' jenis)</div>' +
+            (bekalCards.length ? '<div class="ws-pantry-grid" style="margin-bottom:10px;">' + bekalCards.join("") + '</div>' : '<div class="exp-empty-note" style="margin-bottom:10px;">Belum ada bekal makanan. Masak di 🍳 My Kitchen atau beli ciki di 🏪 Shop!</div>') +
+            '<div class="ws-av-sec-title">🧺 Stok Bahan Dapur (' + ingCards.length + ' jenis)</div>' +
+            (ingCards.length ? '<div class="ws-pantry-grid">' + ingCards.join("") + '</div>' : '<div class="exp-empty-note">Gudang bahan dapur masih kosong.</div>');
+    } else if (tab === "catch") {
+        let fCards = [];
+        (window.MY_WORLD_FISH_CATALOG || []).forEach(function(f) {
+            let q = Number((wd.fishInventory || {})[f.id]) || 0;
+            if (q > 0) fCards.push(cardRow("🐟", f.nama, f.rarity + " • 🪙" + f.coin, "x" + q, ""));
+        });
+        let bCards = [];
+        (window.MY_WORLD_INSECT_CATALOG || []).forEach(function(b) {
+            let q = Number((wd.insectInventory || {})[b.id]) || 0;
+            if (q > 0) bCards.push(cardRow(b.ikon, b.nama, b.rarity + " • 🪙" + b.coin, "x" + q, ""));
+        });
+        let mCards = [];
+        (window.MY_WORLD_FORAGE_CATALOG || []).forEach(function(m) {
+            let q = Number((wd.forageInventory || {})[m.id]) || 0;
+            if (q > 0) mCards.push(cardRow(m.ikon, m.nama, m.divisi, "x" + q, ""));
+        });
+
+        bodyHtml =
+            '<div class="ws-av-sec-title">🐟 Tas Ikan (' + fCards.length + ' jenis)</div>' +
+            (fCards.length ? '<div class="ws-pantry-grid" style="margin-bottom:10px;">' + fCards.join("") + '</div>' : '<div class="exp-empty-note" style="margin-bottom:10px;">Belum ada ikan di tas.</div>') +
+            '<div class="ws-av-sec-title">🦋 Tas Serangga (' + bCards.length + ' jenis)</div>' +
+            (bCards.length ? '<div class="ws-pantry-grid" style="margin-bottom:10px;">' + bCards.join("") + '</div>' : '<div class="exp-empty-note" style="margin-bottom:10px;">Belum ada serangga di tas.</div>') +
+            '<div class="ws-av-sec-title">🍄 Spesimen Jamur &amp; Flora (' + mCards.length + ' jenis)</div>' +
+            (mCards.length ? '<div class="ws-pantry-grid">' + mCards.join("") + '</div>' : '<div class="exp-empty-note">Belum ada spesimen foraging di tas.</div>');
+    } else if (tab === "decor") {
+        let dCards = [];
+        (window.MY_WORLD_DECOR_CATALOG || []).forEach(function(d) {
+            let inBag = Number((wd.ownedWorldDecor || {})[d.id]) || 0;
+            let placed = (wd.placedWorldDecor || []).filter(function(p) { return p && p.decorId === d.id; }).length;
+            if (inBag > 0 || placed > 0) {
+                dCards.push(cardRow(d.ikon, d.nama, "Di Tas: " + inBag + " • Terpasang: " + placed, "Total " + (inBag + placed), ""));
+            }
+        });
+
+        let extraCards = [];
+        let gData = lb.myGardenData || {};
+        Object.keys(gData.seedInventory || {}).forEach(function(sk) {
+            let q = Number(gData.seedInventory[sk]) || 0;
+            if (q <= 0) return;
+            let baseId = sk.split("__")[0];
+            let pCfg = (typeof window.cariInfoTanaman === "function") ? window.cariInfoTanaman(baseId) : null;
+            extraCards.push(cardRow("🌱", "Bibit " + (pCfg ? pCfg.nama : baseId), sk.indexOf("__") !== -1 ? ("Gen: " + sk.split("__")[1]) : "My Garden", "x" + q, ""));
+        });
+        let npk = Number((gData.fertilizerInventory || {}).pupuk_npk) || 0;
+        if (npk > 0) extraCards.push(cardRow("🧪", "Pupuk NPK", "Mempercepat tumbuh kebun", "x" + npk, ""));
+
+        let fSup = (lb.myFarmData && lb.myFarmData.supplies) ? lb.myFarmData.supplies : {};
+        if (fSup.pakan_dedak > 0) extraCards.push(cardRow("🌾", "Pakan Dedak", "Pakan Unggas My Farm", "x" + fSup.pakan_dedak, ""));
+        if (fSup.pakan_rumput > 0) extraCards.push(cardRow("🌿", "Pakan Rumput", "Pakan Sapi/Kambing", "x" + fSup.pakan_rumput, ""));
+        if (fSup.obat_ternak > 0) extraCards.push(cardRow("💊", "Obat Ternak", "Penyembuh ternak sakit", "x" + fSup.obat_ternak, ""));
+
+        let pFood = (lb.myPetData && lb.myPetData.foodInventory) ? lb.myPetData.foodInventory : {};
+        Object.keys(pFood).forEach(function(fk) {
+            let q = Number(pFood[fk]) || 0;
+            if (q > 0) extraCards.push(cardRow("🍖", fk.replace("food_", "Pakan Pet: "), "Inventaris My Pet", "x" + q, ""));
+        });
+
+        bodyHtml =
+            '<div class="ws-av-sec-title">🪴 Dekorasi My World (' + dCards.length + ' jenis)</div>' +
+            (dCards.length ? '<div class="ws-pantry-grid" style="margin-bottom:10px;">' + dCards.join("") + '</div>' : '<div class="exp-empty-note" style="margin-bottom:10px;">Belum punya dekorasi My World.</div>') +
+            '<div class="ws-av-sec-title">🌾 Bibit Kebun, Pakan Ternak, &amp; Pet (' + extraCards.length + ' item)</div>' +
+            (extraCards.length ? '<div class="ws-pantry-grid">' + extraCards.join("") + '</div>' : '<div class="exp-empty-note">Stok bibit dan pakan kosong.</div>');
+    } else if (tab === "castle") {
+        let cd = wd.castleData || {};
+        let thLv = (typeof window.ambilLevelTownHallSiswa === "function") ? window.ambilLevelTownHallSiswa(lb) : (Number(cd.thLevel) || 1);
+        let armyCards = [];
+        (window.MY_CASTLE_ARMY || []).forEach(function(u) {
+            let q = Number((cd.army || {})[u.id]) || 0;
+            if (q > 0) armyCards.push(cardRow(u.isAir ? "🦅" : "⚔️", u.nama, "Slot " + u.space + " • Lv." + (typeof window.ambilLevelPasukanCastle === "function" ? window.ambilLevelPasukanCastle(cd, u.id) : 1), "x" + q, ""));
+        });
+
+        bodyHtml =
+            '<div class="exp-card-box" style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">' +
+                '<div style="font-size:12px; color:#0f172a;"><b>🏰 Town Hall Lv.' + thLv + '</b> • ☀️ Foton: <b>' + Math.round(Number(cd.photon) || 0).toLocaleString("id-ID") + '</b> • 🧬 ATP: <b>' + Math.round(Number(cd.atp) || 0).toLocaleString("id-ID") + '</b> • 🏆 Trofi: <b>' + (cd.trophies || 0) + '</b></div>' +
+                '<button type="button" class="mypet-green-cta sm" style="width:auto; padding:6px 12px;" onclick="window.tutupInventoryMyWorld(); window.bukaModalMyCastle();">🏰 Buka My Castle</button>' +
+            '</div>' +
+            '<div class="ws-av-sec-title">⚔️ Pasukan Siap Tempur di Kamp (' + armyCards.length + ' jenis)</div>' +
+            (armyCards.length ? '<div class="ws-pantry-grid">' + armyCards.join("") + '</div>' : '<div class="exp-empty-note">Belum ada pasukan terlatih di Kamp Pasukan My Castle.</div>');
+    }
+
+    let tabs = [
+        { k: "gear",   l: "🛠️ Alat & Kostum" },
+        { k: "foods",  l: "🍱 Bekal & Bahan" },
+        { k: "catch",  l: "🐟 Hasil Alam" },
+        { k: "decor",  l: "🪴 Dekor & Kebun" },
+        { k: "castle", l: "🏰 My Castle" }
+    ].map(function(t) {
+        return '<button type="button" class="ws-tab-btn' + (tab === t.k ? ' active' : '') + '" onclick="window.bukaInventoryMyWorld(\'' + t.k + '\')">' + t.l + '</button>';
+    }).join("");
+
+    ov.innerHTML =
+        '<div class="ws-modal-card" style="max-width:680px;">' +
+            '<div class="ws-modal-head">' +
+                '<div><strong>🎒 Inventory Avatar My World</strong><small>Lihat seluruh peralatan, kostum, bekal, tangkapan, dekorasi, &amp; asetmu.</small></div>' +
+                '<button type="button" class="mypet-hud-close-btn" onclick="window.tutupInventoryMyWorld()">✕</button>' +
+            '</div>' +
+            '<div class="ws-tabs-row" style="overflow-x:auto; flex-wrap:nowrap;">' + tabs + '</div>' +
+            '<div class="world-shop-body">' + bodyHtml + '</div>' +
+        '</div>';
+};
+
+(function pasangTombolDanOverlayInventoryWorld() {
+    let origUI = window.pasangUIStardewMinimapDanAnalog;
+    window.pasangUIStardewMinimapDanAnalog = function() {
+        if (typeof origUI === "function") origUI.apply(this, arguments);
+        let modal = document.getElementById("modal-my-world");
+        let box = modal ? modal.querySelector(".myworld-modal-box") : null;
+        let hudRight = modal ? modal.querySelector(".myworld-hud-right") : null;
+
+        if (hudRight && !document.getElementById("btn-myworld-inventory")) {
+            let btnInv = document.createElement("button");
+            btnInv.type = "button";
+            btnInv.id = "btn-myworld-inventory";
+            btnInv.className = "world-biodex-hud-btn";
+            btnInv.style.cssText = "background:linear-gradient(135deg,#0284c7,#0369a1); color:#ffffff; border-color:#bae6fd;";
+            btnInv.title = "Buka Inventory Avatar";
+            btnInv.innerHTML = "🎒 Tas";
+            btnInv.onclick = function(e) { e.stopPropagation(); window.bukaInventoryMyWorld("gear"); };
+            let btnDex = document.getElementById("btn-myworld-biodex");
+            if (btnDex) hudRight.insertBefore(btnInv, btnDex);
+            else hudRight.insertBefore(btnInv, hudRight.firstChild);
+        }
+
+        if (box && !document.getElementById("myworld-inventory-overlay")) {
+            let ov = document.createElement("div");
+            ov.id = "myworld-inventory-overlay";
+            ov.className = "myworld-inner-overlay";
+            ov.style.display = "none";
+            ov.onclick = function(e) { if (e.target === ov) window.tutupInventoryMyWorld(); };
+            box.appendChild(ov);
+        }
+    };
+
+    let origCekOv = window.apakahOverlayDalamWorldTerbuka;
+    window.apakahOverlayDalamWorldTerbuka = function() {
+        let invEl = document.getElementById("myworld-inventory-overlay");
+        if (invEl && invEl.style.display && invEl.style.display !== "none") return true;
+        return typeof origCekOv === "function" ? origCekOv() : false;
+    };
+
+    let origCloseW = window.tutupModalMyWorld;
+    window.tutupModalMyWorld = function() {
+        let invEl = document.getElementById("myworld-inventory-overlay");
+        if (invEl) invEl.style.display = "none";
+        if (typeof origCloseW === "function") origCloseW.apply(this, arguments);
+    };
+
+    window.bungkusAntiJumpScroll("renderInventoryMyWorldUI", ["#myworld-inventory-overlay .world-shop-body"], function() {
+        return window.activeWorldInventoryTab || "gear";
+    });
+})();

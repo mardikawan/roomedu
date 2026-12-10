@@ -1092,14 +1092,231 @@ window.simpanNilaiManual = function(kelas, paket, nama, nilaiRaw, inputId) {
 };
 
 window._ljkPreviewPhotoMap = window._ljkPreviewPhotoMap || {};
+window._ljkScannerV2Files = {};
 
-window.triggerUploadLJK = function(kelas, paket, nama) {
-    window.targetUploadLJK = { kelas: kelas, paket: paket, nama: nama };
-    let inputLJK = document.getElementById('input-file-ljk');
-    if (inputLJK) inputLJK.click();
+window.ambilKonfigLayoutLJKSinkron = function(jmlPG, jmlIS) {
+    if (typeof window.hitungKonfigurasiLayoutLJK === 'function') {
+        return window.hitungKonfigurasiLayoutLJK(jmlPG, jmlIS);
+    }
+    let pg = Math.max(0, parseInt(jmlPG, 10) || 0);
+    let is = Math.max(0, parseInt(jmlIS, 10) || 0);
+    let pages = [];
+    if (pg > 0 && pg <= 40 && is <= 20) {
+        pages.push({
+            mode: is > 0 ? 'split' : 'pg-single',
+            pgLeft: { start: 1, end: pg, count: pg },
+            pgRight: null,
+            isBlock: is > 0 ? { start: pg + 1, end: pg + is, count: is, boxes: 20 } : null
+        });
+        return { pg: pg, is: is, pages: pages };
+    }
+    let offP = 0;
+    while (offP < pg) {
+        let lS = offP + 1, lE = Math.min(pg, offP + 40);
+        let rS = offP + 41, rE = Math.min(pg, offP + 80);
+        let hasR = rE >= rS;
+        pages.push({
+            mode: hasR ? 'pg-double' : 'pg-single',
+            pgLeft: { start: lS, end: lE, count: lE - lS + 1 },
+            pgRight: hasR ? { start: rS, end: rE, count: rE - rS + 1 } : null,
+            isBlock: null
+        });
+        offP += 80;
+    }
+    let offI = 0;
+    while (offI < is) {
+        let chunk = Math.min(30, is - offI);
+        pages.push({
+            mode: 'is-full',
+            pgLeft: null,
+            pgRight: null,
+            isBlock: { start: pg + 1 + offI, end: pg + offI + chunk, count: chunk, boxes: 20 }
+        });
+        offI += chunk;
+    }
+    return { pg: pg, is: is, pages: pages };
 };
 
-// --- MESIN PENGOLAH CITRA & OMR LOKAL KHUSUS LEMBAR KUNCI JAWABAN ---
+// Membuka Modal Scanner LJK Sinkron (Otomatis Menyesuaikan Jumlah Nomor PG & IS + Multi-Halaman)
+window.triggerUploadLJK = function(kelas, paket, nama) {
+    window.targetUploadLJK = { kelas: kelas, paket: paket, nama: nama };
+    window._ljkScannerV2Files = {};
+
+    let safePaket = window.sanitasiKeyRekapFirebase(paket);
+    let paketData = (window.adminBankUjianData && (window.adminBankUjianData[paket] || window.adminBankUjianData[safePaket])) || null;
+    if (!paketData || !paketData.soal) {
+        return alert('⚠️ Bank soal tidak ditemukan untuk paket "' + paket + '".');
+    }
+
+    let soalArr = window.normalisasiSoalUjianCBT(paketData.soal);
+    let defPG = soalArr.filter(function(q) { return q.type === 'PG' || q.type === 'PGK'; }).length;
+    let defIS = soalArr.filter(function(q) { return q.type === 'IS'; }).length;
+    let defEssay = soalArr.filter(function(q) { return q.type === 'Essay'; }).length;
+
+    let oldM = document.getElementById('modal-scanner-ljk-v2');
+    if (oldM) oldM.remove();
+
+    let modal = document.createElement('div');
+    modal.id = 'modal-scanner-ljk-v2';
+    modal.className = 'modal-overlay';
+    modal.style.cssText = 'display:flex; z-index:10000150;';
+
+    function tutupModalScan() {
+        modal.remove();
+        if (typeof window.sinkronkanKunciScrollModal === 'function') window.sinkronkanKunciScrollModal();
+    }
+    modal.onclick = function(e) { if (e.target === modal) tutupModalScan(); };
+
+    let escH = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+
+    modal.innerHTML =
+        '<div class="modal-box" style="width:510px; max-width:95vw; border-radius:14px; overflow:hidden; box-shadow:0 20px 44px rgba(0,0,0,0.35);">' +
+            '<div class="modal-header" style="background:linear-gradient(135deg,#0b3954,#6d28d9); color:#ffffff; padding:14px 18px;">' +
+                '<div>' +
+                    '<h3 style="margin:0; font-size:15.5px;">📷 Scanner LJK Sinkron (PG + IS Kotak Huruf)</h3>' +
+                    '<div style="font-size:11px; color:#ddd6fe; margin-top:2px;">👤 ' + escH(nama) + ' (' + escH(kelas) + ') • ' + escH(paket) + '</div>' +
+                '</div>' +
+                '<button type="button" id="btn-x-scan-ljk-v2" class="close-btn" style="color:#ffffff;">✕</button>' +
+            '</div>' +
+            '<div class="modal-body" style="padding:16px 18px; background:#f8fafc; display:flex; flex-direction:column; gap:12px;">' +
+                '<div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:10px; padding:11px 12px;">' +
+                    '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">' +
+                        '<span style="font-size:11.5px; font-weight:800; color:#0b3954;">1. Jumlah Nomor pada Kertas LJK</span>' +
+                        '<div style="display:flex; gap:5px;">' +
+                            '<button type="button" id="btn-scan-preset-soal" style="border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; border-radius:6px; padding:2px 8px; font-size:10px; font-weight:700; cursor:pointer;">↺ Sesuai Soal (' + defPG + ' PG, ' + defIS + ' IS' + (defEssay > 0 ? ', ' + defEssay + ' Essay' : '') + ')</button>' +
+                            '<button type="button" id="btn-scan-preset-40" style="border:1px solid #cbd5e1; background:#f1f5f9; color:#334155; border-radius:6px; padding:2px 8px; font-size:10px; font-weight:700; cursor:pointer;">40 PG + 20 IS</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">' +
+                        '<label style="font-size:11.5px; font-weight:700; color:#334155; display:inline-flex; align-items:center; gap:5px;">Baris PG: <input type="number" id="scan-ljk-pg" min="0" max="120" value="' + defPG + '" style="width:58px; padding:4px 6px; border:1.5px solid #0284c7; border-radius:6px; text-align:center; font-weight:800;"></label>' +
+                        '<label style="font-size:11.5px; font-weight:700; color:#334155; display:inline-flex; align-items:center; gap:5px;">Baris IS: <input type="number" id="scan-ljk-is" min="0" max="80" value="' + defIS + '" style="width:58px; padding:4px 6px; border:1.5px solid #0284c7; border-radius:6px; text-align:center; font-weight:800;"></label>' +
+                        '<label style="font-size:11.5px; font-weight:700; color:#334155; display:inline-flex; align-items:center; gap:5px;">Kotak/Baris IS: <input type="number" id="scan-ljk-boxes" min="8" max="26" value="20" style="width:54px; padding:4px 6px; border:1.5px solid #7c3aed; border-radius:6px; text-align:center; font-weight:800;"></label>' +
+                    '</div>' +
+                    '<div id="scan-ljk-layout-info" style="margin-top:8px; background:#eff6ff; border:1px dashed #93c5fd; border-radius:7px; padding:6px 9px; font-size:11px; color:#1d4ed8; font-weight:700; line-height:1.4;"></div>' +
+                '</div>' +
+
+                '<div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:10px; padding:11px 12px;">' +
+                    '<div style="font-size:11.5px; font-weight:800; color:#0b3954; margin-bottom:8px;">2. Ambil Foto / Upload Lembar LJK</div>' +
+                    '<div id="scan-ljk-slots-container" style="display:flex; flex-direction:column; gap:8px;"></div>' +
+                    '<div style="font-size:10.5px; color:#64748b; margin-top:7px;">💡 Tips: Foto tegak lurus dari atas, terang merata, seluruh bingkai hitam tabel terlihat utuh.</div>' +
+                '</div>' +
+
+                '<div style="display:flex; justify-content:flex-end; gap:8px;">' +
+                    '<button type="button" id="btn-batal-scan-ljk-v2" class="btn-action" style="background:#64748b; width:auto; padding:9px 16px; font-size:12px;">Batal</button>' +
+                    '<button type="button" id="btn-mulai-scan-ljk-v2" class="btn-action" style="background:#16a34a; width:auto; padding:9px 20px; font-size:12.5px; font-weight:800;">🚀 Pindai LJK Sekarang</button>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+
+    document.body.appendChild(modal);
+    if (typeof window.sinkronkanKunciScrollModal === 'function') window.sinkronkanKunciScrollModal();
+
+    let inpPg = document.getElementById('scan-ljk-pg');
+    let inpIs = document.getElementById('scan-ljk-is');
+    let inpBoxes = document.getElementById('scan-ljk-boxes');
+    let infoBox = document.getElementById('scan-ljk-layout-info');
+    let slotsBox = document.getElementById('scan-ljk-slots-container');
+
+    function renderSlotsScan(autoUpdateBoxes) {
+        let pgVal = Math.max(0, Math.min(120, parseInt(inpPg.value, 10) || 0));
+        let isVal = Math.max(0, Math.min(80, parseInt(inpIs.value, 10) || 0));
+        let cfg = window.ambilKonfigLayoutLJKSinkron(pgVal, isVal);
+
+        let firstIsPage = cfg.pages.find(function(p) { return Boolean(p.isBlock); });
+        if (autoUpdateBoxes && firstIsPage) {
+            inpBoxes.value = String(firstIsPage.isBlock.boxes);
+        }
+        let customBoxes = Math.max(8, Math.min(26, parseInt(inpBoxes.value, 10) || 16));
+        cfg.pages.forEach(function(p) {
+            if (p.isBlock) p.isBlock.boxes = customBoxes;
+        });
+
+        if (infoBox) {
+            infoBox.innerText = cfg.pages.length > 0
+                ? cfg.pages.map(function(p, idx) {
+                    if (p.mode === 'split') return 'Hal ' + (idx + 1) + ': Kiri PG 1–' + p.pgLeft.end + ' • Kanan IS ' + p.isBlock.start + '–' + p.isBlock.end + ' (' + p.isBlock.boxes + ' kotak)';
+                    if (p.mode === 'pg-double') return 'Hal ' + (idx + 1) + ': PG Kiri ' + p.pgLeft.start + '–' + p.pgLeft.end + ' & Kanan ' + p.pgRight.start + '–' + p.pgRight.end;
+                    if (p.mode === 'pg-single') return 'Hal ' + (idx + 1) + ': PG ' + p.pgLeft.start + '–' + p.pgLeft.end;
+                    return 'Hal ' + (idx + 1) + ': IS Penuh ' + p.isBlock.start + '–' + p.isBlock.end + ' (' + p.isBlock.boxes + ' kotak)';
+                }).join(' | ')
+                : 'Masukkan jumlah PG atau IS minimal 1.';
+        }
+
+        if (slotsBox) {
+            let htmlS = '';
+            cfg.pages.forEach(function(p, idx) {
+                let labelHal = p.mode === 'split'
+                    ? ('Halaman ' + (idx + 1) + ' (PG + IS Kotak)')
+                    : (p.mode === 'is-full' ? ('Halaman ' + (idx + 1) + ' (IS Kotak No. ' + p.isBlock.start + '–' + p.isBlock.end + ')') : ('Halaman ' + (idx + 1) + ' (PG No. ' + p.pgLeft.start + '–' + (p.pgRight ? p.pgRight.end : p.pgLeft.end) + ')'));
+                let fileExist = window._ljkScannerV2Files[idx];
+                htmlS +=
+                    '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px;">' +
+                        '<div style="min-width:0; flex:1;">' +
+                            '<div style="font-size:12px; font-weight:800; color:#1e293b;">📄 ' + labelHal + '</div>' +
+                            '<div id="scan-slot-status-' + idx + '" style="font-size:10.5px; color:' + (fileExist ? '#15803d' : '#64748b') + '; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' +
+                                (fileExist ? ('✅ ' + escH(fileExist.name)) : 'Belum ada foto dipilih') +
+                            '</div>' +
+                        '</div>' +
+                        '<label style="background:#7c3aed; color:#fff; padding:6px 12px; border-radius:16px; font-size:11px; font-weight:800; cursor:pointer; white-space:nowrap;">' +
+                            '📷 Pilih Foto' +
+                            '<input type="file" accept="image/*" data-slot="' + idx + '" class="inp-scan-slot-file" style="display:none;">' +
+                        '</label>' +
+                    '</div>';
+            });
+            slotsBox.innerHTML = htmlS;
+
+            slotsBox.querySelectorAll('.inp-scan-slot-file').forEach(function(inpFile) {
+                inpFile.onchange = function() {
+                    let sIdx = parseInt(this.getAttribute('data-slot'), 10);
+                    let f = this.files && this.files[0];
+                    if (!f) return;
+                    window._ljkScannerV2Files[sIdx] = f;
+                    let stEl = document.getElementById('scan-slot-status-' + sIdx);
+                    if (stEl) {
+                        stEl.style.color = '#15803d';
+                        stEl.innerText = '✅ ' + f.name;
+                    }
+                    // Jika LJK hanya 1 halaman, langsung pindai otomatis begitu foto dipilih agar cepat
+                    if (cfg.pages.length === 1) {
+                        let pgN = Math.max(0, parseInt(inpPg.value, 10) || 0);
+                        let isN = Math.max(0, parseInt(inpIs.value, 10) || 0);
+                        let bxN = Math.max(8, Math.min(26, parseInt(inpBoxes.value, 10) || 16));
+                        tutupModalScan();
+                        window.jalankanScanLJKSinkron([f], pgN, isN, bxN);
+                    }
+                };
+            });
+        }
+    }
+
+    inpPg.addEventListener('input', function() { renderSlotsScan(true); });
+    inpIs.addEventListener('input', function() { renderSlotsScan(true); });
+    inpBoxes.addEventListener('input', function() { renderSlotsScan(false); });
+    document.getElementById('btn-scan-preset-soal').onclick = function() {
+        inpPg.value = String(defPG); inpIs.value = String(defIS); renderSlotsScan(true);
+    };
+    document.getElementById('btn-scan-preset-40').onclick = function() {
+        inpPg.value = '40'; inpIs.value = '20'; renderSlotsScan(true);
+    };
+    document.getElementById('btn-x-scan-ljk-v2').onclick = tutupModalScan;
+    document.getElementById('btn-batal-scan-ljk-v2').onclick = tutupModalScan;
+    document.getElementById('btn-mulai-scan-ljk-v2').onclick = function() {
+        let pgN = Math.max(0, parseInt(inpPg.value, 10) || 0);
+        let isN = Math.max(0, parseInt(inpIs.value, 10) || 0);
+        let bxN = Math.max(8, Math.min(26, parseInt(inpBoxes.value, 10) || 16));
+        let cfg = window.ambilKonfigLayoutLJKSinkron(pgN, isN);
+        let filesArr = cfg.pages.map(function(p, idx) { return window._ljkScannerV2Files[idx] || null; });
+        if (!filesArr.some(Boolean)) {
+            return alert('⚠️ Pilih minimal 1 foto LJK terlebih dahulu!');
+        }
+        tutupModalScan();
+        window.jalankanScanLJKSinkron(filesArr, pgN, isN, bxN);
+    };
+
+    renderSlotsScan(true);
+};
+
+// --- MESIN PENGOLAH CITRA, DETEKSI TABEL DINAMIS, OMR PG, & OCR IS KOTAK PER HURUF ---
 window.buatIntegralImageGray = function(gray, w, h) {
     let stride = w + 1;
     let sat = new Int32Array(stride * (h + 1));
@@ -1120,7 +1337,7 @@ window.binarisasiAdaptifLJK = function(gray, sat, w, h, radius, offsetC) {
     let stride = w + 1;
     let bin = new Uint8Array(w * h);
     let r = radius || 18;
-    let c = offsetC || 16;
+    let c = offsetC || 14;
 
     for (let y = 0; y < h; y++) {
         let y1 = y - r; if (y1 < 0) y1 = 0;
@@ -1180,45 +1397,74 @@ window.snapGarisKePuncak = function(peaks, expected, tol) {
     return Math.round(best);
 };
 
-window.deteksiGridLJK = function(bin, w, h) {
-    let yBand1 = Math.round(h * 0.22);
-    let yBand2 = Math.round(h * 0.84);
-    let bandH = Math.max(1, yBand2 - yBand1);
+// Detektor Tabel Universal: Menemukan batas [left, right, top, bottom] secara dinamis untuk jumlah baris berapa pun (1..40)
+window.deteksiSatuTabelLJK = function(bin, w, h, xMinFrac, xMaxFrac, numDataRows, minTableWidthFrac, isRectified) {
+    let xMin = Math.max(2, Math.round(w * xMinFrac));
+    let xMax = Math.min(w - 3, Math.round(w * xMaxFrac));
+    let yScanTop = isRectified ? Math.round(h * 0.01) : Math.round(h * 0.10);
+    let yScanBot = Math.round(h * 0.985);
+    // Gunakan lebar kanvas (w) sebagai patokan proporsi agar akurat meski jumlah baris PG & IS sangat berbeda
+    let minRunLen = isRectified
+        ? Math.max(34, Math.round(w * Math.min(0.28, (numDataRows + 1) * 0.015)))
+        : Math.max(46, Math.round(h * Math.min(0.18, Math.max(0.045, (numDataRows + 1) * 0.011))));
 
-    let vProj = new Float32Array(w);
-    for (let x = 0; x < w; x++) {
-        let cnt = 0;
-        for (let y = yBand1; y < yBand2; y++) {
-            if (bin[y * w + x]) cnt++;
+    let borderCandidates = [];
+    for (let x = xMin; x <= xMax; x++) {
+        let bestLen = 0, bestStart = 0, bestEnd = 0;
+        let curStart = -1, gap = 0;
+
+        for (let y = yScanTop; y <= yScanBot; y++) {
+            let yOff = y * w;
+            let hit = bin[yOff + x] || bin[yOff + x - 1] || bin[yOff + x + 1];
+            if (hit) {
+                if (curStart === -1) curStart = y;
+                gap = 0;
+            } else if (curStart !== -1) {
+                gap++;
+                if (gap > 4) {
+                    let runEnd = y - gap;
+                    let len = runEnd - curStart;
+                    if (len > bestLen) { bestLen = len; bestStart = curStart; bestEnd = runEnd; }
+                    curStart = -1;
+                    gap = 0;
+                }
+            }
         }
-        vProj[x] = cnt / bandH;
+        if (curStart !== -1) {
+            let runEnd = yScanBot - gap;
+            let len = runEnd - curStart;
+            if (len > bestLen) { bestLen = len; bestStart = curStart; bestEnd = runEnd; }
+        }
+        if (bestLen >= minRunLen) {
+            borderCandidates.push({ x: x, len: bestLen, top: bestStart, bot: bestEnd });
+        }
     }
 
-    let pgPeaksV = window.cariPuncakProyeksi(vProj, Math.round(w * 0.015), Math.round(w * 0.46), 0.34, Math.max(6, Math.round(w * 0.012)));
-    let pgLeft = Math.round(w * 0.06);
-    let pgRight = Math.round(w * 0.40);
+    let tLeft = Math.round(w * (xMinFrac + 0.02));
+    let tRight = Math.round(w * (xMaxFrac - 0.02));
+    let tTop = Math.round(h * 0.18);
+    let tBot = Math.round(h * 0.85);
 
-    if (pgPeaksV.length >= 2) {
-        let validL = pgPeaksV.filter(function(p) { return p.idx >= w * 0.02 && p.idx <= w * 0.44; });
-        if (validL.length >= 2) {
-            let candL = validL[0].idx;
-            let candR = validL[validL.length - 1].idx;
-            if ((candR - candL) >= w * 0.24 && (candR - candL) <= w * 0.43) {
-                pgLeft = candL;
-                pgRight = candR;
+    if (borderCandidates.length >= 2) {
+        let maxLenFound = borderCandidates.reduce(function(m, c) { return Math.max(m, c.len); }, 0);
+        let strongLines = borderCandidates.filter(function(c) { return c.len >= maxLenFound * 0.68; });
+        if (strongLines.length >= 2) {
+            let first = strongLines[0];
+            let last = strongLines[strongLines.length - 1];
+            if ((last.x - first.x) >= w * (minTableWidthFrac || 0.16)) {
+                tLeft = first.x;
+                tRight = last.x;
+                tTop = Math.min(first.top, last.top);
+                tBot = Math.max(first.bot, last.bot);
             }
         }
     }
 
-    let pgW = Math.max(60, pgRight - pgLeft);
-    let pgColFrac = [0, 0.142, 0.314, 0.486, 0.657, 0.829, 1.0];
-    let pgColX = pgColFrac.map(function(fr) {
-        return window.snapGarisKePuncak(pgPeaksV, pgLeft + fr * pgW, pgW * 0.065);
-    });
-
-    let cariBatasKiriRentang = function(yA, yB, xCenter) {
+    // Hitung kemiringan (slant) tepi kiri tabel
+    let tH = Math.max(30, tBot - tTop);
+    let cariBatasKiriSub = function(yA, yB, xCenter) {
         let bestX = xCenter, bestV = -1;
-        let rX = Math.max(8, Math.round(w * 0.025));
+        let rX = Math.max(6, Math.round(w * 0.018));
         for (let x = Math.max(0, xCenter - rX); x <= Math.min(w - 1, xCenter + rX); x++) {
             let c = 0;
             for (let y = yA; y < yB; y++) if (bin[y * w + x]) c++;
@@ -1226,122 +1472,107 @@ window.deteksiGridLJK = function(bin, w, h) {
         }
         return bestX;
     };
-    let pgTopX = cariBatasKiriRentang(Math.round(h * 0.20), Math.round(h * 0.40), pgColX[0]);
-    let pgBotX = cariBatasKiriRentang(Math.round(h * 0.65), Math.round(h * 0.85), pgColX[0]);
-    let pgSlantPerY = (pgBotX - pgTopX) / Math.max(1, h * 0.45);
-    if (Math.abs(pgSlantPerY) > 0.08) pgSlantPerY = 0;
-    let pgRefY = h * 0.52;
+    let topX = cariBatasKiriSub(tTop + Math.round(tH * 0.05), tTop + Math.round(tH * 0.30), tLeft);
+    let botX = cariBatasKiriSub(tTop + Math.round(tH * 0.70), tTop + Math.round(tH * 0.95), tLeft);
+    let slantPerY = (botX - topX) / Math.max(1, tH * 0.65);
+    if (Math.abs(slantPerY) > 0.07) slantPerY = 0;
+    let refY = (tTop + tBot) / 2;
 
-    let hProjPG = new Float32Array(h);
-    for (let y = Math.round(h * 0.08); y < Math.round(h * 0.98); y++) {
-        let shift = Math.round((y - pgRefY) * pgSlantPerY);
-        let x1 = Math.max(0, pgLeft + shift + 4);
-        let x2 = Math.min(w - 1, pgRight + shift - 4);
+    // Proyeksi horizontal di dalam tabel untuk menangkap batas setiap baris secara presisi
+    let yLo = Math.max(2, tTop - 12);
+    let yHi = Math.min(h - 3, tBot + 12);
+    let hProj = new Float32Array(h);
+    for (let y = yLo; y <= yHi; y++) {
+        let shift = Math.round((y - refY) * slantPerY);
+        let x1 = Math.max(0, tLeft + shift + 3);
+        let x2 = Math.min(w - 1, tRight + shift - 3);
         let cnt = 0;
         for (let x = x1; x <= x2; x++) if (bin[y * w + x]) cnt++;
-        hProjPG[y] = cnt / Math.max(1, x2 - x1);
+        hProj[y] = cnt / Math.max(1, x2 - x1);
     }
 
-    let pgPeaksH = window.cariPuncakProyeksi(hProjPG, Math.round(h * 0.09), Math.round(h * 0.97), 0.46, Math.max(5, Math.round(h * 0.008)));
-    let pgTop = Math.round(h * 0.14);
-    let pgBottom = Math.round(h * 0.92);
-    if (pgPeaksH.length >= 10) {
-        pgTop = pgPeaksH[0].idx;
-        pgBottom = pgPeaksH[pgPeaksH.length - 1].idx;
+    let estRowH = tH / Math.max(1, numDataRows + 1);
+    let minGapH = Math.max(4, Math.round(estRowH * 0.45));
+    let hPeaks = window.cariPuncakProyeksi(hProj, yLo, yHi, 0.42, minGapH);
+
+    if (hPeaks.length >= 2) {
+        tTop = hPeaks[0].idx;
+        tBot = hPeaks[hPeaks.length - 1].idx;
     }
 
-    let pgRowY = [];
-    let pgStep = (pgBottom - pgTop) / 40;
-    for (let r = 0; r <= 40; r++) {
-        pgRowY.push(window.snapGarisKePuncak(pgPeaksH, pgTop + r * pgStep, pgStep * 0.30));
-    }
-
-    let isSearchLeft = Math.min(w - 40, pgRight + Math.round(w * 0.015));
-    let isPeaksV = window.cariPuncakProyeksi(vProj, isSearchLeft, Math.round(w * 0.985), 0.32, Math.max(6, Math.round(w * 0.012)));
-
-    let isLeft = Math.min(w - 100, pgRight + Math.round(w * 0.03));
-    let isRight = Math.round(w * 0.94);
-    if (isPeaksV.length >= 2) {
-        let candIL = isPeaksV[0].idx;
-        let candIR = isPeaksV[isPeaksV.length - 1].idx;
-        if ((candIR - candIL) >= w * 0.35) {
-            isLeft = candIL;
-            isRight = candIR;
-        }
-    }
-    let isW = Math.max(120, isRight - isLeft);
-    let isColSplit = window.snapGarisKePuncak(isPeaksV, isLeft + isW * 0.10, isW * 0.06);
-
-    let isTopX = cariBatasKiriRentang(Math.round(h * 0.20), Math.round(h * 0.40), isLeft);
-    let isBotX = cariBatasKiriRentang(Math.round(h * 0.65), Math.round(h * 0.85), isLeft);
-    let isSlantPerY = (isBotX - isTopX) / Math.max(1, h * 0.45);
-    if (Math.abs(isSlantPerY) > 0.08) isSlantPerY = pgSlantPerY;
-
-    let hProjIS = new Float32Array(h);
-    for (let y = Math.round(h * 0.08); y < Math.round(h * 0.98); y++) {
-        let shift = Math.round((y - pgRefY) * isSlantPerY);
-        let x1 = Math.max(0, isLeft + shift + 4);
-        let x2 = Math.min(w - 1, isRight + shift - 4);
-        let cnt = 0;
-        for (let x = x1; x <= x2; x++) if (bin[y * w + x]) cnt++;
-        hProjIS[y] = cnt / Math.max(1, x2 - x1);
-    }
-
-    let isPeaksH = window.cariPuncakProyeksi(hProjIS, Math.round(h * 0.09), Math.round(h * 0.975), 0.46, Math.max(5, Math.round(h * 0.008)));
-    let isTop = pgTop;
-    let isBottom = Math.min(h - 4, Math.round(pgBottom + pgStep * 1.1));
-    if (isPeaksH.length >= 10) {
-        isTop = isPeaksH[0].idx;
-        isBottom = isPeaksH[isPeaksH.length - 1].idx;
-    }
-
-    let isRow1Top = isTop + (isBottom - isTop) / 41.3;
-    if (isPeaksH.length >= 2) {
-        let firstGap = isPeaksH[1].idx - isPeaksH[0].idx;
-        let expectedH = (isBottom - isTop) / 41;
-        if (firstGap >= expectedH * 0.7 && firstGap <= expectedH * 2.1) {
-            isRow1Top = isPeaksH[1].idx;
+    // Lewati 1 baris header ("NO | A B C D E" atau "NO | JAWABAN")
+    let dataTop = tTop + ((tBot - tTop) / (numDataRows + 1));
+    if (hPeaks.length >= 2) {
+        let firstGap = hPeaks[1].idx - hPeaks[0].idx;
+        let expectedH = (tBot - tTop) / (numDataRows + 1);
+        if (firstGap >= expectedH * 0.55 && firstGap <= expectedH * 1.9) {
+            dataTop = hPeaks[1].idx;
         }
     }
 
-    let isRowY = [];
-    let isStep = (isBottom - isRow1Top) / 40;
-    for (let r = 0; r <= 40; r++) {
-        isRowY.push(window.snapGarisKePuncak(isPeaksH, isRow1Top + r * isStep, isStep * 0.30));
+    let rowY = [];
+    let step = (tBot - dataTop) / Math.max(1, numDataRows);
+    for (let r = 0; r <= numDataRows; r++) {
+        rowY.push(window.snapGarisKePuncak(hPeaks, dataTop + r * step, step * 0.32));
+    }
+
+    // Proyeksi vertikal di dalam area data (di bawah baris header) untuk snapping garis kolom & kotak huruf
+    let vProj = new Float32Array(w);
+    let vy1 = Math.min(h - 2, Math.round(dataTop + 3));
+    let vy2 = Math.min(h - 1, Math.round(tBot - 3));
+    let vSpan = Math.max(1, vy2 - vy1);
+    let vxLo = Math.max(0, tLeft - 10);
+    let vxHi = Math.min(w - 1, tRight + 10);
+    for (let x = vxLo; x <= vxHi; x++) {
+        let cnt = 0;
+        for (let y = vy1; y <= vy2; y++) {
+            let sx = x + Math.round((y - refY) * slantPerY);
+            if (sx >= 0 && sx < w && bin[y * w + sx]) cnt++;
+        }
+        vProj[x] = cnt / vSpan;
     }
 
     return {
-        pgColX: pgColX,
-        pgRowY: pgRowY,
-        pgSlantPerY: pgSlantPerY,
-        pgRefY: pgRefY,
-        isLeft: isLeft,
-        isColSplit: isColSplit,
-        isRight: isRight,
-        isRowY: isRowY,
-        isSlantPerY: isSlantPerY
+        left: tLeft,
+        right: tRight,
+        top: tTop,
+        dataTop: dataTop,
+        bottom: tBot,
+        width: Math.max(40, tRight - tLeft),
+        slantPerY: slantPerY,
+        refY: refY,
+        rowY: rowY,
+        vProj: vProj,
+        numRows: numDataRows
     };
 };
 
-window.deteksiSilangPGRow = function(bin, w, h, grid, rowIdx, isPGK) {
-    if (rowIdx < 0 || rowIdx >= 40) return isPGK ? [] : "-";
-    let y0 = grid.pgRowY[rowIdx];
-    let y1 = grid.pgRowY[rowIdx + 1];
+// Deteksi tanda silang (X) di 5 kotak A-E pada tabel PG dinamis
+window.deteksiSilangPGRowV2 = function(bin, w, h, pgTable, rowIdx, isPGK) {
+    if (!pgTable || rowIdx < 0 || rowIdx >= pgTable.numRows) return { jawaban: isPGK ? [] : '-', boxes: [] };
+    let y0 = pgTable.rowY[rowIdx];
+    let y1 = pgTable.rowY[rowIdx + 1];
     let rowH = Math.max(8, y1 - y0);
     let yMid = (y0 + y1) / 2;
-    let slantShift = Math.round((yMid - grid.pgRefY) * grid.pgSlantPerY);
+    let slantShift = Math.round((yMid - pgTable.refY) * pgTable.slantPerY);
+
+    let vPeaks = pgTable.colPeaksV || [];
+    let pgColFrac = [0, 0.16, 0.328, 0.496, 0.664, 0.832, 1.0];
+    let colX = pgColFrac.map(function(fr) {
+        return window.snapGarisKePuncak(vPeaks, pgTable.left + fr * pgTable.width, pgTable.width * 0.055);
+    });
 
     let padY = Math.max(2, Math.round(rowH * 0.16));
     let cy1 = Math.max(0, y0 + padY);
     let cy2 = Math.min(h - 1, y1 - padY);
-    let huruf = ["A", "B", "C", "D", "E"];
+    let huruf = ['A', 'B', 'C', 'D', 'E'];
     let stats = [];
 
     for (let c = 0; c < 5; c++) {
-        let x0 = grid.pgColX[c + 1] + slantShift;
-        let x1 = grid.pgColX[c + 2] + slantShift;
+        let x0 = colX[c + 1] + slantShift;
+        let x1 = colX[c + 2] + slantShift;
         let colW = Math.max(10, x1 - x0);
-        let padX = Math.max(2, Math.round(colW * 0.12));
+        let padX = Math.max(2, Math.round(colW * 0.13));
         let cx1 = Math.max(0, x0 + padX);
         let cx2 = Math.min(w - 1, x1 - padX);
 
@@ -1352,9 +1583,7 @@ window.deteksiSilangPGRow = function(bin, w, h, grid, rowIdx, isPGK) {
         let centerY1 = cy1 + Math.round(innerH * 0.16);
         let centerY2 = cy1 + Math.round(innerH * 0.84);
 
-        let totalPx = 0, totalDark = 0;
-        let outerPx = 0, outerDark = 0;
-
+        let totalPx = 0, totalDark = 0, outerPx = 0, outerDark = 0;
         for (let y = cy1; y <= cy2; y++) {
             let yOff = y * w;
             let inCenterY = (y >= centerY1 && y <= centerY2);
@@ -1385,114 +1614,90 @@ window.deteksiSilangPGRow = function(bin, w, h, grid, rowIdx, isPGK) {
     stats.forEach(function(s) {
         s.excessTotal = Math.max(0, s.totalInk - baseTotal);
         s.excessOuter = Math.max(0, s.outerInk - baseOuter);
-        s.score = s.excessTotal + (1.35 * s.excessOuter);
+        // Prioritaskan kepadatan tinta menyeluruh untuk kotak PG yang dihitamkan penuh
+        s.score = (1.6 * s.excessTotal) + s.excessOuter;
     });
 
     let kandidat = stats.filter(function(s) {
-        return s.score >= 0.032 && (s.excessTotal >= 0.022 || s.excessOuter >= 0.022);
+        return s.score >= 0.055 && s.excessTotal >= 0.04;
     }).sort(function(a, b) { return b.score - a.score; });
 
-    if (kandidat.length === 0) {
-        return { jawaban: isPGK ? [] : "-", boxes: [] };
-    }
-
-    if (kandidat.length >= 2) {
-        let nonScribble = kandidat.filter(function(s) { return s.totalInk <= 0.36; });
-        let heavyScribble = kandidat.filter(function(s) { return s.totalInk > 0.36; });
-        if (heavyScribble.length > 0 && nonScribble.length > 0) {
-            kandidat = nonScribble;
-        }
-    }
+    if (kandidat.length === 0) return { jawaban: isPGK ? [] : '-', boxes: [] };
 
     if (isPGK) {
-        let dipilih = kandidat.filter(function(s) { return s.score >= 0.038; });
-        let labels = dipilih.map(function(s) { return s.label; }).sort();
-        return { jawaban: labels, boxes: dipilih };
+        let dipilih = kandidat.filter(function(s) { return s.score >= 0.065 && s.excessTotal >= 0.045; });
+        return { jawaban: dipilih.map(function(s) { return s.label; }).sort(), boxes: dipilih };
     }
-
     return { jawaban: kandidat[0].label, boxes: [kandidat[0]] };
 };
 
-window.siapkanKanvasBarisIsian = function(gray, bin, w, h, grid, rowIdx) {
-    if (rowIdx < 0 || rowIdx >= 40) return { kosong: true };
-    let y0 = grid.isRowY[rowIdx];
-    let y1 = grid.isRowY[rowIdx + 1];
-    let rowH = Math.max(10, y1 - y0);
-    let yMid = (y0 + y1) / 2;
-    let slantShift = Math.round((yMid - grid.pgRefY) * grid.isSlantPerY);
+// Ekstrak & Bersihkan 1 Kotak Huruf IS -> Kembalikan kanvas 84x84 bersih siap dibaca Tesseract PSM 10
+window.ekstrakSatuKotakHurufIS = function(bin, w, h, x0, y0, x1, y1) {
+    let bw = x1 - x0;
+    let bh = y1 - y0;
+    if (bw < 8 || bh < 8) return { kosong: true };
 
-    let xStart = Math.max(0, grid.isColSplit + slantShift + 6);
-    let xRightBorder = grid.isRight + slantShift;
-    let xEnd = Math.min(w - 2, xRightBorder + Math.round(w * 0.03));
-    let yStart = Math.max(0, y0 + Math.max(2, Math.round(rowH * 0.12)));
-    let yEnd = Math.min(h - 1, y1 - Math.max(2, Math.round(rowH * 0.12)));
+    // Potong 14% dari tiap tepi agar garis batas kotak 100% tidak terbawa
+    let padX = Math.max(2, Math.round(bw * 0.14));
+    let padY = Math.max(2, Math.round(bh * 0.14));
+    let ix1 = Math.max(0, Math.round(x0 + padX));
+    let ix2 = Math.min(w - 1, Math.round(x1 - padX));
+    let iy1 = Math.max(0, Math.round(y0 + padY));
+    let iy2 = Math.min(h - 1, Math.round(y1 - padY));
 
-    let cw = xEnd - xStart + 1;
-    let ch = yEnd - yStart + 1;
-    if (cw < 20 || ch < 8) return { kosong: true };
+    let cw = ix2 - ix1 + 1;
+    let ch = iy2 - iy1 + 1;
+    if (cw < 5 || ch < 5) return { kosong: true };
 
-    let localBin = new Uint8Array(cw * ch);
-    let localBorderX = xRightBorder - xStart;
-
+    let local = new Uint8Array(cw * ch);
     for (let y = 0; y < ch; y++) {
-        let srcRow = (yStart + y) * w;
+        let srcRow = (iy1 + y) * w;
         let dstRow = y * cw;
         for (let x = 0; x < cw; x++) {
-            if (Math.abs(x - localBorderX) <= 2) {
-                localBin[dstRow + x] = 0;
-            } else {
-                localBin[dstRow + x] = bin[srcRow + xStart + x];
-            }
+            local[dstRow + x] = bin[srcRow + ix1 + x];
         }
     }
 
-    let colDensity = new Float32Array(cw);
-    for (let x = 0; x < cw; x++) {
-        let c = 0;
-        for (let y = 0; y < ch; y++) if (localBin[y * cw + x]) c++;
-        colDensity[x] = c / ch;
-    }
-
-    let runStart = -1;
-    let denseRanges = [];
-    for (let x = 0; x < cw; x++) {
-        if (colDensity[x] >= 0.46) {
-            if (runStart === -1) runStart = x;
-        } else {
-            if (runStart !== -1 && (x - runStart) >= Math.max(16, Math.round(ch * 0.85))) {
-                denseRanges.push([runStart, x - 1]);
-            }
-            runStart = -1;
-        }
-    }
-    if (runStart !== -1 && (cw - runStart) >= Math.max(16, Math.round(ch * 0.85))) {
-        denseRanges.push([runStart, cw - 1]);
-    }
-
-    if (denseRanges.length > 0) {
-        let nonDenseDark = 0;
+    // Hapus sisa garis border jika foto sedikit miring (baris/kolom tepi dengan kepadatan >= 78%)
+    for (let edge = 0; edge < 2; edge++) {
+        let topCnt = 0, botCnt = 0;
         for (let x = 0; x < cw; x++) {
-            let inDense = denseRanges.some(function(rg) { return x >= rg[0] - 2 && x <= rg[1] + 2; });
-            if (!inDense) {
-                for (let y = 0; y < ch; y++) if (localBin[y * cw + x]) nonDenseDark++;
-            }
+            if (local[edge * cw + x]) topCnt++;
+            if (local[(ch - 1 - edge) * cw + x]) botCnt++;
         }
-        if (nonDenseDark >= 24) {
-            denseRanges.forEach(function(rg) {
-                let a = Math.max(0, rg[0] - 2);
-                let b = Math.min(cw - 1, rg[1] + 2);
-                for (let y = 0; y < ch; y++) {
-                    for (let x = a; x <= b; x++) localBin[y * cw + x] = 0;
-                }
-            });
+        if (topCnt / cw >= 0.78) for (let x = 0; x < cw; x++) local[edge * cw + x] = 0;
+        if (botCnt / cw >= 0.78) for (let x = 0; x < cw; x++) local[(ch - 1 - edge) * cw + x] = 0;
+
+        let leftCnt = 0, rightCnt = 0;
+        for (let y = 0; y < ch; y++) {
+            if (local[y * cw + edge]) leftCnt++;
+            if (local[y * cw + (cw - 1 - edge)]) rightCnt++;
         }
+        if (leftCnt / ch >= 0.78) for (let y = 0; y < ch; y++) local[y * cw + edge] = 0;
+        if (rightCnt / ch >= 0.78) for (let y = 0; y < ch; y++) local[y * cw + (cw - 1 - edge)] = 0;
     }
 
+    // Hapus bintik noise 1 piksel yang terisolasi
+    let clean = new Uint8Array(local);
     let darkCount = 0;
     let minX = cw, maxX = -1, minY = ch, maxY = -1;
-    for (let y = 1; y < ch - 1; y++) {
-        for (let x = 1; x < cw - 1; x++) {
-            if (localBin[y * cw + x]) {
+
+    for (let y = 0; y < ch; y++) {
+        for (let x = 0; x < cw; x++) {
+            if (!local[y * cw + x]) continue;
+            let nb = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+                let ny = y + dy;
+                if (ny < 0 || ny >= ch) continue;
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+                    let nx = x + dx;
+                    if (nx >= 0 && nx < cw && local[ny * cw + nx]) nb++;
+                }
+            }
+            if (nb === 0) {
+                clean[y * cw + x] = 0;
+            } else {
                 darkCount++;
                 if (x < minX) minX = x;
                 if (x > maxX) maxX = x;
@@ -1502,48 +1707,193 @@ window.siapkanKanvasBarisIsian = function(gray, bin, w, h, grid, rowIdx) {
         }
     }
 
-    if (darkCount < 24 || (maxX - minX) < 8 || (maxY - minY) < 4) {
-        return { kosong: true, box: { x1: xStart, y1: yStart, x2: xRightBorder, y2: yEnd } };
+    let inkRatio = darkCount / Math.max(1, cw * ch);
+    // Kotak kosong atau kotak ralat yang dicoret penuh (> 62% hitam)
+    if (darkCount < 9 || inkRatio < 0.022 || inkRatio > 0.62 || maxX < minX || maxY < minY) {
+        return { kosong: true, box: { x1: ix1, y1: iy1, x2: ix2, y2: iy2 } };
     }
 
     let cropW = maxX - minX + 1;
     let cropH = maxY - minY + 1;
+    let terlaluKecil = (cropW < cw * 0.14 && cropH < ch * 0.28);
+    if (terlaluKecil) {
+        return { kosong: true, box: { x1: ix1, y1: iy1, x2: ix2, y2: iy2 } };
+    }
 
-    let rawCanv = document.createElement('canvas');
-    rawCanv.width = cropW;
-    rawCanv.height = cropH;
-    let rCtx = rawCanv.getContext('2d');
-    let imgData = rCtx.createImageData(cropW, cropH);
+    // Render huruf ke kanvas mentah lalu pusatkan di kanvas 84x84 putih bersih untuk Tesseract PSM 10
+    let rawC = document.createElement('canvas');
+    rawC.width = cropW;
+    rawC.height = cropH;
+    let rCtx = rawC.getContext('2d');
+    let imgD = rCtx.createImageData(cropW, cropH);
     for (let y = 0; y < cropH; y++) {
         for (let x = 0; x < cropW; x++) {
-            let v = localBin[(minY + y) * cw + (minX + x)] ? 15 : 255;
+            let v = clean[(minY + y) * cw + (minX + x)] ? 10 : 255;
             let p = (y * cropW + x) * 4;
-            imgData.data[p] = v;
-            imgData.data[p + 1] = v;
-            imgData.data[p + 2] = v;
-            imgData.data[p + 3] = 255;
+            imgD.data[p] = v; imgD.data[p + 1] = v; imgD.data[p + 2] = v; imgD.data[p + 3] = 255;
         }
     }
-    rCtx.putImageData(imgData, 0, 0);
+    rCtx.putImageData(imgD, 0, 0);
 
-    let scale = Math.min(3.0, Math.max(1.8, 56 / Math.max(10, cropH)));
-    let pad = 22;
-    let outCanv = document.createElement('canvas');
-    outCanv.width = Math.round(cropW * scale) + pad * 2;
-    outCanv.height = Math.round(cropH * scale) + pad * 2;
-    let oCtx = outCanv.getContext('2d');
+    let outSize = 84;
+    let maxCharBox = 44;
+    let scale = Math.min(maxCharBox / cropW, maxCharBox / cropH);
+    let drawW = Math.max(4, Math.round(cropW * scale));
+    let drawH = Math.max(4, Math.round(cropH * scale));
+    let dx = Math.round((outSize - drawW) / 2);
+    let dy = Math.round((outSize - drawH) / 2);
+
+    let outC = document.createElement('canvas');
+    outC.width = outSize;
+    outC.height = outSize;
+    let oCtx = outC.getContext('2d');
     oCtx.fillStyle = '#ffffff';
-    oCtx.fillRect(0, 0, outCanv.width, outCanv.height);
+    oCtx.fillRect(0, 0, outSize, outSize);
     oCtx.imageSmoothingEnabled = true;
-    oCtx.drawImage(rawCanv, pad, pad, Math.round(cropW * scale), Math.round(cropH * scale));
+    oCtx.drawImage(rawC, dx, dy, drawW, drawH);
 
     return {
         kosong: false,
-        canvas: outCanv,
-        box: { x1: xStart, y1: yStart, x2: xRightBorder, y2: yEnd }
+        canvas: outC,
+        cropW: cropW,
+        cropH: cropH,
+        innerH: ch,
+        innerW: cw,
+        box: { x1: ix1, y1: iy1, x2: ix2, y2: iy2 }
     };
 };
 
+// Koreksi karakter ambigu berbasis konteks kata (100% adil, tanpa mengintip kunci soal)
+window.perbaikiKarakterAmbiguKotak = function(rawWord) {
+    let teks = String(rawWord || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!teks) return '';
+
+    return teks.split(' ').map(function(kata) {
+        let hurufCnt = (kata.match(/[A-Z]/g) || []).length;
+        let angkaCnt = (kata.match(/[0-9]/g) || []).length;
+        let tot = hurufCnt + angkaCnt;
+        if (tot === 0) return kata;
+
+        // Jika mayoritas huruf (kata istilah), ubah angka mirip huruf -> huruf
+        if (hurufCnt >= 2 && (hurufCnt / tot) >= 0.6) {
+            return kata
+                .replace(/0/g, 'O')
+                .replace(/1/g, 'I')
+                .replace(/5/g, 'S')
+                .replace(/8/g, 'B')
+                .replace(/2/g, 'Z')
+                .replace(/6/g, 'G');
+        }
+        // Jika mayoritas angka (jawaban numerik), ubah huruf mirip angka -> angka
+        if (angkaCnt >= 2 && (angkaCnt / tot) >= 0.6) {
+            return kata
+                .replace(/O/g, '0')
+                .replace(/[IL]/g, '1')
+                .replace(/S/g, '5')
+                .replace(/B/g, '8')
+                .replace(/Z/g, '2');
+        }
+        return kata;
+    }).join(' ');
+};
+
+// Membaca 1 baris IS kotak demi kotak (kotak kosong dilewati, kotak kosong di tengah = spasi)
+window.bacaSatuBarisISKotakPerHuruf = async function(bin, w, h, isTable, rowIdx, jmlKotak, isFullPage, worker, aCtx) {
+    if (!isTable || rowIdx < 0 || rowIdx >= isTable.numRows) return '';
+
+    let y0 = isTable.rowY[rowIdx];
+    let y1 = isTable.rowY[rowIdx + 1];
+    let yMid = (y0 + y1) / 2;
+    let slantShift = Math.round((yMid - isTable.refY) * isTable.slantPerY);
+
+    let noColFrac = isFullPage ? 0.06 : 0.07;
+    let vPeaks = isTable.colPeaksV || [];
+    let colSplitX = window.snapGarisKePuncak(vPeaks, isTable.left + isTable.width * noColFrac, isTable.width * 0.045);
+
+    let boxAreaLeft = colSplitX;
+    let boxAreaW = Math.max(40, isTable.right - boxAreaLeft);
+    let estBoxW = boxAreaW / jmlKotak;
+
+    // Hitung koordinat X batas tiap kotak huruf dengan snapping ke garis vertikal kotak
+    let boxEdgesX = [];
+    for (let k = 0; k <= jmlKotak; k++) {
+        let expX = boxAreaLeft + (k / jmlKotak) * boxAreaW;
+        let snapped = (k === 0) ? boxAreaLeft : (k === jmlKotak ? isTable.right : window.snapGarisKePuncak(vPeaks, expX, estBoxW * 0.24));
+        boxEdgesX.push(snapped + slantShift);
+    }
+
+    let chars = [];
+    for (let k = 0; k < jmlKotak; k++) {
+        let bx0 = boxEdgesX[k];
+        let bx1 = boxEdgesX[k + 1];
+        let cell = window.ekstrakSatuKotakHurufIS(bin, w, h, bx0, y0, bx1, y1);
+
+        if (cell.kosong) {
+            chars.push('');
+            continue;
+        }
+
+        let ch = '';
+        if (worker && cell.canvas) {
+            let res = await worker.recognize(cell.canvas);
+            let txt = (res && res.data && res.data.text) ? res.data.text : '';
+            let conf = (res && res.data && typeof res.data.confidence === 'number') ? res.data.confidence : 0;
+            let cleanCh = String(txt).toUpperCase().replace(/[^A-Z0-9\-]/g, '').charAt(0) || '';
+
+            // Fallback geometri untuk huruf/tanda yang sangat ramping ('I' atau '-') bila Tesseract ragu
+            if (!cleanCh || conf < 20) {
+                if (cell.cropH >= cell.cropW * 2.5 && cell.cropH >= cell.innerH * 0.38) {
+                    cleanCh = 'I';
+                } else if (cell.cropW >= cell.cropH * 2.4 && cell.cropW >= cell.innerW * 0.30) {
+                    cleanCh = '-';
+                } else if (conf < 16) {
+                    cleanCh = '';
+                }
+            }
+            ch = cleanCh;
+        }
+
+        chars.push(ch);
+
+        // Gambar kotak oranye + huruf hasil baca di kanvas anotasi agar guru mudah memverifikasi
+        if (aCtx && cell.box) {
+            aCtx.strokeStyle = ch ? '#f59e0b' : '#ef4444';
+            aCtx.lineWidth = 1.8;
+            aCtx.strokeRect(cell.box.x1, cell.box.y1, cell.box.x2 - cell.box.x1, cell.box.y2 - cell.box.y1);
+            if (ch) {
+                aCtx.fillStyle = 'rgba(11, 57, 84, 0.85)';
+                aCtx.fillRect(cell.box.x1, Math.max(0, cell.box.y1 - 13), 13, 13);
+                aCtx.fillStyle = '#fde047';
+                aCtx.font = 'bold 11px sans-serif';
+                aCtx.fillText(ch, cell.box.x1 + 2, Math.max(10, cell.box.y1 - 2));
+            }
+        }
+    }
+
+    // Rakit huruf menjadi kata: buang kosong di awal & akhir, kosong di tengah menjadi 1 spasi
+    let firstFilled = chars.findIndex(function(c) { return c !== ''; });
+    if (firstFilled === -1) return '';
+    let lastFilled = chars.length - 1;
+    while (lastFilled > firstFilled && chars[lastFilled] === '') lastFilled--;
+
+    let assembled = '';
+    let prevWasEmpty = false;
+    for (let i = firstFilled; i <= lastFilled; i++) {
+        if (chars[i] === '') {
+            if (!prevWasEmpty) {
+                assembled += ' ';
+                prevWasEmpty = true;
+            }
+        } else {
+            assembled += chars[i];
+            prevWasEmpty = false;
+        }
+    }
+
+    return window.perbaikiKarakterAmbiguKotak(assembled);
+};
+
+// Jarak Levenshtein untuk toleransi typo ringan istilah Biologi pada IS
 window.hitungJarakLevenshtein = function(a, b) {
     let s1 = String(a || '').toLowerCase();
     let s2 = String(b || '').toLowerCase();
@@ -1595,50 +1945,324 @@ window.cocokkanJawabanIsianLJK = function(ansSiswa, kunciArr) {
     return false;
 };
 
-window.bersihkanDanValidasiTeksOCRLJK = function(rawText, confidence, kunciArr) {
-    let cleaned = String(rawText || '')
-        .replace(/[\r\n]+/g, ' ')
-        .replace(/[|_~=`{}\[\]<>\\^]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-    while (cleaned.length > 0 && /^[\.\-\:\;\,\!\?\'\"]/.test(cleaned)) {
-        cleaned = cleaned.slice(1).trim();
-    }
-    while (cleaned.length > 0 && /[\-\:\;\,\'\"]$/.test(cleaned.slice(-1))) {
-        cleaned = cleaned.slice(0, -1).trim();
-    }
-
-    if (!cleaned) return '';
-
-    let nonSpace = cleaned.replace(/\s+/g, '');
-    let alnumOnly = cleaned.replace(/[^a-zA-Z0-9]/g, '');
-    if (alnumOnly.length === 0) return '';
-
-    let alphaRatio = alnumOnly.length / Math.max(1, nonSpace.length);
-    let cocokKunci = window.cocokkanJawabanIsianLJK(cleaned, kunciArr);
-
-    if (cocokKunci) return cleaned;
-
-    let hanyaSatuHurufBukanAngka = (alnumOnly.length < 2 && !/^\d$/.test(alnumOnly));
-    if (hanyaSatuHurufBukanAngka || alphaRatio < 0.65 || (Number(confidence) || 0) < 42) {
-        return '';
+// Penyelesai Matriks Homografi 4 Titik (Pelurusan Perspektif Foto Miring)
+window.selesaikanHomografi4Titik = function(dstPts, srcPts) {
+    let A = [];
+    let b = [];
+    for (let i = 0; i < 4; i++) {
+        let u = dstPts[i].x, v = dstPts[i].y;
+        let x = srcPts[i].x, y = srcPts[i].y;
+        A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]);
+        b.push(x);
+        A.push([0, 0, 0, u, v, 1, -u * y, -v * y]);
+        b.push(y);
     }
 
-    return cleaned;
+    let n = 8;
+    for (let col = 0; col < n; col++) {
+        let maxRow = col;
+        for (let r = col + 1; r < n; r++) {
+            if (Math.abs(A[r][col]) > Math.abs(A[maxRow][col])) maxRow = r;
+        }
+        let tmpA = A[col]; A[col] = A[maxRow]; A[maxRow] = tmpA;
+        let tmpB = b[col]; b[col] = b[maxRow]; b[maxRow] = tmpB;
+
+        let piv = A[col][col];
+        if (Math.abs(piv) < 1e-10) return null;
+        for (let c = col; c < n; c++) A[col][c] /= piv;
+        b[col] /= piv;
+
+        for (let r = 0; r < n; r++) {
+            if (r === col) continue;
+            let f = A[r][col];
+            for (let c = col; c < n; c++) A[r][c] -= f * A[col][c];
+            b[r] -= f * b[col];
+        }
+    }
+    return [b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], 1];
 };
 
-window.prosesUploadLJK = async function(inputElem) {
-    let file = inputElem.files[0];
-    if (!file) return;
+// Deteksi 4 Kotak Hitam Sudut (Fiducial Markers) & Luruskan Kanvas Jawaban secara Otomatis
+window.deteksiDanLuruskanMarkerKalibrasiLJK = function(mainCanv, bin, w, h) {
+    // Downsample 2x untuk pencarian komponen kotak hitam yang super cepat
+    let dw = Math.floor(w / 2);
+    let dh = Math.floor(h / 2);
+    let dBin = new Uint8Array(dw * dh);
+    for (let y = 0; y < dh; y++) {
+        let r0 = (y * 2) * w;
+        let r1 = (y * 2 + 1) * w;
+        let outR = y * dw;
+        for (let x = 0; x < dw; x++) {
+            let x2 = x * 2;
+            let s = bin[r0 + x2] + bin[r0 + x2 + 1] + bin[r1 + x2] + bin[r1 + x2 + 1];
+            dBin[outR + x] = (s >= 2) ? 1 : 0;
+        }
+    }
 
+    let visited = new Uint8Array(dw * dh);
+    let stack = new Int32Array(dw * dh);
+    let minDim = Math.max(6, Math.round(dw * 0.009));
+    let maxDim = Math.round(dw * 0.048);
+    let candidates = [];
+
+    for (let y = Math.round(dh * 0.08); y < Math.round(dh * 0.98); y++) {
+        let rowOff = y * dw;
+        for (let x = 2; x < dw - 2; x++) {
+            let idx = rowOff + x;
+            if (!dBin[idx] || visited[idx]) continue;
+
+            let sp = 0;
+            stack[sp++] = idx;
+            visited[idx] = 1;
+            let area = 0, minX = x, maxX = x, minY = y, maxY = y;
+
+            while (sp > 0) {
+                let cur = stack[--sp];
+                let cy = Math.floor(cur / dw);
+                let cx = cur - cy * dw;
+                area++;
+                if (cx < minX) minX = cx;
+                if (cx > maxX) maxX = cx;
+                if (cy < minY) minY = cy;
+                if (cy > maxY) maxY = cy;
+
+                if (cx > 0 && dBin[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; stack[sp++] = cur - 1; }
+                if (cx < dw - 1 && dBin[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; stack[sp++] = cur + 1; }
+                if (cy > 0 && dBin[cur - dw] && !visited[cur - dw]) { visited[cur - dw] = 1; stack[sp++] = cur - dw; }
+                if (cy < dh - 1 && dBin[cur + dw] && !visited[cur + dw]) { visited[cur + dw] = 1; stack[sp++] = cur + dw; }
+            }
+
+            let bw = maxX - minX + 1;
+            let bh = maxY - minY + 1;
+            if (bw < minDim || bh < minDim || bw > maxDim || bh > maxDim) continue;
+            let ratio = bw / bh;
+            if (ratio < 0.62 || ratio > 1.62) continue;
+            let fill = area / (bw * bh);
+            if (fill < 0.72) continue;
+
+            candidates.push({
+                cx: ((minX + maxX) / 2) * 2,
+                cy: ((minY + maxY) / 2) * 2,
+                size: (bw + bh),
+                fill: fill
+            });
+        }
+    }
+
+    if (candidates.length < 4) return null;
+
+    let leftCands = candidates.filter(function(c) { return c.cx < w * 0.42; });
+    let rightCands = candidates.filter(function(c) { return c.cx > w * 0.58; });
+    if (leftCands.length < 2 || rightCands.length < 2) return null;
+
+    // Cari pasangan 4 sudut (TL, TR, BL, BR) yang membentuk bingkai persegi panjang paling ideal
+    let bestQuad = null;
+    let bestScore = -1;
+
+    for (let i = 0; i < leftCands.length; i++) {
+        for (let j = 0; j < leftCands.length; j++) {
+            let tl = leftCands[i], bl = leftCands[j];
+            if (bl.cy <= tl.cy + w * 0.08) continue;
+            if (Math.abs(bl.cx - tl.cx) > w * 0.14) continue;
+
+            for (let k = 0; k < rightCands.length; k++) {
+                let tr = rightCands[k];
+                if (tr.cx - tl.cx < w * 0.48) continue;
+                if (Math.abs(tr.cy - tl.cy) > h * 0.14) continue;
+
+                for (let m = 0; m < rightCands.length; m++) {
+                    let br = rightCands[m];
+                    if (br.cy <= tr.cy + w * 0.08) continue;
+                    if (Math.abs(br.cx - tr.cx) > w * 0.14) continue;
+                    if (Math.abs(br.cy - bl.cy) > h * 0.14) continue;
+
+                    let sizes = [tl.size, tr.size, bl.size, br.size];
+                    let minS = Math.min.apply(null, sizes);
+                    let maxS = Math.max.apply(null, sizes);
+                    if (maxS / Math.max(1, minS) > 1.75) continue;
+
+                    let topW = Math.hypot(tr.cx - tl.cx, tr.cy - tl.cy);
+                    let botW = Math.hypot(br.cx - bl.cx, br.cy - bl.cy);
+                    let leftH = Math.hypot(bl.cx - tl.cx, bl.cy - tl.cy);
+                    let rightH = Math.hypot(br.cx - tr.cx, br.cy - tr.cy);
+                    let wDiff = Math.abs(topW - botW) / Math.max(topW, botW);
+                    let hDiff = Math.abs(leftH - rightH) / Math.max(leftH, rightH);
+                    if (wDiff > 0.16 || hDiff > 0.16) continue;
+
+                    let avgFill = (tl.fill + tr.fill + bl.fill + br.fill) / 4;
+                    let score = (topW / w) * 3.0 + avgFill * 2.0 - (wDiff + hDiff) * 3.5 - ((maxS - minS) / maxS);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestQuad = { tl: tl, tr: tr, br: br, bl: bl };
+                    }
+                }
+            }
+        }
+    }
+
+    if (!bestQuad) return null;
+
+    let topW = Math.hypot(bestQuad.tr.cx - bestQuad.tl.cx, bestQuad.tr.cy - bestQuad.tl.cy);
+    let botW = Math.hypot(bestQuad.br.cx - bestQuad.bl.cx, bestQuad.br.cy - bestQuad.bl.cy);
+    let leftH = Math.hypot(bestQuad.bl.cx - bestQuad.tl.cx, bestQuad.bl.cy - bestQuad.tl.cy);
+    let rightH = Math.hypot(bestQuad.br.cx - bestQuad.tr.cx, bestQuad.br.cy - bestQuad.tr.cy);
+    let avgW = (topW + botW) / 2;
+    let avgH = (leftH + rightH) / 2;
+
+    let outW = 1400;
+    let outH = Math.max(220, Math.min(2200, Math.round(outW * (avgH / Math.max(1, avgW)))));
+
+    let H = window.selesaikanHomografi4Titik(
+        [{ x: 0, y: 0 }, { x: outW, y: 0 }, { x: outW, y: outH }, { x: 0, y: outH }],
+        [
+            { x: bestQuad.tl.cx, y: bestQuad.tl.cy },
+            { x: bestQuad.tr.cx, y: bestQuad.tr.cy },
+            { x: bestQuad.br.cx, y: bestQuad.br.cy },
+            { x: bestQuad.bl.cx, y: bestQuad.bl.cy }
+        ]
+    );
+    if (!H) return null;
+
+    let srcCtx = mainCanv.getContext('2d');
+    let srcData = srcCtx.getImageData(0, 0, w, h).data;
+
+    let rectCanv = document.createElement('canvas');
+    rectCanv.width = outW;
+    rectCanv.height = outH;
+    let rCtx = rectCanv.getContext('2d');
+    let dstImg = rCtx.createImageData(outW, outH);
+    let dst = dstImg.data;
+    let gray = new Uint8Array(outW * outH);
+
+    for (let v = 0; v < outH; v++) {
+        let rowDst = v * outW;
+        for (let u = 0; u < outW; u++) {
+            let denom = H[6] * u + H[7] * v + 1;
+            let sx = (H[0] * u + H[1] * v + H[2]) / denom;
+            let sy = (H[3] * u + H[4] * v + H[5]) / denom;
+
+            let x0 = Math.floor(sx), y0 = Math.floor(sy);
+            let pOut = (rowDst + u) * 4;
+            if (x0 < 0 || y0 < 0 || x0 >= w - 1 || y0 >= h - 1) {
+                dst[pOut] = 255; dst[pOut + 1] = 255; dst[pOut + 2] = 255; dst[pOut + 3] = 255;
+                gray[rowDst + u] = 255;
+                continue;
+            }
+            let fx = sx - x0, fy = sy - y0;
+            let w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+            let i00 = (y0 * w + x0) * 4;
+            let i10 = i00 + 4;
+            let i01 = i00 + w * 4;
+            let i11 = i01 + 4;
+
+            let r = Math.round(srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11);
+            let g = Math.round(srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11);
+            let b = Math.round(srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11);
+
+            dst[pOut] = r; dst[pOut + 1] = g; dst[pOut + 2] = b; dst[pOut + 3] = 255;
+            gray[rowDst + u] = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+        }
+    }
+    rCtx.putImageData(dstImg, 0, 0);
+
+    let sat = window.buatIntegralImageGray(gray, outW, outH);
+    let rectBin = window.binarisasiAdaptifLJK(gray, sat, outW, outH, Math.max(14, Math.round(outW * 0.013)), 14);
+
+    // Bersihkan 4 pojok marker kalibrasi dari biner agar tidak mengganggu deteksi border tabel
+    let maskSz = 22;
+    for (let y = 0; y < maskSz; y++) {
+        for (let x = 0; x < maskSz; x++) {
+            rectBin[y * outW + x] = 0;
+            rectBin[y * outW + (outW - 1 - x)] = 0;
+            rectBin[(outH - 1 - y) * outW + x] = 0;
+            rectBin[(outH - 1 - y) * outW + (outW - 1 - x)] = 0;
+        }
+    }
+
+    let annotCanv = document.createElement('canvas');
+    annotCanv.width = outW;
+    annotCanv.height = outH;
+    let aCtx = annotCanv.getContext('2d');
+    aCtx.drawImage(rectCanv, 0, 0);
+
+    // Tandai 4 sudut kalibrasi terkunci di pratinjau anotasi
+    aCtx.strokeStyle = '#06b6d4';
+    aCtx.lineWidth = 4;
+    aCtx.strokeRect(2, 2, outW - 4, outH - 4);
+    aCtx.fillStyle = 'rgba(6, 182, 212, 0.9)';
+    aCtx.fillRect(10, 6, 210, 20);
+    aCtx.fillStyle = '#ffffff';
+    aCtx.font = 'bold 12px sans-serif';
+    aCtx.fillText('🎯 Kalibrasi 4 Sudut Terkunci', 16, 20);
+
+    return {
+        cw: outW,
+        ch: outH,
+        bin: rectBin,
+        annotCanv: annotCanv,
+        aCtx: aCtx,
+        isRectified: true
+    };
+};
+
+// Pembantu memuat File Gambar -> Kanvas + Biner Adaptif + Auto-Kalibrasi 4 Sudut
+window.muatDanBinarisasiFotoLJK = async function(file) {
+    let imgObj = await new Promise(function(resolve, reject) {
+        let reader = new FileReader();
+        reader.onload = function(ev) {
+            let im = new Image();
+            im.onload = function() { resolve(im); };
+            im.onerror = function() { reject(new Error('Gagal membaca file gambar.')); };
+            im.src = ev.target.result;
+        };
+        reader.onerror = function() { reject(new Error('Gagal membuka file.')); };
+        reader.readAsDataURL(file);
+    });
+
+    let maxW = 1600;
+    let scaleImg = imgObj.naturalWidth > maxW ? (maxW / imgObj.naturalWidth) : 1;
+    let cw = Math.max(400, Math.round(imgObj.naturalWidth * scaleImg));
+    let ch = Math.max(400, Math.round(imgObj.naturalHeight * scaleImg));
+
+    let mainCanv = document.createElement('canvas');
+    mainCanv.width = cw;
+    mainCanv.height = ch;
+    let mCtx = mainCanv.getContext('2d');
+    mCtx.drawImage(imgObj, 0, 0, cw, ch);
+
+    let rawRGBA = mCtx.getImageData(0, 0, cw, ch).data;
+    let gray = new Uint8Array(cw * ch);
+    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+        gray[i] = Math.round(0.299 * rawRGBA[p] + 0.587 * rawRGBA[p + 1] + 0.114 * rawRGBA[p + 2]);
+    }
+
+    let sat = window.buatIntegralImageGray(gray, cw, ch);
+    let bin = window.binarisasiAdaptifLJK(gray, sat, cw, ch, Math.max(14, Math.round(cw * 0.013)), 14);
+
+    // Coba kunci 4 kotak hitam kalibrasi sudut & luruskan perspektif otomatis
+    let rectified = window.deteksiDanLuruskanMarkerKalibrasiLJK(mainCanv, bin, cw, ch);
+    if (rectified) {
+        return rectified;
+    }
+
+    // Fallback aman jika memindai LJK lama tanpa kotak kalibrasi
+    let annotCanv = document.createElement('canvas');
+    annotCanv.width = cw;
+    annotCanv.height = ch;
+    let aCtx = annotCanv.getContext('2d');
+    aCtx.drawImage(mainCanv, 0, 0);
+
+    return { cw: cw, ch: ch, bin: bin, annotCanv: annotCanv, aCtx: aCtx, isRectified: false };
+};
+
+// Eksekusi Scan LJK Sinkron (Mendukung 1 Halaman Gabungan maupun Multi-Halaman PG + IS Kotak Huruf)
+window.jalankanScanLJKSinkron = async function(filesPerPage, barisPGKertas, barisISKertas, kotakPerBarisIS) {
     let t = window.targetUploadLJK;
-    inputElem.value = "";
     if (!t) return;
 
     let toast = document.createElement('div');
-    toast.style.cssText = "position:fixed; top:20px; left:50%; transform:translateX(-50%); background:#e67e22; color:white; padding:12px 24px; border-radius:26px; font-family:'Poppins', sans-serif; font-size:13px; font-weight:bold; box-shadow:0 6px 20px rgba(0,0,0,0.28); z-index:9999999; text-align:center; max-width:92vw;";
-    toast.innerHTML = "⏳ Menyiapkan Mesin Scanner Lokal...<br><span style='font-size:11px; font-weight:normal;'>Memindai LJK: " + t.nama + "</span>";
+    toast.style.cssText = "position:fixed; top:20px; left:50%; transform:translateX(-50%); background:#0b3954; color:white; padding:12px 24px; border-radius:26px; font-family:'Poppins', sans-serif; font-size:13px; font-weight:bold; box-shadow:0 6px 20px rgba(0,0,0,0.3); z-index:9999999; text-align:center; max-width:92vw; border:1.5px solid #38bdf8;";
+    toast.innerHTML = "⏳ Menyiapkan Scanner LJK Sinkron...<br><span style='font-size:11px; font-weight:normal;'>Siswa: " + t.nama + "</span>";
     document.body.appendChild(toast);
 
     let worker = null;
@@ -1653,151 +2277,111 @@ window.prosesUploadLJK = async function(inputElem) {
         let soalArr = window.normalisasiSoalUjianCBT(paketData.soal);
         let bobot = window.hitungBobotIdealUjian(paketData, soalArr);
 
-        toast.innerHTML = "🖼️ Menganalisis Garis Tabel & Pencahayaan...<br><span style='font-size:11px; font-weight:normal;'>Mendeteksi kolom PG & Isian</span>";
-        let imgObj = await new Promise(function(resolve, reject) {
-            let reader = new FileReader();
-            reader.onload = function(ev) {
-                let im = new Image();
-                im.onload = function() { resolve(im); };
-                im.onerror = function() { reject(new Error("Gagal membaca file gambar.")); };
-                im.src = ev.target.result;
-            };
-            reader.onerror = function() { reject(new Error("Gagal membuka file.")); };
-            reader.readAsDataURL(file);
+        let pgIndices = [];
+        let isIndices = [];
+        soalArr.forEach(function(q, idx) {
+            if (q.type === 'PG' || q.type === 'PGK') pgIndices.push(idx);
+            else if (q.type === 'IS') isIndices.push(idx);
         });
 
-        let maxW = 1500;
-        let scaleImg = imgObj.naturalWidth > maxW ? (maxW / imgObj.naturalWidth) : 1;
-        let cw = Math.max(400, Math.round(imgObj.naturalWidth * scaleImg));
-        let ch = Math.max(400, Math.round(imgObj.naturalHeight * scaleImg));
+        let cfg = window.ambilKonfigLayoutLJKSinkron(barisPGKertas, barisISKertas);
+        let adaHalamanIS = cfg.pages.some(function(p, idx) { return Boolean(p.isBlock && filesPerPage[idx]); });
 
-        let mainCanv = document.createElement('canvas');
-        mainCanv.width = cw;
-        mainCanv.height = ch;
-        let mCtx = mainCanv.getContext('2d');
-        mCtx.drawImage(imgObj, 0, 0, cw, ch);
-
-        let rawRGBA = mCtx.getImageData(0, 0, cw, ch).data;
-        let gray = new Uint8Array(cw * ch);
-        for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
-            gray[i] = Math.round(0.299 * rawRGBA[p] + 0.587 * rawRGBA[p + 1] + 0.114 * rawRGBA[p + 2]);
-        }
-
-        let sat = window.buatIntegralImageGray(gray, cw, ch);
-        let bin = window.binarisasiAdaptifLJK(gray, sat, cw, ch, Math.max(14, Math.round(cw * 0.014)), 15);
-        let grid = window.deteksiGridLJK(bin, cw, ch);
-
-        let annotCanv = document.createElement('canvas');
-        annotCanv.width = cw;
-        annotCanv.height = ch;
-        let aCtx = annotCanv.getContext('2d');
-        aCtx.drawImage(mainCanv, 0, 0);
-
-        let adaIsianAtauEssay = soalArr.some(function(q) { return q.type === 'IS' || q.type === 'Essay'; });
-        if (adaIsianAtauEssay) {
+        // Siapkan Tesseract PSM 10 (Single Character) hanya jika ada halaman IS yang diunggah
+        if (adaHalamanIS && isIndices.length > 0) {
             if (!window.Tesseract && typeof window.pastikanMesinDokumenSiap === 'function') {
-                toast.innerHTML = "⏳ Memuat Mesin Tesseract Lokal...<br><span style='font-size:11px; font-weight:normal;'>Hanya sekali muat pada sesi ini</span>";
+                toast.innerHTML = "⏳ Memuat Mesin Pembaca Huruf (Tesseract)...<br><span style='font-size:11px; font-weight:normal;'>Hanya sekali muat di sesi ini</span>";
                 await window.pastikanMesinDokumenSiap('ocr');
             }
             if (window.Tesseract) {
                 worker = await window.Tesseract.createWorker('ind');
                 if (typeof worker.setParameters === 'function') {
-                    await worker.setParameters({ tessedit_pageseg_mode: '7' });
+                    await worker.setParameters({
+                        tessedit_pageseg_mode: '10',
+                        tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-'
+                    });
                 }
             }
         }
 
-        let totalNilai = 0;
-        let totalMax = 0;
-        let hasilDetail = [];
-        let pgRowCursor = 0;
-        let isRowCursor = 0;
-        let totalISCount = soalArr.filter(function(q) { return q.type === 'IS' || q.type === 'Essay'; }).length;
-        let isDiproses = 0;
+        let jawabanMapBySoalIdx = {};
+        let annotCanvases = [];
 
-        for (let idx = 0; idx < soalArr.length; idx++) {
-            let q = soalArr[idx];
-            let noSoal = idx + 1;
-            let ansSiswa = "";
-            let poin = 0;
-            let maxP = bobot[q.type] || 0;
-            let status = "Salah";
+        for (let pIdx = 0; pIdx < cfg.pages.length; pIdx++) {
+            let pageCfg = cfg.pages[pIdx];
+            let file = filesPerPage[pIdx];
+            if (!file) continue;
 
-            if (q.type === 'PG' || q.type === 'PGK') {
-                let det = window.deteksiSilangPGRow(bin, cw, ch, grid, pgRowCursor, q.type === 'PGK');
-                pgRowCursor++;
+            toast.innerHTML = "🖼️ Mendeteksi Grid LJK Halaman " + (pIdx + 1) + "...<br><span style='font-size:11px; font-weight:normal;'>Menyelaraskan baris &amp; kotak huruf</span>";
+            let img = await window.muatDanBinarisasiFotoLJK(file);
+            let bin = img.bin, cw = img.cw, ch = img.ch, aCtx = img.aCtx;
+            let isRect = Boolean(img.isRectified);
 
-                aCtx.strokeStyle = '#16a34a';
-                aCtx.lineWidth = 3;
-                (det.boxes || []).forEach(function(bx) {
-                    aCtx.strokeRect(bx.cx1, bx.cy1, bx.cx2 - bx.cx1, bx.cy2 - bx.cy1);
-                });
+            // 1. Proses PG pada halaman ini (wilayah dikunci rapat saat kalibrasi 4 sudut aktif agar tidak menyentuh IS)
+            let pgBlocks = [];
+            if (pageCfg.mode === 'split' && pageCfg.pgLeft) {
+                pgBlocks.push({ block: pageCfg.pgLeft, xMin: 0.012, xMax: isRect ? 0.278 : 0.32, minW: 0.14 });
+            } else if (pageCfg.mode === 'pg-single' && pageCfg.pgLeft) {
+                pgBlocks.push({ block: pageCfg.pgLeft, xMin: 0.012, xMax: 0.62, minW: 0.18 });
+            } else if (pageCfg.mode === 'pg-double') {
+                if (pageCfg.pgLeft) pgBlocks.push({ block: pageCfg.pgLeft, xMin: 0.012, xMax: 0.50, minW: 0.22 });
+                if (pageCfg.pgRight) pgBlocks.push({ block: pageCfg.pgRight, xMin: 0.49, xMax: 0.99, minW: 0.22 });
+            }
 
-                if (q.type === 'PG') {
-                    ansSiswa = det.jawaban || "-";
-                    let normKey = window.normalisasiKunciPGK(q.correct, q.options);
-                    if (ansSiswa !== "-" && normKey.length > 0 && ansSiswa === normKey[0]) {
-                        poin = maxP;
-                        status = "Benar";
-                    }
-                } else {
-                    let ansArr = Array.isArray(det.jawaban) ? det.jawaban : [];
-                    ansSiswa = ansArr.length > 0 ? ansArr.join(", ") : "-";
-                    if (window.apakahJawabanPGKBenar(ansArr, q.correct, q.options)) {
-                        poin = maxP;
-                        status = "Benar Sempurna";
-                    }
+            let pgRightBoundaryFrac = 0.275;
+            pgBlocks.forEach(function(pb) {
+                let tblPG = window.deteksiSatuTabelLJK(bin, cw, ch, pb.xMin, pb.xMax, pb.block.count, pb.minW, isRect);
+                tblPG.colPeaksV = window.cariPuncakProyeksi(tblPG.vProj, Math.max(0, tblPG.left - 8), Math.min(cw - 1, tblPG.right + 8), 0.35, Math.max(5, Math.round(tblPG.width * 0.08)));
+                pgRightBoundaryFrac = (tblPG.right / cw);
+
+                aCtx.strokeStyle = '#0284c7';
+                aCtx.lineWidth = 2;
+                aCtx.strokeRect(tblPG.left, tblPG.top, tblPG.width, tblPG.bottom - tblPG.top);
+
+                for (let r = 0; r < pb.block.count; r++) {
+                    let pgGlobalPos = (pb.block.start - 1) + r;
+                    if (pgGlobalPos >= pgIndices.length) break;
+                    let soalIdx = pgIndices[pgGlobalPos];
+                    let q = soalArr[soalIdx];
+                    let det = window.deteksiSilangPGRowV2(bin, cw, ch, tblPG, r, q.type === 'PGK');
+
+                    aCtx.strokeStyle = '#16a34a';
+                    aCtx.lineWidth = 2.8;
+                    (det.boxes || []).forEach(function(bx) {
+                        aCtx.strokeRect(bx.cx1, bx.cy1, bx.cx2 - bx.cx1, bx.cy2 - bx.cy1);
+                    });
+
+                    jawabanMapBySoalIdx[soalIdx] = det.jawaban;
                 }
-            } else {
-                isDiproses++;
-                toast.innerHTML = "🔍 Membaca Tulisan Tangan (" + isDiproses + "/" + totalISCount + ")...<br><span style='font-size:11px; font-weight:normal;'>Baris Isian #" + (isRowCursor + 1) + " • Yang buram otomatis dikosongkan</span>";
-                let prep = window.siapkanKanvasBarisIsian(gray, bin, cw, ch, grid, isRowCursor);
-                isRowCursor++;
+            });
 
-                if (prep.box) {
-                    aCtx.strokeStyle = prep.kosong ? 'rgba(148,163,184,0.45)' : '#f59e0b';
-                    aCtx.lineWidth = 2;
-                    aCtx.strokeRect(prep.box.x1, prep.box.y1, prep.box.x2 - prep.box.x1, prep.box.y2 - prep.box.y1);
-                }
+            // 2. Proses IS Kotak-Kotak Per Huruf pada halaman ini (jika ada)
+            if (pageCfg.isBlock) {
+                let isBlk = pageCfg.isBlock;
+                let isFull = (pageCfg.mode === 'is-full');
+                let jmlKotak = kotakPerBarisIS || isBlk.boxes || 20;
+                let isXMin = isFull ? 0.012 : (isRect ? 0.282 : Math.min(0.42, Math.max(0.22, pgRightBoundaryFrac + 0.006)));
+                let tblIS = window.deteksiSatuTabelLJK(bin, cw, ch, isXMin, 0.99, isBlk.count, isFull ? 0.55 : 0.45, isRect);
 
-                if (prep.kosong || !worker) {
-                    ansSiswa = "";
-                } else {
-                    let ocrRes = await worker.recognize(prep.canvas);
-                    let rawTxt = (ocrRes && ocrRes.data && ocrRes.data.text) ? ocrRes.data.text : "";
-                    let conf = (ocrRes && ocrRes.data && typeof ocrRes.data.confidence === 'number') ? ocrRes.data.confidence : 0;
-                    ansSiswa = window.bersihkanDanValidasiTeksOCRLJK(rawTxt, conf, q.correct);
-                }
+                let estBoxW = (tblIS.width * (isFull ? 0.94 : 0.93)) / jmlKotak;
+                tblIS.colPeaksV = window.cariPuncakProyeksi(tblIS.vProj, Math.max(0, tblIS.left - 8), Math.min(cw - 1, tblIS.right + 8), 0.30, Math.max(4, Math.round(estBoxW * 0.45)));
 
-                if (q.type === 'IS') {
-                    if (ansSiswa && window.cocokkanJawabanIsianLJK(ansSiswa, q.correct)) {
-                        poin = maxP;
-                        status = "Benar";
-                    } else {
-                        poin = 0;
-                        status = ansSiswa ? "Salah" : "Menunggu Guru";
-                    }
-                } else {
-                    poin = 0;
-                    status = "Menunggu Guru";
+                aCtx.strokeStyle = '#7c3aed';
+                aCtx.lineWidth = 2;
+                aCtx.strokeRect(tblIS.left, tblIS.top, tblIS.width, tblIS.bottom - tblIS.top);
+
+                for (let r = 0; r < isBlk.count; r++) {
+                    let isGlobalPos = (isBlk.start - (barisPGKertas + 1)) + r;
+                    if (isGlobalPos < 0 || isGlobalPos >= isIndices.length) continue;
+                    let soalIdx = isIndices[isGlobalPos];
+
+                    toast.innerHTML = "🔤 Membaca IS Kotak No. " + (isBlk.start + r) + " (" + (r + 1) + "/" + isBlk.count + ")...<br><span style='font-size:11px; font-weight:normal;'>Membaca satu per satu huruf kapital</span>";
+                    let teksIS = await window.bacaSatuBarisISKotakPerHuruf(bin, cw, ch, tblIS, r, jmlKotak, isFull, worker, aCtx);
+                    jawabanMapBySoalIdx[soalIdx] = teksIS;
                 }
             }
 
-            totalNilai += poin;
-            totalMax += maxP;
-            hasilDetail.push({
-                nomor: noSoal,
-                soal: q.question || "",
-                tipe: q.type,
-                kunci: q.correct || [],
-                jawabSiswa: ansSiswa,
-                jawabanSiswa: ansSiswa,
-                pembahasan: q.explanation || "Tidak ada pembahasan.",
-                poin: poin,
-                poinDidapat: poin,
-                maxPoin: maxP,
-                status: status
-            });
+            annotCanvases.push(img.annotCanv);
         }
 
         if (worker) {
@@ -1805,10 +2389,89 @@ window.prosesUploadLJK = async function(inputElem) {
             worker = null;
         }
 
-        let previewKey = safeKelas + "__" + safePaket + "__" + safeNama;
-        try {
-            window._ljkPreviewPhotoMap[previewKey] = annotCanv.toDataURL('image/jpeg', 0.72);
-        } catch (e) {}
+        // Hitung nilai & susun detail seluruh soal (PG + PGK + IS + Essay)
+        let totalNilai = 0;
+        let totalMax = 0;
+        let hasilDetail = [];
+
+        soalArr.forEach(function(q, idx) {
+            let noSoal = idx + 1;
+            let rawAns = jawabanMapBySoalIdx[idx];
+            let ansSiswa = '';
+            let poin = 0;
+            let maxP = bobot[q.type] || 0;
+            let status = 'Salah';
+
+            if (q.type === 'PG') {
+                ansSiswa = (typeof rawAns === 'string' && rawAns) ? rawAns : '-';
+                let normKey = window.normalisasiKunciPGK(q.correct, q.options);
+                if (ansSiswa !== '-' && normKey.length > 0 && ansSiswa === normKey[0]) {
+                    poin = maxP;
+                    status = 'Benar';
+                }
+            } else if (q.type === 'PGK') {
+                let ansArr = Array.isArray(rawAns) ? rawAns : [];
+                ansSiswa = ansArr.length > 0 ? ansArr.join(', ') : '-';
+                if (window.apakahJawabanPGKBenar(ansArr, q.correct, q.options)) {
+                    poin = maxP;
+                    status = 'Benar Sempurna';
+                }
+            } else if (q.type === 'IS') {
+                ansSiswa = (typeof rawAns === 'string') ? rawAns.trim() : '';
+                if (ansSiswa && window.cocokkanJawabanIsianLJK(ansSiswa, q.correct)) {
+                    poin = maxP;
+                    status = 'Benar';
+                } else {
+                    poin = 0;
+                    status = ansSiswa ? 'Salah' : 'Menunggu Guru';
+                }
+            } else {
+                ansSiswa = (typeof rawAns === 'string') ? rawAns.trim() : '';
+                poin = 0;
+                status = 'Menunggu Guru';
+            }
+
+            totalNilai += poin;
+            totalMax += maxP;
+            hasilDetail.push({
+                nomor: noSoal,
+                soal: q.question || '',
+                tipe: q.type,
+                kunci: q.correct || [],
+                jawabSiswa: ansSiswa,
+                jawabanSiswa: ansSiswa,
+                pembahasan: q.explanation || 'Tidak ada pembahasan.',
+                poin: poin,
+                poinDidapat: poin,
+                maxPoin: maxP,
+                status: status
+            });
+        });
+
+        // Gabungkan pratinjau anotasi (1 atau 2 halaman) agar bisa dilihat di jendela Koreksi
+        if (annotCanvases.length > 0) {
+            let previewKey = safeKelas + '__' + safePaket + '__' + safeNama;
+            try {
+                if (annotCanvases.length === 1) {
+                    window._ljkPreviewPhotoMap[previewKey] = annotCanvases[0].toDataURL('image/jpeg', 0.72);
+                } else {
+                    let maxW = annotCanvases.reduce(function(m, c) { return Math.max(m, c.width); }, 0);
+                    let sumH = annotCanvases.reduce(function(s, c) { return s + c.height + 12; }, 0);
+                    let comb = document.createElement('canvas');
+                    comb.width = maxW;
+                    comb.height = sumH;
+                    let cCtx = comb.getContext('2d');
+                    cCtx.fillStyle = '#0f172a';
+                    cCtx.fillRect(0, 0, maxW, sumH);
+                    let curY = 0;
+                    annotCanvases.forEach(function(c) {
+                        cCtx.drawImage(c, 0, curY);
+                        curY += c.height + 12;
+                    });
+                    window._ljkPreviewPhotoMap[previewKey] = comb.toDataURL('image/jpeg', 0.68);
+                }
+            } catch (e) {}
+        }
 
         let nilaiAkhirSkala = totalMax > 0 ? ((totalNilai / totalMax) * 100) : totalNilai;
         let payload = {
@@ -1830,18 +2493,19 @@ window.prosesUploadLJK = async function(inputElem) {
             window.adminRekapNilaiData[safeKelas][safePaket][safeNama] = payload;
 
             window.renderRekapNilai();
-            if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
-            if (typeof window.renderRemedialTabAdmin === "function") window.renderRemedialTabAdmin();
+            if (typeof window.renderLedgerSiswa === 'function') window.renderLedgerSiswa();
+            if (typeof window.renderRemedialTabAdmin === 'function') window.renderRemedialTabAdmin();
 
-            toast.style.background = "#27ae60";
-            toast.innerHTML = "✅ LJK Selesai Dipindai! Nilai Sementara: <b>" + payload.nilaiAkhir + "</b><br><span style='font-size:11px; font-weight:normal;'>Membuka Detail & Koreksi agar Anda bisa memeriksa/mengedit...</span>";
+            toast.style.background = '#16a34a';
+            toast.innerHTML = '✅ LJK Selesai Dipindai! Nilai Sementara: <b>' + payload.nilaiAkhir + '</b><br><span style="font-size:11px; font-weight:normal;">Membuka jendela Koreksi &amp; Pratinjau Foto LJK...</span>';
             setTimeout(function() { toast.remove(); }, 3200);
 
             window.tempKoreksiTarget = { kelas: t.kelas, paket: t.paket };
-            window.modeTampilanKoreksiPG = false;
+            window.modeTampilanKoreksiPG = (isIndices.length === 0);
+            window._tampilFotoLJKKoreksi = false;
             window.muatDataKoreksi(safeNama);
         }, function(err) {
-            throw new Error(err ? err.message : "Gagal menyimpan hasil scan ke server.");
+            throw new Error(err ? err.message : 'Gagal menyimpan hasil scan ke server.');
         });
 
     } catch (err) {
@@ -1849,10 +2513,28 @@ window.prosesUploadLJK = async function(inputElem) {
             try { await worker.terminate(); } catch (e) {}
         }
         console.error(err);
-        toast.style.background = "#c0392b";
-        toast.innerHTML = "❌ Gagal memindai LJK: " + (err ? err.message : "Error");
+        toast.style.background = '#c0392b';
+        toast.innerHTML = '❌ Gagal memindai LJK: ' + (err ? err.message : 'Error');
         setTimeout(function() { toast.remove(); }, 4200);
     }
+};
+
+// Fallback kompatibilitas jika input #input-file-ljk dipicu secara langsung
+window.prosesUploadLJK = function(inputElem) {
+    let file = inputElem && inputElem.files ? inputElem.files[0] : null;
+    if (inputElem) inputElem.value = '';
+    if (!file || !window.targetUploadLJK) return;
+
+    let t = window.targetUploadLJK;
+    let safePaket = window.sanitasiKeyRekapFirebase(t.paket);
+    let paketData = (window.adminBankUjianData && (window.adminBankUjianData[t.paket] || window.adminBankUjianData[safePaket])) || null;
+    let soalArr = (paketData && paketData.soal) ? window.normalisasiSoalUjianCBT(paketData.soal) : [];
+    let jmlPG = soalArr.filter(function(q) { return q.type === 'PG' || q.type === 'PGK'; }).length;
+    let jmlIS = soalArr.filter(function(q) { return q.type === 'IS'; }).length;
+    let cfg = window.ambilKonfigLayoutLJKSinkron(jmlPG, jmlIS);
+    let boxDef = (cfg.pages[0] && cfg.pages[0].isBlock) ? cfg.pages[0].isBlock.boxes : 16;
+
+    window.jalankanScanLJKSinkron([file], jmlPG, jmlIS, boxDef);
 };
 
 // =========================================================================
@@ -2099,7 +2781,9 @@ window.inisialisasiDetailKosongDariBankSoal = function() {
 
     let labelPaketTampil = t.data.paketAsli || t.paket;
     let safePkt = window.sanitasiKeyRekapFirebase(labelPaketTampil);
-    let bankData = (window.adminBankUjianData && (window.adminBankUjianData[t.paket] || window.adminBankUjianData[labelPaketTampil] || window.adminBankUjianData[safePkt])) || null;
+    let paketSoalAsal = (dataSiswa.isRemedial && dataSiswa.remedialDariPaket) ? dataSiswa.remedialDariPaket : labelPaketTampil;
+    let safePktAsal = window.sanitasiKeyRekapFirebase(paketSoalAsal);
+    let bankData = (window.adminBankUjianData && (window.adminBankUjianData[paketSoalAsal] || window.adminBankUjianData[safePktAsal] || window.adminBankUjianData[t.paket] || window.adminBankUjianData[labelPaketTampil] || window.adminBankUjianData[safePkt])) || null;
     if (!bankData || !bankData.soal) {
         return alert("⚠️ Bank Soal tidak ditemukan untuk paket ujian ini.");
     }
@@ -2424,9 +3108,9 @@ window.hitungSkorLiveKoreksi = function() {
     let t = window.tempKoreksiTarget;
     if (!t || !t.data) return;
 
-    let labelPaketAsli = t.data.paketAsli || t.paket;
+    let labelPaketAsli = (t.data.isRemedial && t.data.remedialDariPaket) ? t.data.remedialDariPaket : (t.data.paketAsli || t.paket);
     let safePkt = window.sanitasiKeyRekapFirebase(labelPaketAsli);
-    let bankData = (window.adminBankUjianData && (window.adminBankUjianData[t.paket] || window.adminBankUjianData[labelPaketAsli] || window.adminBankUjianData[safePkt])) || null;
+    let bankData = (window.adminBankUjianData && (window.adminBankUjianData[labelPaketAsli] || window.adminBankUjianData[safePkt] || window.adminBankUjianData[t.paket])) || null;
     let detailArr = t.data.detail || [];
     let bobotIdeal = window.hitungBobotIdealUjian(bankData, detailArr);
 
@@ -2497,7 +3181,9 @@ window.simpanKoreksiManual = function() {
     let safePkt = window.sanitasiKeyRekapFirebase(paketAsli);
     let safeNama = window.sanitasiKeyRekapFirebase(namaAsli);
 
-    let bankData = (window.adminBankUjianData && (window.adminBankUjianData[t.paket] || window.adminBankUjianData[safePkt] || window.adminBankUjianData[paketAsli])) || null;
+    let sumberSoalRem = (t.data.isRemedial && t.data.remedialDariPaket) ? t.data.remedialDariPaket : paketAsli;
+    let safeSumberRem = window.sanitasiKeyRekapFirebase(sumberSoalRem);
+    let bankData = (window.adminBankUjianData && (window.adminBankUjianData[sumberSoalRem] || window.adminBankUjianData[safeSumberRem] || window.adminBankUjianData[t.paket] || window.adminBankUjianData[safePkt] || window.adminBankUjianData[paketAsli])) || null;
     let updateDetail = (t.data.detail || []).slice();
     let bobotIdeal = window.hitungBobotIdealUjian(bankData, updateDetail);
 

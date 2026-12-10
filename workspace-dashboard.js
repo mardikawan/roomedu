@@ -1362,3 +1362,200 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 window.addEventListener('load', window.pasangPengalihanCatatanGuruKeWS);
+
+/* =========================================================================
+   SINKRONISASI PAUSE UJIAN (DASHBOARD + KONTROL UJIAN + LIVE MONITOR)
+   ========================================================================= */
+window.wsCariKodeUjianDariLiveMonitor = function() {
+    let aktifMap = window.adminUjianAktifData || {};
+    let keys = Object.keys(aktifMap);
+    if (keys.length === 0) return "";
+
+    let selEl = document.getElementById('monitor-pilih-paket') ||
+                document.getElementById('select-live-monitor-paket') ||
+                document.querySelector('#tab-ujian-monitor select');
+    let selVal = selEl ? String(selEl.value || '').trim() : '';
+
+    if (selVal) {
+        let lowSel = selVal.toLowerCase();
+        let cocok = keys.find(function(k) {
+            let u = aktifMap[k];
+            if (!u || !u.paket) return false;
+            let monKey = (typeof window.buatKeyPaketLiveMonitor === 'function')
+                ? window.buatKeyPaketLiveMonitor(u.paket, u.isRemedial)
+                : (u.isRemedial ? (u.paket + ' (Remedial)') : u.paket);
+            return k.toLowerCase() === lowSel ||
+                   String(u.paket).toLowerCase() === lowSel ||
+                   String(monKey).toLowerCase() === lowSel ||
+                   (lowSel.indexOf(String(u.paket).toLowerCase()) !== -1 && Boolean(u.isRemedial) === (lowSel.indexOf('remedial') !== -1));
+        });
+        if (cocok) return cocok;
+    }
+    return keys[0];
+};
+
+window.perbaruiBarPauseDiLiveMonitor = function() {
+    let tabMon = document.getElementById('tab-ujian-monitor');
+    if (!tabMon) return;
+
+    let bar = document.getElementById('ws-livemonitor-pause-bar');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'ws-livemonitor-pause-bar';
+        bar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:9px 12px; margin-bottom:10px; font-family:"Poppins",sans-serif;';
+        tabMon.insertBefore(bar, tabMon.firstChild);
+    }
+
+    let aktifMap = window.adminUjianAktifData || {};
+    let keys = Object.keys(aktifMap);
+    if (keys.length === 0) {
+        bar.style.display = 'none';
+        return;
+    }
+
+    bar.style.display = 'flex';
+    let kodeAktif = window.wsCariKodeUjianDariLiveMonitor();
+    let u = aktifMap[kodeAktif] || {};
+    let isPaused = Boolean(u.isPaused);
+    let safeKode = String(kodeAktif).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+    let optKodeHtml = keys.map(function(k) {
+        let item = aktifMap[k] || {};
+        let lbl = (item.paket || k) + (item.isRemedial ? ' [Remedial]' : '') + ' (' + k + ')' + (item.isPaused ? ' ⏸️' : ' 🔴');
+        return '<option value="' + window.wsDashEsc(k) + '"' + (k === kodeAktif ? ' selected' : '') + '>' + window.wsDashEsc(lbl) + '</option>';
+    }).join('');
+
+    bar.style.background = isPaused ? '#fffbeb' : '#f0fdf4';
+    bar.style.borderColor = isPaused ? '#f59e0b' : '#86efac';
+    bar.innerHTML =
+        '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1; min-width:200px;">' +
+            '<span style="font-size:12px; font-weight:800; color:' + (isPaused ? '#b45309' : '#15803d') + ';">' +
+                (isPaused ? '⏸️ STATUS: UJIAN DIJEDA (PAUSED)' : '🔴 STATUS: UJIAN BERJALAN') +
+            '</span>' +
+            (keys.length > 1
+                ? '<select id="ws-lm-pause-select" class="input-box" style="margin:0; width:auto; max-width:260px; padding:4px 8px; font-size:11.5px; font-weight:700;" onchange="window.wsSimpanPilihanPauseLM(this.value)">' + optKodeHtml + '</select>'
+                : '<span style="font-size:11.5px; font-weight:700; color:#334155;">• ' + window.wsDashEsc(u.paket || kodeAktif) + ' (Kode: <b>' + window.wsDashEsc(kodeAktif) + '</b>)</span>') +
+        '</div>' +
+        '<div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">' +
+            '<button type="button" onclick="window.togglePauseUjianAktif(\'' + safeKode + '\')" style="background:' + (isPaused ? '#16a34a' : '#f59e0b') + '; color:#ffffff; border:none; border-radius:7px; padding:6px 14px; font-size:12px; font-weight:800; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.15);">' +
+                (isPaused ? '▶️ Lanjutkan Ujian' : '⏸️ Pause Ujian') +
+            '</button>' +
+        '</div>';
+};
+
+window.wsSimpanPilihanPauseLM = function(kode) {
+    window._wsManualPauseKodeLM = kode;
+    let bar = document.getElementById('ws-livemonitor-pause-bar');
+    if (!bar || !window.adminUjianAktifData || !window.adminUjianAktifData[kode]) return;
+    let u = window.adminUjianAktifData[kode];
+    let isPaused = Boolean(u.isPaused);
+    let safeKode = String(kode).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    let btn = bar.querySelector('button');
+    let lbl = bar.querySelector('span');
+    bar.style.background = isPaused ? '#fffbeb' : '#f0fdf4';
+    bar.style.borderColor = isPaused ? '#f59e0b' : '#86efac';
+    if (lbl) {
+        lbl.style.color = isPaused ? '#b45309' : '#15803d';
+        lbl.innerText = isPaused ? '⏸️ STATUS: UJIAN DIJEDA (PAUSED)' : '🔴 STATUS: UJIAN BERJALAN';
+    }
+    if (btn) {
+        btn.style.background = isPaused ? '#16a34a' : '#f59e0b';
+        btn.innerText = isPaused ? '▶️ Lanjutkan Ujian' : '⏸️ Pause Ujian';
+        btn.setAttribute('onclick', "window.togglePauseUjianAktif('" + safeKode + "')");
+    }
+};
+
+window.sisipkanTombolPauseDiKontrolUjian = function() {
+    let cont = document.getElementById('container-ujian-aktif');
+    if (!cont || !window.adminUjianAktifData) return;
+
+    Object.keys(window.adminUjianAktifData).forEach(function(kode) {
+        let u = window.adminUjianAktifData[kode];
+        if (!u) return;
+        let isPaused = Boolean(u.isPaused);
+        let safeKode = kode.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        let btnEdit = cont.querySelector('button[onclick*="bukaEditUjianAktif(\'' + safeKode + '\')"]');
+        if (!btnEdit || !btnEdit.parentElement) return;
+
+        let wrap = btnEdit.parentElement;
+        let oldBtn = wrap.querySelector('.btn-ws-pause-kontrol');
+        if (oldBtn) oldBtn.remove();
+
+        let btnP = document.createElement('button');
+        btnP.type = 'button';
+        btnP.className = 'btn-ws-pause-kontrol';
+        btnP.style.cssText = 'background:' + (isPaused ? '#16a34a' : '#f59e0b') + '; color:#ffffff; border:none; padding:6px 11px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;';
+        btnP.innerText = isPaused ? '▶️ Lanjut' : '⏸️ Pause';
+        btnP.title = isPaused ? 'Lanjutkan sesi ujian ini' : 'Jeda sementara sesi ujian ini';
+        btnP.onclick = function() { window.togglePauseUjianAktif(kode); };
+        wrap.insertBefore(btnP, btnEdit);
+    });
+};
+
+(function sinkronkanMesinPauseUjianUniversal() {
+    let origTogglePause = (typeof window.togglePauseUjianAktif === 'function') ? window.togglePauseUjianAktif : null;
+
+    window.togglePauseUjianAktif = function(kode) {
+        if (!window.adminUjianAktifData || !window.adminUjianAktifData[kode]) return;
+        if (origTogglePause && origTogglePause !== window.togglePauseUjianAktif) {
+            try { origTogglePause(kode); } catch (e) {}
+        } else {
+            let u = window.adminUjianAktifData[kode];
+            u.isPaused = !Boolean(u.isPaused);
+            u.pausedAt = u.isPaused ? Date.now() : null;
+            if (typeof window.simpanUjianAktifKeDB === 'function') window.simpanUjianAktifKeDB();
+        }
+
+        if (typeof window.renderKontrolUjian === 'function') window.renderKontrolUjian();
+        window.sisipkanTombolPauseDiKontrolUjian();
+        window.perbaruiBarPauseDiLiveMonitor();
+        if (typeof window.renderDashboardWS === 'function') window.renderDashboardWS();
+    };
+
+    function pasangHookUIUjianPause() {
+        if (typeof window.renderKontrolUjian === 'function' && !window.renderKontrolUjian._pauseHooked) {
+            let origRK = window.renderKontrolUjian;
+            window.renderKontrolUjian = function() {
+                let r = origRK.apply(this, arguments);
+                window.sisipkanTombolPauseDiKontrolUjian();
+                window.perbaruiBarPauseDiLiveMonitor();
+                return r;
+            };
+            window.renderKontrolUjian._pauseHooked = true;
+        }
+        if (typeof window.muatDropdownLiveMonitor === 'function' && !window.muatDropdownLiveMonitor._pauseHooked) {
+            let origLM = window.muatDropdownLiveMonitor;
+            window.muatDropdownLiveMonitor = function() {
+                let r = origLM.apply(this, arguments);
+                window.perbaruiBarPauseDiLiveMonitor();
+                return r;
+            };
+            window.muatDropdownLiveMonitor._pauseHooked = true;
+        }
+        if (typeof window.bukaTabManajerUjian === 'function' && !window.bukaTabManajerUjian._pauseHooked) {
+            let origTab = window.bukaTabManajerUjian;
+            window.bukaTabManajerUjian = function() {
+                let r = origTab.apply(this, arguments);
+                setTimeout(function() {
+                    window.sisipkanTombolPauseDiKontrolUjian();
+                    window.perbaruiBarPauseDiLiveMonitor();
+                }, 40);
+                return r;
+            };
+            window.bukaTabManajerUjian._pauseHooked = true;
+        }
+        let tabMon = document.getElementById('tab-ujian-monitor');
+        if (tabMon && !tabMon.getAttribute('data-pause-bound')) {
+            tabMon.setAttribute('data-pause-bound', '1');
+            tabMon.addEventListener('change', function(e) {
+                if (e.target && e.target.id !== 'ws-lm-pause-select') {
+                    setTimeout(window.perbaruiBarPauseDiLiveMonitor, 40);
+                }
+            });
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', pasangHookUIUjianPause);
+    window.addEventListener('load', pasangHookUIUjianPause);
+    setTimeout(pasangHookUIUjianPause, 300);
+})();

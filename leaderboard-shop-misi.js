@@ -1991,6 +1991,89 @@ window.catatProgresMisiHarian = function(idMisi, tambahJumlah, skipSave) {
     }
 };
 
+window.MISI_CASTLE_TH3_REWARD_COIN = 500000;
+
+window.ambilLevelTownHallSiswa = function(lb) {
+    let cd = lb && lb.myWorldData && lb.myWorldData.castleData;
+    if (!cd) return 0;
+    let bList = Array.isArray(cd.buildings) ? cd.buildings : (cd.buildings ? Object.values(cd.buildings).filter(Boolean) : []);
+    let thB = bList.find(function(b) { return b && b.type === "town_hall"; });
+    let lvB = thB ? (Number(thB.level) || 0) : 0;
+    return Math.max(lvB, Number(cd.thLevel) || 0);
+};
+
+window.ambilStatusMisiCastleTh3 = function() {
+    let stat = sessionStorage.getItem("statusLogin");
+    let rawU = sessionStorage.getItem("username") || "";
+    let cleanKey = window.normalisasiUsernameSiswa ? window.normalisasiUsernameSiswa(rawU) : rawU.trim().toLowerCase();
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
+    let lsKey = "mc_misi_th3_claimed_" + guru + "_" + cleanKey;
+
+    let lb = (stat === "siswa" && cleanKey && window.leaderboardSiswaData) ? window.leaderboardSiswaData[cleanKey] : null;
+    let thLv = window.ambilLevelTownHallSiswa(lb);
+    let localClaimed = false;
+    try { localClaimed = localStorage.getItem(lsKey) === "1"; } catch (e) {}
+
+    let claimed = Boolean(
+        localClaimed ||
+        (lb && lb.misiHarian && lb.misiHarian.claimedCastleTh3) ||
+        (lb && lb.myWorldData && lb.myWorldData.castleData && lb.myWorldData.castleData.claimedMissionTh3)
+    );
+
+    if (stat === "admin") {
+        let admLb = (typeof window.pastikanDataV9Expansion === "function") ? window.pastikanDataV9Expansion(rawU) : null;
+        return { isPreviewAdmin: true, thLv: Math.max(1, window.ambilLevelTownHallSiswa(admLb)), targetTh: 3, claimed: false, ready: false };
+    }
+
+    return {
+        isPreviewAdmin: false,
+        thLv: thLv,
+        targetTh: 3,
+        claimed: claimed,
+        ready: (!claimed && thLv >= 3),
+        cleanKey: cleanKey,
+        lsKey: lsKey
+    };
+};
+
+window.klaimMisiCastleTh3 = function() {
+    let st = window.ambilStatusMisiCastleTh3();
+    if (st.isPreviewAdmin) return alert("ℹ️ Mode Pratinjau Admin: Klaim hadiah 500.000 Coin hanya aktif untuk akun Siswa.");
+    if (st.claimed) return alert("✅ Hadiah Misi Capai TH 3 (500.000 Coin) sudah pernah kamu klaim.");
+    if (st.thLv < st.targetTh) return alert("🏰 Town Hall kamu masih Lv." + st.thLv + ". Upgrade Town Hall di My Castle sampai Lv.3 untuk klaim 500.000 Coin!");
+
+    let lb = window.sinkronkanObjekDualXPDanCoin(st.cleanKey, false);
+    if (!lb) return;
+    if (!lb.misiHarian) window.ambilAtauInisialisasiMisiSiswa(false);
+    if (lb.misiHarian) lb.misiHarian.claimedCastleTh3 = true;
+    if (lb.myWorldData && lb.myWorldData.castleData) {
+        lb.myWorldData.castleData.claimedMissionTh3 = true;
+    }
+    try { localStorage.setItem(st.lsKey, "1"); } catch (e) {}
+
+    window.beriHadiahXPdanCoinTerpisah(
+        0,
+        window.MISI_CASTLE_TH3_REWARD_COIN,
+        "misi_castle_th3",
+        "🏰 Misi Spesial My Castle: Capai Town Hall Lv.3"
+    );
+
+    if (typeof window.simpanCastleDataAman === "function") window.simpanCastleDataAman(lb);
+    if (typeof window.perbaruiBadgeMyWorld === "function") window.perbaruiBadgeMyWorld();
+    window.perbaruiBadgeTombolMisiHarian();
+    window.segarkanUIMisiDanStreakSemuaTempat();
+    if (window.isMyCastleModalOpen && !window._castleBattle && typeof window.renderMyCastleUI === "function") {
+        window.renderMyCastleUI(true);
+    }
+
+    if (typeof window.mainkanSuaraWorld === "function") window.mainkanSuaraWorld("levelup");
+    if (typeof window.tampilkanBadgeHadiahKuis === "function") {
+        window.tampilkanBadgeHadiahKuis(null, "🎉 Selamat! Misi Capai TH 3 selesai: +🪙 500.000 Coin masuk ke saldo!");
+    } else {
+        alert("🎉 Selamat! Kamu mendapat +🪙 500.000 Coin dari Misi Capai TH 3!");
+    }
+};
+
 window.hitungJumlahHadiahMisiSiapKlaim = function(m) {
     if (!m) return 0;
     let siap = 0;
@@ -2005,6 +2088,7 @@ window.hitungJumlahHadiahMisiSiapKlaim = function(m) {
 
     if (selesaiSemua && !m.claimed.all) siap++;
     siap += window.ambilDaftarMilestoneSiapKlaim(m).length;
+    if (window.ambilStatusMisiCastleTh3().ready) siap++;
     return siap;
 };
 
@@ -2288,9 +2372,34 @@ window.bangunHTMLPanelStreakDanMisi = function(m, isCompactProfil) {
         ? '<div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:7px 10px; border-radius:8px; font-size:11px; font-weight:700; margin-bottom:10px;">👁️ Mode Pratinjau Admin (Klaim hadiah hanya aktif untuk akun Siswa).</div>'
         : '';
 
+    let stTh3 = window.ambilStatusMisiCastleTh3();
+    let pctTh3 = Math.min(100, Math.round((Math.min(stTh3.thLv, stTh3.targetTh) / stTh3.targetTh) * 100));
+    let btnTh3Html = stTh3.claimed
+        ? '<button type="button" class="misi-btn-claimed" disabled>✓ Diklaim</button>'
+        : (stTh3.ready
+            ? '<button type="button" class="misi-btn-claim" onclick="window.klaimMisiCastleTh3()">🎁 Klaim</button>'
+            : '<button type="button" class="misi-btn-go" onclick="window.tutupModal(\'modal-misi-harian\'); window.tutupModal(\'modal-profil-siswa\'); if(typeof window.bukaModalMyCastle===\'function\') window.bukaModalMyCastle();">My Castle ➔</button>');
+
+    let misiTh3Html =
+        '<div style="font-size:11.5px; font-weight:800; color:#6d28d9; margin:6px 0 6px 2px;">🏰 Misi Spesial My Castle (1× Klaim)</div>' +
+        '<div class="misi-item-card ' + (stTh3.ready ? 'ready-claim' : '') + '" style="border:2px solid ' + (stTh3.ready ? '#22c55e' : '#c084fc') + '; margin-bottom:12px; background:linear-gradient(135deg,#faf5ff,#fffbeb);">' +
+            '<div class="misi-item-icon">🏰</div>' +
+            '<div class="misi-item-main">' +
+                '<div class="misi-item-title">Capai Town Hall (TH) Level 3</div>' +
+                '<div class="misi-item-desc">Bangun &amp; tingkatkan Town Hall di My Castle hingga mencapai Lv.3!</div>' +
+                '<div class="misi-progress-row">' +
+                    '<div class="misi-progress-track"><div class="misi-progress-fill" style="width:' + pctTh3 + '%; background:#9333ea;"></div></div>' +
+                    '<span class="misi-progress-num">TH ' + Math.min(stTh3.thLv, 3) + '/3</span>' +
+                '</div>' +
+                '<div class="misi-reward-tag">Hadiah: <b style="color:#b45309;">+🪙 500.000 Coin</b></div>' +
+            '</div>' +
+            '<div class="misi-item-action">' + btnTh3Html + '</div>' +
+        '</div>';
+
     return infoPreview +
         heroHtml +
         milestoneBoxHtml +
+        misiTh3Html +
         '<div style="font-size:11.5px; font-weight:800; color:#0b3954; margin:6px 0 6px 2px;">📚 Misi Belajar Harian</div>' +
         '<div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">' + belajarHtml + '</div>' +
         '<div style="font-size:11.5px; font-weight:800; color:#0f766e; margin:6px 0 6px 2px;">🌍 Misi Harian My World</div>' +

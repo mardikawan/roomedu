@@ -1,6 +1,9 @@
 /* =========================================================================
    MODUL RUANG EKSTRAKURIKULER (RENCANA MINGGUAN, ANGGOTA, KEHADIRAN, & UJIAN)
-   Penyimpanan terpisah penuh di node Firebase: data_guru/<guru>/admin_ekskul_data
+   - Penyimpanan terpisah: data_guru/<guru>/admin_ekskul_data
+   - Cetak PDF Resmi (Kop SMAS Bodhi Dharma Batam + Kepala Sekolah Widiya Atmaja, S.Ag)
+     untuk Rencana Mingguan, Daftar Anggota, Rekap Kehadiran, & Daftar Nilai
+   - Ledger Nilai Multi-Kolom: Input Manual + Auto-Sync Hasil Ujian CBT Ekskul
    ========================================================================= */
 
 window.adminEkskulData = window.adminEkskulData || {};
@@ -39,6 +42,7 @@ window.normalisasiSatuObjekEkskul = function(id, raw) {
     let rencanaArr = Array.isArray(obj.rencana) ? obj.rencana : Object.values(obj.rencana || {});
     let anggotaArr = Array.isArray(obj.anggota) ? obj.anggota : Object.values(obj.anggota || {});
     let pertemuanArr = Array.isArray(obj.pertemuan) ? obj.pertemuan : Object.values(obj.pertemuan || {});
+    let kolomNilaiArr = Array.isArray(obj.kolomNilai) ? obj.kolomNilai : Object.values(obj.kolomNilai || {});
 
     return {
         id: obj.id || id,
@@ -49,10 +53,61 @@ window.normalisasiSatuObjekEkskul = function(id, raw) {
         rencana: rencanaArr.filter(Boolean),
         anggota: anggotaArr.filter(Boolean),
         pertemuan: pertemuanArr.filter(Boolean),
+        kolomNilai: kolomNilaiArr.filter(Boolean),
         absensi: (obj.absensi && typeof obj.absensi === 'object') ? obj.absensi : {},
         ujianAktif: (obj.ujianAktif && typeof obj.ujianAktif === 'object') ? obj.ujianAktif : {},
         rekapNilai: (obj.rekapNilai && typeof obj.rekapNilai === 'object') ? obj.rekapNilai : {}
     };
+};
+
+// KOP SURAT RESMI SMAS BODHI DHARMA BATAM (SAMA DENGAN PRINT SOAL)
+window.bangunKopSuratEkskulSBD = function() {
+    return '<div class="kop-halaman-1">' +
+        '<table style="width:100%; border-collapse:collapse; border-bottom:3px solid #000; margin-bottom:2pt;">' +
+           '<tr>' +
+              '<td style="width:15%; text-align:center; vertical-align:middle; padding-bottom:5pt; border:none;">' +
+                 '<img src="https://lh3.googleusercontent.com/d/1lxMkCHRQ4uDmeuGUZ4kay_PW8GJU28KE" referrerpolicy="no-referrer" onload="this.dataset.done=\'1\'" onerror="var s=Number(this.dataset.fb||0);if(s===0){this.dataset.fb=1;this.src=\'https://drive.google.com/thumbnail?id=1lxMkCHRQ4uDmeuGUZ4kay_PW8GJU28KE&sz=w400\';}else if(s===1){this.dataset.fb=2;this.src=\'https://lh3.googleusercontent.com/d/1lxMkCHRQ4uDmeuGUZ4kay_PW8GJU28KE=w400\';}else{this.dataset.done=\'1\';}" style="width:110px; height:auto;">' +
+              '</td>' +
+              '<td style="width:85%; text-align:center; vertical-align:middle; line-height:1.2; padding-bottom:5pt; border:none;">' +
+                 '<div style="font-size:12pt; font-weight:bold; color:#000080; margin-bottom:2pt; font-family:\'Times New Roman\',Times,serif;">Yayasan Buddhayana Batam</div>' +
+                 '<div style="font-size:16pt; font-weight:bold; color:#000080; margin-bottom:2pt; font-family:\'Times New Roman\',Times,serif;">SMAS BODHI DHARMA BATAM</div>' +
+                 '<div style="font-size:14pt; font-weight:bold; color:#cc0000; font-family:\'KaiTi\', \'SimSun\', serif; margin-bottom:2pt;">菩 提 达 摩 学 校</div>' +
+                 '<div style="font-size:9pt; color:#000; font-family:\'Times New Roman\',Times,serif;">NPSN : 69900648<br>TERAKREDITASI A<br>Email : smabodhidharmabatam@gmail.com</div>' +
+                 '<div style="font-size:8pt; color:#000; font-family:\'Times New Roman\',Times,serif;">Komp. Limindo Trade Centre, Kel. Taman Baloi Kec. Batam Kota, Kota Batam - Telp. (0778) 416 7266, 4167436</div>' +
+              '</td>' +
+           '</tr>' +
+        '</table>' +
+        '<div style="border-top:1px solid #000; width:100%; height:1px; margin-bottom:12pt;"></div>' +
+    '</div>';
+};
+
+window.bukaJendelaCetakEkskul = function(docHtml) {
+    let win = window.open('', '_blank', 'width=980,height=740');
+    if (!win) return alert('⚠️ Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF.');
+    win.document.open();
+    win.document.write(docHtml);
+    win.document.close();
+
+    let sudahPrint = false;
+    let mulaiMs = Date.now();
+    let jalankanPrint = function() {
+        if (sudahPrint) return;
+        sudahPrint = true;
+        win.focus();
+        setTimeout(function() { win.print(); }, 350);
+    };
+
+    let cekGambar = setInterval(function() {
+        if (win.closed) { clearInterval(cekGambar); return; }
+        let imgs = Array.from(win.document.querySelectorAll('img'));
+        let semuaSiap = imgs.every(function(im) {
+            return (im.complete && im.naturalWidth > 0) || im.dataset.done === '1';
+        });
+        if (semuaSiap || (Date.now() - mulaiMs) >= 4000) {
+            clearInterval(cekGambar);
+            jalankanPrint();
+        }
+    }, 120);
 };
 
 window.pastikanDataEkskulSiap = function() {
@@ -60,7 +115,6 @@ window.pastikanDataEkskulSiap = function() {
         window.adminEkskulData = {};
     }
 
-    // Muat cadangan lokal jika memori masih kosong
     if (Object.keys(window.adminEkskulData).length === 0) {
         try {
             let rawLocal = localStorage.getItem(window.ekskulCacheLocalKey());
@@ -73,13 +127,11 @@ window.pastikanDataEkskulSiap = function() {
         } catch (e) {}
     }
 
-    // Normalisasi seluruh ekskul agar aman terhadap array kosong Firebase
     let keys = Object.keys(window.adminEkskulData);
     keys.forEach(function(k) {
         window.adminEkskulData[k] = window.normalisasiSatuObjekEkskul(k, window.adminEkskulData[k]);
     });
 
-    // Jika benar-benar belum ada ekskul, siapkan 1 ruang default siap pakai
     if (Object.keys(window.adminEkskulData).length === 0) {
         let defId = 'ekskul_utama';
         window.adminEkskulData[defId] = window.normalisasiSatuObjekEkskul(defId, {
@@ -307,16 +359,12 @@ window.renderTabEkskulAktif = function() {
     } else if (window.ekskulTabAktif === 'tab-ekskul-absensi') {
         window.renderTabAbsensiEkskul();
     } else if (window.ekskulTabAktif === 'tab-ekskul-ujian') {
-        if (typeof window.renderTabUjianEkskul === 'function') {
-            window.renderTabUjianEkskul();
-        } else {
-            window.renderPlaceholderUjianEkskul();
-        }
+        window.renderTabUjianEkskul();
     }
 };
 
 // =========================================================================
-// 2. TAB 1: RENCANA MINGGUAN EKSTRAKURIKULER + CETAK PDF & EXPORT EXCEL
+// 2. TAB 1: RENCANA MINGGUAN EKSTRAKURIKULER + CETAK PDF RESMI
 // =========================================================================
 window.simpanInfoHeaderEkskul = function(field, val) {
     let ek = window.ambilEkskulAktif();
@@ -499,6 +547,7 @@ window.cetakRencanaMingguanEkskul = function() {
     let jadwal = ek.jadwalRutin || '-';
     let sem = ek.semester || '-';
     let tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    let footerEsc = String('Rencana Mingguan Ekstrakurikuler ' + ek.nama).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
     let rows = ek.rencana.map(function(item, i) {
         return '<tr>' +
@@ -511,41 +560,35 @@ window.cetakRencanaMingguanEkskul = function() {
         '</tr>';
     }).join('');
 
-    let win = window.open('', '_blank', 'width=960,height=720');
-    if (!win) {
-        return alert('⚠️ Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF.');
-    }
-
     let docHtml =
-        '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8">' +
+        '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="referrer" content="no-referrer">' +
         '<title>Rencana Mingguan - ' + window.ekskulEscHtml(ek.nama) + '</title>' +
         '<style>' +
-            '@page { size: A4 portrait; margin: 16mm 14mm; }' +
-            'body { font-family: "Times New Roman", Georgia, serif; color: #111; margin: 0; font-size: 11.5pt; line-height: 1.4; }' +
-            '.kop { text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 14px; }' +
-            '.kop h2 { margin: 0; font-size: 15pt; letter-spacing: 0.4px; }' +
-            '.kop p { margin: 3px 0 0 0; font-size: 10.5pt; }' +
-            '.judul { text-align: center; margin: 12px 0 14px 0; }' +
+            '@page { size: A4 portrait; margin: 14mm 14mm 18mm 14mm; ' +
+                '@bottom-left { content: "' + footerEsc + '"; font-family: "Times New Roman", serif; font-size: 9pt; color: #475569; border-top: 1px solid #cbd5e1; padding-top: 3pt; vertical-align: top; } ' +
+                '@bottom-right { content: "Hal. " counter(page) " / " counter(pages); font-family: "Times New Roman", serif; font-size: 9pt; font-weight: bold; color: #0b3954; border-top: 1px solid #cbd5e1; padding-top: 3pt; vertical-align: top; } ' +
+            '}' +
+            '* { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }' +
+            'body { font-family: "Times New Roman", Georgia, serif; color: #111; margin: 0; font-size: 11pt; line-height: 1.4; }' +
+            '.judul { text-align: center; margin: 10px 0 12px 0; }' +
             '.judul h3 { margin: 0; font-size: 13pt; text-transform: uppercase; text-decoration: underline; }' +
-            '.meta { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11pt; }' +
-            '.meta td { padding: 3px 6px; vertical-align: top; }' +
+            '.meta { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10.5pt; }' +
+            '.meta td { padding: 2.5px 6px; vertical-align: top; }' +
             'table.data { width: 100%; border-collapse: collapse; font-size: 10.5pt; }' +
+            'table.data thead { display: table-header-group; }' +
             'table.data th, table.data td { border: 1px solid #000; padding: 6px 8px; vertical-align: top; }' +
             'table.data th { background: #e8f4f8; text-align: center; font-weight: bold; }' +
             'table.data tr { page-break-inside: avoid; }' +
-            '.ttd-grid { display: flex; justify-content: space-between; margin-top: 32px; page-break-inside: avoid; }' +
+            '.ttd-grid { display: flex; justify-content: space-between; margin-top: 28px; page-break-inside: avoid; }' +
             '.ttd-box { width: 42%; text-align: center; }' +
-            '.ttd-space { height: 64px; }' +
-            '@media print { .no-print { display: none; } }' +
+            '.ttd-space { height: 60px; }' +
+            '@media print { .no-print { display: none !important; } }' +
         '</style></head><body>' +
-        '<div class="no-print" style="background:#060608; color:#00E1FF; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; font-family:sans-serif; font-size:13px;">' +
+        '<div class="no-print" style="background:#060608; color:#00E1FF; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; font-family:sans-serif; font-size:13px; margin-bottom:12px;">' +
             '<span><b>Pratinjau Cetak Rencana Mingguan</b> — Pilih "Save as PDF" pada jendela cetak.</span>' +
             '<button onclick="window.print()" style="background:#00E1FF; color:#060608; border:none; border-radius:20px; padding:7px 18px; font-weight:bold; cursor:pointer;">🖨️ Cetak / Simpan PDF</button>' +
         '</div>' +
-        '<div class="kop">' +
-            '<h2>PROGRAM KEGIATAN EKSTRAKURIKULER</h2>' +
-            '<p>SMAS BODHI DHARMA BATAM</p>' +
-        '</div>' +
+        window.bangunKopSuratEkskulSBD() +
         '<div class="judul"><h3>RENCANA MINGGUAN KEGIATAN EKSTRAKURIKULER</h3></div>' +
         '<table class="meta">' +
             '<tr><td style="width:170px;"><b>Nama Ekstrakurikuler</b></td><td style="width:12px;">:</td><td>' + window.ekskulEscHtml(ek.nama) + '</td></tr>' +
@@ -565,42 +608,16 @@ window.cetakRencanaMingguanEkskul = function() {
             '<tbody>' + rows + '</tbody>' +
         '</table>' +
         '<div class="ttd-grid">' +
-            '<div class="ttd-box"><div>Mengetahui,</div><div>Kepala Sekolah / Wakasek Kesiswaan</div><div class="ttd-space"></div><div><b>( ........................................ )</b></div></div>' +
+            '<div class="ttd-box"><div>Mengetahui,</div><div>Kepala Sekolah</div><div class="ttd-space"></div><div><b>Widiya Atmaja, S.Ag</b></div></div>' +
             '<div class="ttd-box"><div>Batam, ' + window.ekskulEscHtml(tglCetak) + '</div><div>Pembina Ekstrakurikuler</div><div class="ttd-space"></div><div><b>' + window.ekskulEscHtml(pembina) + '</b></div></div>' +
         '</div>' +
         '</body></html>';
 
-    win.document.open();
-    win.document.write(docHtml);
-    win.document.close();
-    setTimeout(function() { win.print(); }, 350);
-};
-
-window.exportExcelRencanaEkskul = function() {
-    let ek = window.ambilEkskulAktif();
-    if (!ek || ek.rencana.length === 0) return alert('⚠️ Belum ada data rencana mingguan untuk diekspor.');
-
-    let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,sans-serif;font-size:12px;}th,td{border:1px solid #000;padding:6px;}th{background:#2370A1;color:#fff;}</style></head><body>';
-    html += '<h3>Rencana Mingguan Ekstrakurikuler: ' + window.ekskulEscHtml(ek.nama) + '</h3>';
-    html += '<p>Pembina: ' + window.ekskulEscHtml(ek.pembina || '-') + ' | Jadwal: ' + window.ekskulEscHtml(ek.jadwalRutin || '-') + '</p>';
-    html += '<table><thead><tr><th>No</th><th>Minggu</th><th>Tanggal</th><th>Topik / Materi</th><th>Aktivitas & Target</th><th>Alat / Keterangan</th></tr></thead><tbody>';
-    ek.rencana.forEach(function(item, idx) {
-        html += '<tr><td>' + (idx + 1) + '</td><td>' + window.ekskulEscHtml(item.minggu || '') + '</td><td>' + window.ekskulEscHtml(item.tanggal || '') + '</td><td>' + window.ekskulEscHtml(item.materi || '') + '</td><td>' + window.ekskulEscHtml(item.aktivitas || '') + '</td><td>' + window.ekskulEscHtml(item.keterangan || '') + '</td></tr>';
-    });
-    html += '</tbody></table></body></html>';
-
-    let blob = new Blob([html], { type: 'application/vnd.ms-excel' });
-    let url = URL.createObjectURL(blob);
-    let a = document.createElement('a');
-    a.href = url;
-    a.download = 'Rencana_Ekskul_' + String(ek.nama || 'Ekskul').replace(/\s+/g, '_') + '.xls';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    window.bukaJendelaCetakEkskul(docHtml);
 };
 
 // =========================================================================
-// 3. TAB 2: PEMILIHAN ANGGOTA EKSTRAKURIKULER (CENTANG DARI SEMUA SISWA)
+// 3. TAB 2: PEMILIHAN ANGGOTA EKSTRAKURIKULER + CETAK PDF RESMI
 // =========================================================================
 window.buatKeyAnggotaEkskul = function(kelas, nama) {
     let sK = (typeof window.sanitasiKeyRekapFirebase === 'function') ? window.sanitasiKeyRekapFirebase(kelas) : String(kelas || '').trim();
@@ -684,7 +701,8 @@ window.renderTabAnggotaEkskul = function() {
             '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                 '<button type="button" class="aws-quick-btn" onclick="window.centangMassalAnggotaEkskul(true)">☑️ Centang Semua (Filter)</button>' +
                 '<button type="button" class="aws-quick-btn is-danger-soft" onclick="window.centangMassalAnggotaEkskul(false)">⬜ Lepas Semua (Filter)</button>' +
-                '<button type="button" class="aws-quick-btn is-primary" onclick="window.exportExcelAnggotaEkskul()">📥 Export Anggota</button>' +
+                '<button type="button" class="aws-quick-btn is-primary" onclick="window.cetakAnggotaEkskul()">🖨️ Cetak PDF Anggota</button>' +
+                '<button type="button" class="aws-quick-btn" onclick="window.exportExcelAnggotaEkskul()">📥 Export Excel</button>' +
             '</div>' +
         '</div>' +
 
@@ -773,30 +791,84 @@ window.centangMassalAnggotaEkskul = function(jadikanMasuk) {
     window.renderTabAnggotaEkskul();
 };
 
-window.exportExcelAnggotaEkskul = function() {
+window.cetakAnggotaEkskul = function() {
     let ek = window.ambilEkskulAktif();
-    if (!ek || ek.anggota.length === 0) return alert('⚠️ Belum ada anggota ekstrakurikuler yang dipilih.');
+    if (!ek || ek.anggota.length === 0) {
+        return alert('⚠️ Belum ada anggota ekstrakurikuler yang terdaftar untuk dicetak.');
+    }
 
-    let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,sans-serif;font-size:12px;}th,td{border:1px solid #000;padding:6px;}th{background:#2370A1;color:#fff;}</style></head><body>';
-    html += '<h3>Daftar Anggota Ekstrakurikuler: ' + window.ekskulEscHtml(ek.nama) + '</h3>';
-    html += '<table><thead><tr><th>No</th><th>Nama Siswa</th><th>Kelas</th></tr></thead><tbody>';
-    ek.anggota.forEach(function(a, idx) {
-        html += '<tr><td>' + (idx + 1) + '</td><td>' + window.ekskulEscHtml(a.nama) + '</td><td>' + window.ekskulEscHtml(a.kelas) + '</td></tr>';
-    });
-    html += '</tbody></table></body></html>';
+    let pembina = ek.pembina || '........................................';
+    let jadwal = ek.jadwalRutin || '-';
+    let sem = ek.semester || '-';
+    let tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    let footerEsc = String('Daftar Anggota Ekstrakurikuler ' + ek.nama).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
-    let blob = new Blob([html], { type: 'application/vnd.ms-excel' });
-    let url = URL.createObjectURL(blob);
-    let a = document.createElement('a');
-    a.href = url;
-    a.download = 'Anggota_Ekskul_' + String(ek.nama || 'Ekskul').replace(/\s+/g, '_') + '.xls';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    let rows = ek.anggota.map(function(a, idx) {
+        return '<tr>' +
+            '<td style="text-align:center;">' + (idx + 1) + '</td>' +
+            '<td>' + window.ekskulEscHtml(a.nama) + '</td>' +
+            '<td style="text-align:center;">' + window.ekskulEscHtml(a.kelas) + '</td>' +
+            '<td>&nbsp;</td>' +
+        '</tr>';
+    }).join('');
+
+    let docHtml =
+        '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="referrer" content="no-referrer">' +
+        '<title>Daftar Anggota - ' + window.ekskulEscHtml(ek.nama) + '</title>' +
+        '<style>' +
+            '@page { size: A4 portrait; margin: 14mm 14mm 18mm 14mm; ' +
+                '@bottom-left { content: "' + footerEsc + '"; font-family: "Times New Roman", serif; font-size: 9pt; color: #475569; border-top: 1px solid #cbd5e1; padding-top: 3pt; vertical-align: top; } ' +
+                '@bottom-right { content: "Hal. " counter(page) " / " counter(pages); font-family: "Times New Roman", serif; font-size: 9pt; font-weight: bold; color: #0b3954; border-top: 1px solid #cbd5e1; padding-top: 3pt; vertical-align: top; } ' +
+            '}' +
+            '* { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }' +
+            'body { font-family: "Times New Roman", Georgia, serif; color: #111; margin: 0; font-size: 11pt; line-height: 1.4; }' +
+            '.judul { text-align: center; margin: 8px 0 12px 0; }' +
+            '.judul h3 { margin: 0; font-size: 13pt; text-transform: uppercase; text-decoration: underline; }' +
+            '.meta { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10.5pt; }' +
+            '.meta td { padding: 2.5px 6px; vertical-align: top; }' +
+            'table.data { width: 100%; border-collapse: collapse; font-size: 10.5pt; }' +
+            'table.data thead { display: table-header-group; }' +
+            'table.data th, table.data td { border: 1px solid #000; padding: 5.5px 8px; vertical-align: middle; }' +
+            'table.data th { background: #e8f4f8; text-align: center; font-weight: bold; }' +
+            'table.data tbody tr:nth-child(even) { background: #f8fafc; }' +
+            'table.data tr { page-break-inside: avoid; }' +
+            '.ttd-grid { display: flex; justify-content: space-between; margin-top: 28px; page-break-inside: avoid; }' +
+            '.ttd-box { width: 42%; text-align: center; }' +
+            '.ttd-space { height: 60px; }' +
+            '@media print { .no-print { display: none !important; } }' +
+        '</style></head><body>' +
+        '<div class="no-print" style="background:#060608; color:#00E1FF; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; font-family:sans-serif; font-size:13px; margin-bottom:12px;">' +
+            '<span><b>Pratinjau Cetak Daftar Anggota</b> — Pilih "Save as PDF" pada jendela cetak.</span>' +
+            '<button onclick="window.print()" style="background:#00E1FF; color:#060608; border:none; border-radius:20px; padding:7px 18px; font-weight:bold; cursor:pointer;">🖨️ Cetak / Simpan PDF</button>' +
+        '</div>' +
+        window.bangunKopSuratEkskulSBD() +
+        '<div class="judul"><h3>DAFTAR ANGGOTA KEGIATAN EKSTRAKURIKULER</h3></div>' +
+        '<table class="meta">' +
+            '<tr><td style="width:165px;"><b>Nama Ekstrakurikuler</b></td><td style="width:12px;">:</td><td>' + window.ekskulEscHtml(ek.nama) + '</td></tr>' +
+            '<tr><td><b>Pembina / Pembimbing</b></td><td>:</td><td>' + window.ekskulEscHtml(pembina) + '</td></tr>' +
+            '<tr><td><b>Jadwal Rutin</b></td><td>:</td><td>' + window.ekskulEscHtml(jadwal) + '</td></tr>' +
+            '<tr><td><b>Periode / Semester</b></td><td>:</td><td>' + window.ekskulEscHtml(sem) + ' • Total Anggota: <b>' + ek.anggota.length + ' Siswa</b></td></tr>' +
+        '</table>' +
+        '<table class="data">' +
+            '<thead><tr>' +
+                '<th style="width:38px;">No</th>' +
+                '<th>Nama Lengkap Siswa</th>' +
+                '<th style="width:110px;">Kelas</th>' +
+                '<th style="width:155px;">Keterangan</th>' +
+            '</tr></thead>' +
+            '<tbody>' + rows + '</tbody>' +
+        '</table>' +
+        '<div class="ttd-grid">' +
+            '<div class="ttd-box"><div>Mengetahui,</div><div>Kepala Sekolah</div><div class="ttd-space"></div><div><b>Widiya Atmaja, S.Ag</b></div></div>' +
+            '<div class="ttd-box"><div>Batam, ' + window.ekskulEscHtml(tglCetak) + '</div><div>Pembina Ekstrakurikuler</div><div class="ttd-space"></div><div><b>' + window.ekskulEscHtml(pembina) + '</b></div></div>' +
+        '</div>' +
+        '</body></html>';
+
+    window.bukaJendelaCetakEkskul(docHtml);
 };
 
 // =========================================================================
-// 4. TAB 3: KEHADIRAN / ABSENSI EKSTRAKURIKULER
+// 4. TAB 3: KEHADIRAN / ABSENSI EKSTRAKURIKULER + CETAK PDF RESMI
 // =========================================================================
 window.renderTabAbsensiEkskul = function() {
     let cont = document.getElementById('tab-ekskul-absensi');
@@ -877,7 +949,8 @@ window.renderTabAbsensiEkskul = function() {
             '</div>' +
             '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                 '<button type="button" class="aws-quick-btn is-primary" onclick="window.tambahPertemuanEkskul()">📅 + Tambah Pertemuan</button>' +
-                '<button type="button" class="aws-quick-btn" onclick="window.exportExcelAbsensiEkskul()">📥 Export Excel Kehadiran</button>' +
+                '<button type="button" class="aws-quick-btn is-primary" style="background:#0b3954;" onclick="window.cetakAbsensiEkskul()">🖨️ Cetak PDF Kehadiran</button>' +
+                '<button type="button" class="aws-quick-btn" onclick="window.exportExcelAbsensiEkskul()">📥 Export Excel</button>' +
             '</div>' +
         '</div>' +
         (ek.pertemuan.length === 0
@@ -977,44 +1050,110 @@ window.tandaiSemuaHadirEkskul = function(ptId) {
     window.renderTabAbsensiEkskul();
 };
 
-window.exportExcelAbsensiEkskul = function() {
+window.cetakAbsensiEkskul = function() {
     let ek = window.ambilEkskulAktif();
-    if (!ek || ek.anggota.length === 0) return alert('⚠️ Belum ada data kehadiran untuk diekspor.');
+    if (!ek || ek.anggota.length === 0) {
+        return alert('⚠️ Belum ada data anggota/kehadiran untuk dicetak.');
+    }
 
-    let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,sans-serif;font-size:12px;}th,td{border:1px solid #000;padding:6px;text-align:center;}th{background:#2370A1;color:#fff;}.left{text-align:left;}</style></head><body>';
-    html += '<h3>Rekap Kehadiran Ekstrakurikuler: ' + window.ekskulEscHtml(ek.nama) + '</h3>';
-    html += '<table><thead><tr><th>No</th><th class="left">Nama Siswa</th><th>Kelas</th>';
-    ek.pertemuan.forEach(function(pt, i) {
-        html += '<th>P' + (i + 1) + ' (' + window.ekskulEscHtml(pt.tanggal) + ')</th>';
-    });
-    html += '<th>H</th><th>S</th><th>I</th><th>A</th></tr></thead><tbody>';
+    let pembina = ek.pembina || '........................................';
+    let jadwal = ek.jadwalRutin || '-';
+    let sem = ek.semester || '-';
+    let tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    let jmlPt = ek.pertemuan.length;
+    let isLandscape = (jmlPt > 6);
+    let footerEsc = String('Rekap Kehadiran Ekstrakurikuler ' + ek.nama).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
-    ek.anggota.forEach(function(ang, idx) {
+    let thPt = ek.pertemuan.map(function(pt, i) {
+        let tglPendek = pt.tanggal ? pt.tanggal.slice(5).split('-').reverse().join('/') : '-';
+        return '<th style="min-width:34px; font-size:8.5pt;">P' + (i + 1) + '<br><span style="font-weight:normal; font-size:7.5pt;">' + window.ekskulEscHtml(tglPendek) + '</span></th>';
+    }).join('');
+
+    let rows = ek.anggota.map(function(ang, idx) {
         let cnt = { H: 0, S: 0, I: 0, A: 0 };
-        html += '<tr><td>' + (idx + 1) + '</td><td class="left">' + window.ekskulEscHtml(ang.nama) + '</td><td>' + window.ekskulEscHtml(ang.kelas) + '</td>';
-        ek.pertemuan.forEach(function(pt) {
+        let tdPt = ek.pertemuan.map(function(pt) {
             let st = (ek.absensi[pt.id] && ek.absensi[pt.id][ang.key]) ? ek.absensi[pt.id][ang.key] : '-';
             if (cnt[st] !== undefined) cnt[st]++;
-            html += '<td>' + st + '</td>';
-        });
-        html += '<td>' + cnt.H + '</td><td>' + cnt.S + '</td><td>' + cnt.I + '</td><td>' + cnt.A + '</td></tr>';
-    });
+            let col = st === 'H' ? '#15803d' : (st === 'S' ? '#b45309' : (st === 'I' ? '#0369a1' : (st === 'A' ? '#dc2626' : '#94a3b8')));
+            return '<td style="text-align:center; font-weight:bold; color:' + col + ';">' + st + '</td>';
+        }).join('');
+        let pctHadir = jmlPt > 0 ? Math.round((cnt.H / jmlPt) * 100) + '%' : '-';
+        return '<tr>' +
+            '<td style="text-align:center;">' + (idx + 1) + '</td>' +
+            '<td>' + window.ekskulEscHtml(ang.nama) + '</td>' +
+            '<td style="text-align:center; white-space:nowrap;">' + window.ekskulEscHtml(ang.kelas) + '</td>' +
+            tdPt +
+            '<td style="text-align:center; font-weight:bold; color:#15803d;">' + cnt.H + '</td>' +
+            '<td style="text-align:center; font-weight:bold; color:#b45309;">' + cnt.S + '</td>' +
+            '<td style="text-align:center; font-weight:bold; color:#0369a1;">' + cnt.I + '</td>' +
+            '<td style="text-align:center; font-weight:bold; color:#dc2626;">' + cnt.A + '</td>' +
+            '<td style="text-align:center; font-weight:bold;">' + pctHadir + '</td>' +
+        '</tr>';
+    }).join('');
 
-    html += '</tbody></table></body></html>';
+    let docHtml =
+        '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="referrer" content="no-referrer">' +
+        '<title>Rekap Kehadiran - ' + window.ekskulEscHtml(ek.nama) + '</title>' +
+        '<style>' +
+            '@page { size: A4 ' + (isLandscape ? 'landscape' : 'portrait') + '; margin: 12mm 13mm 17mm 13mm; ' +
+                '@bottom-left { content: "' + footerEsc + '"; font-family: "Times New Roman", serif; font-size: 9pt; color: #475569; border-top: 1px solid #cbd5e1; padding-top: 3pt; vertical-align: top; } ' +
+                '@bottom-right { content: "Hal. " counter(page) " / " counter(pages); font-family: "Times New Roman", serif; font-size: 9pt; font-weight: bold; color: #0b3954; border-top: 1px solid #cbd5e1; padding-top: 3pt; vertical-align: top; } ' +
+            '}' +
+            '* { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }' +
+            'body { font-family: "Times New Roman", Georgia, serif; color: #111; margin: 0; font-size: 10.5pt; line-height: 1.35; }' +
+            '.judul { text-align: center; margin: 6px 0 10px 0; }' +
+            '.judul h3 { margin: 0; font-size: 12.5pt; text-transform: uppercase; text-decoration: underline; }' +
+            '.meta { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10pt; }' +
+            '.meta td { padding: 2px 5px; vertical-align: top; }' +
+            'table.data { width: 100%; border-collapse: collapse; font-size: ' + (jmlPt > 12 ? '8.5pt' : '9.5pt') + '; }' +
+            'table.data thead { display: table-header-group; }' +
+            'table.data th, table.data td { border: 1px solid #000; padding: 4px 5px; vertical-align: middle; }' +
+            'table.data th { background: #e8f4f8; text-align: center; font-weight: bold; }' +
+            'table.data tbody tr:nth-child(even) { background: #f8fafc; }' +
+            'table.data tr { page-break-inside: avoid; }' +
+            '.ket-bar { margin-top: 7px; font-size: 9pt; color: #334155; }' +
+            '.ttd-grid { display: flex; justify-content: space-between; margin-top: 24px; page-break-inside: avoid; }' +
+            '.ttd-box { width: 40%; text-align: center; }' +
+            '.ttd-space { height: 56px; }' +
+            '@media print { .no-print { display: none !important; } }' +
+        '</style></head><body>' +
+        '<div class="no-print" style="background:#060608; color:#00E1FF; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; font-family:sans-serif; font-size:13px; margin-bottom:12px;">' +
+            '<span><b>Pratinjau Cetak Rekap Kehadiran</b> (' + (isLandscape ? 'Otomatis Landscape' : 'Portrait') + ') — Pilih "Save as PDF".</span>' +
+            '<button onclick="window.print()" style="background:#00E1FF; color:#060608; border:none; border-radius:20px; padding:7px 18px; font-weight:bold; cursor:pointer;">🖨️ Cetak / Simpan PDF</button>' +
+        '</div>' +
+        window.bangunKopSuratEkskulSBD() +
+        '<div class="judul"><h3>REKAPITULASI KEHADIRAN KEGIATAN EKSTRAKURIKULER</h3></div>' +
+        '<table class="meta">' +
+            '<tr><td style="width:160px;"><b>Nama Ekstrakurikuler</b></td><td style="width:10px;">:</td><td>' + window.ekskulEscHtml(ek.nama) + '</td><td style="width:130px;"><b>Periode / Semester</b></td><td style="width:10px;">:</td><td>' + window.ekskulEscHtml(sem) + '</td></tr>' +
+            '<tr><td><b>Pembina / Pembimbing</b></td><td>:</td><td>' + window.ekskulEscHtml(pembina) + '</td><td><b>Jadwal &amp; Pertemuan</b></td><td>:</td><td>' + window.ekskulEscHtml(jadwal) + ' (' + jmlPt + ' Pertemuan)</td></tr>' +
+        '</table>' +
+        '<table class="data">' +
+            '<thead><tr>' +
+                '<th style="width:28px;">No</th>' +
+                '<th style="text-align:left; min-width:140px;">Nama Siswa</th>' +
+                '<th style="width:72px;">Kelas</th>' +
+                thPt +
+                '<th style="width:28px;">H</th>' +
+                '<th style="width:28px;">S</th>' +
+                '<th style="width:28px;">I</th>' +
+                '<th style="width:28px;">A</th>' +
+                '<th style="width:46px;">%</th>' +
+            '</tr></thead>' +
+            '<tbody>' + rows + '</tbody>' +
+        '</table>' +
+        '<div class="ket-bar"><b>Keterangan:</b> H = Hadir • S = Sakit • I = Izin • A = Alfa (Tanpa Keterangan)</div>' +
+        '<div class="ttd-grid">' +
+            '<div class="ttd-box"><div>Mengetahui,</div><div>Kepala Sekolah</div><div class="ttd-space"></div><div><b>Widiya Atmaja, S.Ag</b></div></div>' +
+            '<div class="ttd-box"><div>Batam, ' + window.ekskulEscHtml(tglCetak) + '</div><div>Pembina Ekstrakurikuler</div><div class="ttd-space"></div><div><b>' + window.ekskulEscHtml(pembina) + '</b></div></div>' +
+        '</div>' +
+        '</body></html>';
 
-    let blob = new Blob([html], { type: 'application/vnd.ms-excel' });
-    let url = URL.createObjectURL(blob);
-    let a = document.createElement('a');
-    a.href = url;
-    a.download = 'Kehadiran_Ekskul_' + String(ek.nama || 'Ekskul').replace(/\s+/g, '_') + '.xls';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    window.bukaJendelaCetakEkskul(docHtml);
 };
 
 // =========================================================================
-// 5. TAB 4: UJIAN KHUSUS EKSTRAKURIKULER & REKAP NILAI TERPISAH
-//    (Nilai 100% terpisah dari Rekap Nilai kelas reguler)
+// 5. TAB 4: UJIAN KHUSUS EKSTRAKURIKULER & LEDGER NILAI MULTI-KOLOM
+//    (Input Nilai Manual Seperti Administrasi Kelas + Auto-Sync Hasil Ujian CBT)
 // =========================================================================
 window._ekskulPaketRekapAktif = '';
 window._ekskulKoreksiTarget = null;
@@ -1062,6 +1201,66 @@ window.apakahSiswaAnggotaEkskul = function(ekskulObj, kelas, nama) {
     });
 };
 
+window.ambilSemuaKolomLedgerEkskul = function(ek) {
+    if (!ek) return [];
+    let hasil = [];
+    let seen = {};
+
+    let tambah = function(rawKey, rawLabel, isCbt) {
+        let sKey = window.sanitasiKeyEkskul(rawKey);
+        if (!sKey) return;
+        let low = sKey.toLowerCase();
+        if (seen[low]) {
+            if (isCbt) seen[low].isCbt = true;
+            return;
+        }
+        let item = { key: sKey, label: String(rawLabel || rawKey || sKey).trim(), isCbt: Boolean(isCbt) };
+        seen[low] = item;
+        hasil.push(item);
+    };
+
+    (Array.isArray(ek.kolomNilai) ? ek.kolomNilai : []).forEach(function(k) {
+        if (typeof k === 'string') tambah(k, k, false);
+        else if (k && (k.key || k.label)) tambah(k.key || k.label, k.label || k.key, Boolean(k.isCbt));
+    });
+
+    Object.keys(ek.rekapNilai || {}).forEach(function(pKey) {
+        let mapS = ek.rekapNilai[pKey] || {};
+        let sampel = Object.values(mapS).find(Boolean);
+        let adaDetailCbt = Object.values(mapS).some(function(r) {
+            return r && ((Array.isArray(r.detail) && r.detail.length > 0) || r.isFromCBT);
+        });
+        tambah(pKey, (sampel && sampel.paketAsli) ? sampel.paketAsli : pKey, adaDetailCbt);
+    });
+
+    Object.values(ek.ujianAktif || {}).forEach(function(u) {
+        if (u && u.paket) tambah(u.paket, u.paket, true);
+    });
+
+    return hasil;
+};
+
+window.ambilRekapAnggotaDiPaketEkskul = function(mapNilaiPkt, ang) {
+    if (!mapNilaiPkt || !ang) return null;
+    if (mapNilaiPkt[ang.key]) return { recKey: ang.key, rec: mapNilaiPkt[ang.key] };
+
+    let targetNama = String(ang.nama || '').trim().toLowerCase();
+    let targetKelas = String(ang.kelas || '').trim().toLowerCase();
+    let keys = Object.keys(mapNilaiPkt);
+    for (let i = 0; i < keys.length; i++) {
+        let r = mapNilaiPkt[keys[i]];
+        if (!r) continue;
+        if (keys[i].toLowerCase() === String(ang.key || '').toLowerCase()) {
+            return { recKey: keys[i], rec: r };
+        }
+        if (String(r.namaAsli || '').trim().toLowerCase() === targetNama &&
+            (!r.kelasAsli || String(r.kelasAsli).trim().toLowerCase() === targetKelas)) {
+            return { recKey: keys[i], rec: r };
+        }
+    }
+    return null;
+};
+
 window.simpanHasilUjianEkskulKeDB = function(ekskulId, paketNama, kelas, nama, payloadRekap, onSuccess, onError) {
     window.pastikanDataEkskulSiap();
     let ek = window.adminEkskulData[ekskulId];
@@ -1069,6 +1268,15 @@ window.simpanHasilUjianEkskulKeDB = function(ekskulId, paketNama, kelas, nama, p
     let angKey = window.buatKeyAnggotaEkskul(kelas, nama);
 
     if (ek) {
+        if (!Array.isArray(ek.kolomNilai)) ek.kolomNilai = [];
+        let sudahAdaKol = ek.kolomNilai.some(function(k) {
+            let kk = (typeof k === 'string') ? window.sanitasiKeyEkskul(k) : window.sanitasiKeyEkskul(k && (k.key || k.label));
+            return kk.toLowerCase() === safePkt.toLowerCase();
+        });
+        if (!sudahAdaKol) {
+            ek.kolomNilai.push({ key: safePkt, label: String(paketNama || safePkt), isCbt: true });
+        }
+
         if (!ek.rekapNilai || typeof ek.rekapNilai !== 'object') ek.rekapNilai = {};
         if (!ek.rekapNilai[safePkt] || typeof ek.rekapNilai[safePkt] !== 'object') ek.rekapNilai[safePkt] = {};
         ek.rekapNilai[safePkt][angKey] = payloadRekap;
@@ -1108,20 +1316,18 @@ window.renderTabUjianEkskul = function() {
             '<div class="ekskul-empty-box">' +
                 '<div style="font-size:38px; margin-bottom:8px;">🎯</div>' +
                 '<strong>Pilih Anggota Ekstrakurikuler Terlebih Dahulu</strong>' +
-                '<p>Ujian khusus Ekstrakurikuler hanya bisa diakses oleh siswa yang dicentang pada tab <b>Anggota</b>, dan nilainya tersimpan terpisah di sini.</p>' +
+                '<p>Daftar nilai &amp; ujian khusus Ekstrakurikuler hanya berlaku untuk siswa yang dicentang pada tab <b>Anggota</b>.</p>' +
                 '<button type="button" class="aws-quick-btn is-primary" onclick="window.bukaTabEkskul(\'tab-ekskul-anggota\')">👥 Pilih Anggota Sekarang</button>' +
             '</div>';
         return;
     }
 
-    // 1. Opsi Bank Ujian yang tersedia untuk diaktifkan
     let bankKeys = Object.keys(window.adminBankUjianData || {}).sort();
     let optBank = '<option value="">-- Pilih Paket dari Bank Ujian --</option>';
     bankKeys.forEach(function(namaPkt) {
         optBank += '<option value="' + window.ekskulEscHtml(namaPkt) + '">' + window.ekskulEscHtml(namaPkt) + '</option>';
     });
 
-    // 2. Daftar Ujian Ekskul Sedang Aktif
     let aktifKeys = Object.keys(ek.ujianAktif || {});
     let htmlAktif = '';
     if (aktifKeys.length === 0) {
@@ -1143,104 +1349,100 @@ window.renderTabUjianEkskul = function() {
         });
     }
 
-    // 3. Kumpulkan daftar paket nilai ekskul (gabungan ujian yang pernah ada nilainya + ujian aktif)
-    let paketMap = {};
-    Object.keys(ek.rekapNilai || {}).forEach(function(pKey) {
-        let mapSiswa = ek.rekapNilai[pKey] || {};
-        let sampel = Object.values(mapSiswa)[0];
-        paketMap[pKey] = (sampel && sampel.paketAsli) ? sampel.paketAsli : pKey;
-    });
-    aktifKeys.forEach(function(kode) {
-        let u = ek.ujianAktif[kode];
-        if (u && u.paket) {
-            let sP = window.sanitasiKeyEkskul(u.paket);
-            if (!paketMap[sP]) paketMap[sP] = u.paket;
-        }
-    });
+    let kolomList = window.ambilSemuaKolomLedgerEkskul(ek);
 
-    let paketKeys = Object.keys(paketMap).sort(function(a, b) {
-        return String(paketMap[a]).localeCompare(String(paketMap[b]));
-    });
+    let thKolomHtml = kolomList.map(function(kol) {
+        let safeKeyJS = String(kol.key).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        let safeLblJS = String(kol.label).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        let badgeCbt = kol.isCbt ? ' <span style="background:#0284c7; color:#fff; font-size:9px; padding:1px 5px; border-radius:6px; font-weight:800;">CBT</span>' : '';
+        return '<th style="min-width:128px; text-align:center;">' +
+            '<div style="display:flex; flex-direction:column; align-items:center; gap:4px;">' +
+                '<span style="font-size:11.5px; line-height:1.25;">' + window.ekskulEscHtml(kol.label) + badgeCbt + '</span>' +
+                '<div style="display:flex; gap:4px;">' +
+                    '<button type="button" class="ekskul-th-mini-btn" onclick="window.ubahNamaKolomNilaiEkskul(\'' + safeKeyJS + '\', \'' + safeLblJS + '\')" title="Ubah Nama Kolom">✏️</button>' +
+                    '<button type="button" class="ekskul-th-mini-btn is-del" onclick="window.hapusKolomNilaiEkskul(\'' + safeKeyJS + '\', \'' + safeLblJS + '\')" title="Hapus Kolom &amp; Nilainya">✕</button>' +
+                '</div>' +
+            '</div>' +
+        '</th>';
+    }).join('');
 
-    if (!window._ekskulPaketRekapAktif || !paketMap[window._ekskulPaketRekapAktif]) {
-        window._ekskulPaketRekapAktif = paketKeys[0] || '';
-    }
+    let bodyLedgerHtml = '';
+    ek.anggota.forEach(function(ang, rIdx) {
+        let sumNilai = 0;
+        let cntNilai = 0;
+        let cellsHtml = '';
 
-    let optRekap = '<option value="">-- Pilih Paket Ujian Ekskul --</option>';
-    paketKeys.forEach(function(pKey) {
-        let isSel = (pKey === window._ekskulPaketRekapAktif) ? ' selected' : '';
-        optRekap += '<option value="' + window.ekskulEscHtml(pKey) + '"' + isSel + '>' + window.ekskulEscHtml(paketMap[pKey]) + '</option>';
-    });
+        kolomList.forEach(function(kol, cIdx) {
+            let mapPkt = (ek.rekapNilai && ek.rekapNilai[kol.key]) ? ek.rekapNilai[kol.key] : {};
+            let hit = window.ambilRekapAnggotaDiPaketEkskul(mapPkt, ang);
+            let rec = hit ? hit.rec : null;
+            let recKey = hit ? hit.recKey : ang.key;
 
-    // 4. Rakit Tabel Rekap Nilai Khusus Anggota Ekskul
-    let bodyRekap = '';
-    let pktTerpilih = window._ekskulPaketRekapAktif;
-    let mapNilaiPkt = (pktTerpilih && ek.rekapNilai && ek.rekapNilai[pktTerpilih]) ? ek.rekapNilai[pktTerpilih] : {};
-    let namaPaketAsli = pktTerpilih ? (paketMap[pktTerpilih] || pktTerpilih) : '';
+            let valStr = '';
+            let colorCss = '#0f172a';
+            let hasDetail = false;
+            let pel = 0;
 
-    if (!pktTerpilih) {
-        bodyRekap = '<tr><td colspan="7" style="padding:24px; text-align:center; color:#64748b; font-weight:600;">Aktifkan ujian ekskul terlebih dahulu di panel atas untuk mulai merekam nilai khusus anggota.</td></tr>';
-    } else {
-        ek.anggota.forEach(function(ang, idx) {
-            let rec = mapNilaiPkt[ang.key] || null;
-            let safePktJS = String(pktTerpilih).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-            let safeAngJS = String(ang.key).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            if (rec && rec.nilaiAkhir !== undefined && rec.nilaiAkhir !== null && rec.nilaiAkhir !== '') {
+                let n = parseFloat(rec.nilaiAkhir);
+                if (!isNaN(n)) {
+                    valStr = Number.isInteger(n) ? String(n) : n.toFixed(1);
+                    sumNilai += n;
+                    cntNilai++;
+                    colorCss = n < 75 ? '#dc2626' : '#0f766e';
+                }
+                let detArr = Array.isArray(rec.detail) ? rec.detail : Object.values(rec.detail || {});
+                hasDetail = detArr.length > 0;
+                pel = Number(rec.pelanggaran) || 0;
+            }
+
+            let safeKeyJS = String(kol.key).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            let safeLblJS = String(kol.label).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            let safeRecKeyJS = String(recKey).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             let safeKlsJS = String(ang.kelas).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             let safeNamaJS = String(ang.nama).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-            if (rec) {
-                let dObj = rec.waktuKumpul ? new Date(rec.waktuKumpul) : null;
-                let waktuStr = (dObj && !isNaN(dObj.getTime()))
-                    ? (String(dObj.getHours()).padStart(2, '0') + ':' + String(dObj.getMinutes()).padStart(2, '0') + ' - ' + String(dObj.getDate()).padStart(2, '0') + '/' + String(dObj.getMonth() + 1).padStart(2, '0'))
-                    : 'Input Manual';
-                let pel = Number(rec.pelanggaran) || 0;
-                let badgePel = pel > 0
-                    ? '<span style="background:#f59e0b; color:#fff; padding:2px 8px; border-radius:10px; font-size:10.5px; font-weight:700;">' + pel + 'x</span>'
-                    : '<span style="color:#15803d; font-weight:700;">Aman</span>';
-                let nilaiNum = rec.nilaiAkhir !== undefined ? Number(rec.nilaiAkhir).toFixed(1) : '-';
+            let btnDet = hasDetail
+                ? '<button type="button" onclick="window.bukaDetailNilaiEkskul(\'' + safeKeyJS + '\', \'' + safeRecKeyJS + '\')" style="border:1px solid #bae6fd; background:#e0f2fe; color:#0369a1; border-radius:6px; padding:3px 6px; font-size:10.5px; cursor:pointer; font-weight:800;" title="Lihat LJK / Koreksi Essay' + (pel > 0 ? (' • Pelanggaran: ' + pel + 'x') : '') + '">🔍</button>'
+                : '';
 
-                bodyRekap +=
-                    '<tr>' +
-                        '<td style="text-align:center; font-weight:700; color:#526a7d;">' + (idx + 1) + '</td>' +
-                        '<td style="text-align:left; font-weight:700; color:var(--aws-dark);">' + window.ekskulEscHtml(ang.nama) + '</td>' +
-                        '<td style="text-align:center; font-size:11.5px; font-weight:700; color:var(--aws-blue);">' + window.ekskulEscHtml(ang.kelas) + '</td>' +
-                        '<td style="text-align:center; font-size:11.5px; color:#526a7d;">' + waktuStr + '</td>' +
-                        '<td style="text-align:center;">' + badgePel + '</td>' +
-                        '<td style="text-align:center; font-size:17px; font-weight:900; color:#0f766e;">' + nilaiNum + '</td>' +
-                        '<td style="text-align:center; white-space:nowrap;">' +
-                            '<button type="button" class="aws-quick-btn" style="padding:4px 10px; font-size:11px;" onclick="window.bukaDetailNilaiEkskul(\'' + safePktJS + '\', \'' + safeAngJS + '\')">🔍 Detail</button> ' +
-                            '<button type="button" class="aws-quick-btn is-danger-soft" style="padding:4px 9px; font-size:11px;" onclick="window.hapusNilaiSiswaEkskul(\'' + safePktJS + '\', \'' + safeAngJS + '\', \'' + safeNamaJS + '\')" title="Hapus Nilai Siswa Ini">✕</button>' +
-                        '</td>' +
-                    '</tr>';
-            } else {
-                bodyRekap +=
-                    '<tr style="background:#fcfdfd;">' +
-                        '<td style="text-align:center; font-weight:700; color:#94a3b8;">' + (idx + 1) + '</td>' +
-                        '<td style="text-align:left; font-weight:600; color:#64748b;">' + window.ekskulEscHtml(ang.nama) + ' <span style="font-size:10px; color:#dc2626; font-style:italic;">(Belum Ujian)</span></td>' +
-                        '<td style="text-align:center; font-size:11.5px; color:#64748b;">' + window.ekskulEscHtml(ang.kelas) + '</td>' +
-                        '<td style="text-align:center; color:#cbd5e1;">-</td>' +
-                        '<td style="text-align:center; color:#cbd5e1;">-</td>' +
-                        '<td style="text-align:center;">' +
-                            '<input type="number" min="0" max="100" step="0.1" placeholder="Skor" class="input-box" style="width:72px; margin:0; padding:5px; text-align:center; font-weight:700;" onchange="window.simpanNilaiManualEkskul(\'' + safePktJS + '\', \'' + window.ekskulEscHtml(namaPaketAsli).replace(/'/g, "\\'") + '\', \'' + safeKlsJS + '\', \'' + safeNamaJS + '\', this)">' +
-                        '</td>' +
-                        '<td style="text-align:center; font-size:11px; color:#94a3b8;">Input Cepat</td>' +
-                    '</tr>';
-            }
+            cellsHtml +=
+                '<td style="text-align:center; padding:5px 6px;">' +
+                    '<div style="display:inline-flex; align-items:center; justify-content:center; gap:4px;">' +
+                        '<input type="number" min="0" max="100" step="0.1" data-ek-cell="' + rIdx + '_' + cIdx + '" value="' + valStr + '" placeholder="-" ' +
+                            'style="width:62px; padding:5px 4px; border:1.5px solid ' + (valStr ? '#94a3b8' : '#e2e8f0') + '; border-radius:6px; text-align:center; font-weight:800; font-size:13px; color:' + colorCss + '; background:#ffffff;" ' +
+                            'onchange="window.simpanNilaiLedgerEkskul(\'' + safeKeyJS + '\', \'' + safeLblJS + '\', \'' + safeKlsJS + '\', \'' + safeNamaJS + '\', ' + rIdx + ', this)" ' +
+                            'onkeydown="if(event.key===\'Enter\'){event.preventDefault(); this.blur(); var nx=document.querySelector(\'[data-ek-cell=\\\'' + (rIdx + 1) + '_' + cIdx + '\\\']\'); if(nx){nx.focus(); nx.select();}}">' +
+                        btnDet +
+                    '</div>' +
+                '</td>';
         });
-    }
+
+        let avgStr = cntNilai > 0 ? (sumNilai / cntNilai).toFixed(1) : '-';
+        let avgCol = cntNilai > 0 ? ((sumNilai / cntNilai) < 75 ? '#dc2626' : '#0b3954') : '#94a3b8';
+
+        bodyLedgerHtml +=
+            '<tr>' +
+                '<td style="text-align:center; font-weight:700; color:#526a7d;">' + (rIdx + 1) + '</td>' +
+                '<td style="text-align:left; font-weight:700; color:var(--aws-dark); white-space:nowrap;">' + window.ekskulEscHtml(ang.nama) + '</td>' +
+                '<td style="text-align:center; font-size:11.5px; font-weight:700; color:var(--aws-blue); white-space:nowrap;">' + window.ekskulEscHtml(ang.kelas) + '</td>' +
+                cellsHtml +
+                '<td id="ekskul-avg-row-' + rIdx + '" style="text-align:center; font-size:14px; font-weight:900; color:' + avgCol + '; background:#f8fafc;">' + avgStr + '</td>' +
+            '</tr>';
+    });
 
     cont.innerHTML =
         '<div class="ekskul-section-head">' +
             '<div>' +
-                '<h4 style="margin:0;">🎯 Ujian &amp; Rekap Nilai Khusus: <span style="color:var(--aws-blue);">' + window.ekskulEscHtml(ek.nama) + '</span></h4>' +
-                '<div style="font-size:11.5px; color:#526a7d; margin-top:2px;">Siswa masuk melalui menu <b>🎯 UJIAN</b> biasa memakai kode di bawah. Nilai <b>hanya masuk ke tabel ini</b> (tidak mencampuri Rekap Nilai kelas).</div>' +
+                '<h4 style="margin:0;">🎯 Ujian &amp; Daftar Nilai Khusus: <span style="color:var(--aws-blue);">' + window.ekskulEscHtml(ek.nama) + '</span></h4>' +
+                '<div style="font-size:11.5px; color:#526a7d; margin-top:2px;">Ketik nilai manual langsung di tabel bawah seperti di Administrasi Kelas — hasil <b>Ujian CBT Ekskul</b> otomatis tersinkron ke kolomnya.</div>' +
             '</div>' +
             '<button type="button" class="aws-quick-btn" onclick="window.muatDataEkskulDariServer(true)">🔄 Segarkan Nilai</button>' +
         '</div>' +
 
         '<div class="ekskul-ujian-grid">' +
             '<div class="ekskul-ujian-card">' +
-                '<h5>➕ Aktifkan Ujian Khusus Anggota</h5>' +
+                '<h5>➕ Aktifkan Ujian CBT Khusus Anggota</h5>' +
                 '<label>Pilih Paket Soal (dari Bank Ujian):</label>' +
                 '<select id="ekskul-pilih-paket-ujian" class="input-box" style="margin-bottom:10px; font-weight:700;">' + optBank + '</select>' +
                 '<div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">' +
@@ -1265,29 +1467,272 @@ window.renderTabUjianEkskul = function() {
         '<div class="ekskul-rekap-box">' +
             '<div class="ekskul-rekap-bar">' +
                 '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
-                    '<strong style="font-size:13px; color:var(--aws-dark);">📊 Rekap Nilai Khusus Ekskul:</strong>' +
-                    '<select id="ekskul-select-rekap-paket" class="input-box aws-select-pill" style="width:240px !important;" onchange="window._ekskulPaketRekapAktif = this.value; window.renderTabUjianEkskul();">' + optRekap + '</select>' +
+                    '<strong style="font-size:13px; color:var(--aws-dark);">📊 Daftar Nilai Anggota Ekskul (' + ek.anggota.length + ' Siswa • ' + kolomList.length + ' Kolom)</strong>' +
                 '</div>' +
                 '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
-                    '<button type="button" class="aws-quick-btn is-primary" onclick="window.exportExcelRekapEkskul()">📥 Export Excel Nilai</button>' +
-                    (pktTerpilih ? '<button type="button" class="aws-quick-btn is-danger-soft" onclick="window.hapusSemuaNilaiPaketEkskul(\'' + window.ekskulEscHtml(pktTerpilih).replace(/'/g, "\\'") + '\')">🗑️ Hapus Data Ujian Ini</button>' : '') +
+                    '<button type="button" class="aws-quick-btn is-primary" onclick="window.tambahKolomNilaiManualEkskul()">➕ Tambah Kolom Nilai</button>' +
+                    '<button type="button" class="aws-quick-btn is-primary" style="background:#0b3954;" onclick="window.cetakLedgerNilaiEkskul()">🖨️ Cetak PDF Nilai</button>' +
+                    '<button type="button" class="aws-quick-btn" onclick="window.exportExcelRekapEkskul()">📥 Export Excel</button>' +
                 '</div>' +
             '</div>' +
-            '<div class="ekskul-table-wrap">' +
-                '<table class="excel-table" style="min-width:740px;">' +
-                    '<thead><tr>' +
-                        '<th style="width:42px; text-align:center;">No</th>' +
-                        '<th style="text-align:left; min-width:180px;">Nama Anggota</th>' +
-                        '<th style="width:110px; text-align:center;">Kelas</th>' +
-                        '<th style="width:130px; text-align:center;">Waktu Kumpul</th>' +
-                        '<th style="width:95px; text-align:center;">Pelanggaran</th>' +
-                        '<th style="width:95px; text-align:center;">Nilai Akhir</th>' +
-                        '<th style="width:140px; text-align:center;">Aksi</th>' +
-                    '</tr></thead>' +
-                    '<tbody>' + bodyRekap + '</tbody>' +
-                '</table>' +
-            '</div>' +
+            (kolomList.length === 0
+                ? '<div class="ekskul-empty-box" style="margin-top:8px;"><p style="margin:0 0 10px 0;">Belum ada kolom nilai. Klik <b>➕ Tambah Kolom Nilai</b> untuk input nilai manual (misal: Praktik, Tugas, Keaktifan) atau aktifkan <b>Ujian CBT Ekskul</b> di atas.</p><button type="button" class="aws-quick-btn is-primary" onclick="window.tambahKolomNilaiManualEkskul()">➕ Tambah Kolom Nilai Pertama</button></div>'
+                : '<div class="ekskul-table-wrap">' +
+                      '<table class="excel-table" style="min-width:100%;">' +
+                          '<thead><tr>' +
+                              '<th style="width:42px; text-align:center;">No</th>' +
+                              '<th style="text-align:left; min-width:185px;">Nama Anggota</th>' +
+                              '<th style="width:100px; text-align:center;">Kelas</th>' +
+                              thKolomHtml +
+                              '<th style="width:82px; text-align:center;">Rata-rata</th>' +
+                          '</tr></thead>' +
+                          '<tbody>' + bodyLedgerHtml + '</tbody>' +
+                      '</table>' +
+                  '</div>') +
         '</div>';
+};
+
+window.tambahKolomNilaiManualEkskul = function() {
+    let ek = window.ambilEkskulAktif();
+    if (!ek) return;
+
+    let proses = function(namaBaru) {
+        let label = String(namaBaru || '').trim();
+        if (!label) return;
+        let sKey = window.sanitasiKeyEkskul(label);
+        let semua = window.ambilSemuaKolomLedgerEkskul(ek);
+        if (semua.some(function(k) { return k.key.toLowerCase() === sKey.toLowerCase(); })) {
+            return alert('⚠️ Kolom nilai "' + label + '" sudah ada.');
+        }
+        if (!Array.isArray(ek.kolomNilai)) ek.kolomNilai = [];
+        ek.kolomNilai.push({ key: sKey, label: label, isCbt: false });
+        if (!ek.rekapNilai) ek.rekapNilai = {};
+        if (!ek.rekapNilai[sKey]) ek.rekapNilai[sKey] = {};
+        window.simpanDataEkskulKeServer(true);
+        window.renderTabUjianEkskul();
+    };
+
+    if (typeof window.tampilkanCustomDialog === 'function') {
+        window.tampilkanCustomDialog('prompt', 'Masukkan nama kolom nilai baru (misal: Praktik 1 / Tugas / Keaktifan / Ujian 1):', '', proses);
+    } else {
+        let v = prompt('Masukkan nama kolom nilai baru:');
+        if (v) proses(v);
+    }
+};
+
+window.ubahNamaKolomNilaiEkskul = function(colKey, labelLama) {
+    let ek = window.ambilEkskulAktif();
+    if (!ek) return;
+
+    let proses = function(namaBaru) {
+        let label = String(namaBaru || '').trim();
+        if (!label) return;
+        if (!Array.isArray(ek.kolomNilai)) ek.kolomNilai = [];
+        let found = ek.kolomNilai.find(function(k) {
+            let kk = (typeof k === 'string') ? window.sanitasiKeyEkskul(k) : window.sanitasiKeyEkskul(k && (k.key || k.label));
+            return kk.toLowerCase() === colKey.toLowerCase();
+        });
+        if (found && typeof found === 'object') {
+            found.label = label;
+        } else {
+            ek.kolomNilai = ek.kolomNilai.filter(function(k) { return k !== colKey; });
+            ek.kolomNilai.push({ key: colKey, label: label, isCbt: false });
+        }
+        if (ek.rekapNilai && ek.rekapNilai[colKey]) {
+            Object.values(ek.rekapNilai[colKey]).forEach(function(r) {
+                if (r && typeof r === 'object') r.paketAsli = label;
+            });
+        }
+        window.simpanDataEkskulKeServer(true);
+        window.renderTabUjianEkskul();
+    };
+
+    if (typeof window.tampilkanCustomDialog === 'function') {
+        window.tampilkanCustomDialog('prompt', 'Ubah nama kolom nilai:', labelLama, proses);
+    } else {
+        let v = prompt('Ubah nama kolom nilai:', labelLama);
+        if (v) proses(v);
+    }
+};
+
+window.hapusKolomNilaiEkskul = function(colKey, labelKolom) {
+    let ek = window.ambilEkskulAktif();
+    if (!ek) return;
+
+    let jalankan = function() {
+        if (Array.isArray(ek.kolomNilai)) {
+            ek.kolomNilai = ek.kolomNilai.filter(function(k) {
+                let kk = (typeof k === 'string') ? window.sanitasiKeyEkskul(k) : window.sanitasiKeyEkskul(k && (k.key || k.label));
+                return kk.toLowerCase() !== colKey.toLowerCase();
+            });
+        }
+        if (ek.rekapNilai && ek.rekapNilai[colKey]) {
+            delete ek.rekapNilai[colKey];
+        }
+        window.simpanDataEkskulKeServer(true);
+        window.renderTabUjianEkskul();
+    };
+
+    let msg = 'Hapus kolom nilai "' + labelKolom + '" beserta seluruh nilai siswa di kolom tersebut?';
+    if (typeof window.tampilkanCustomDialog === 'function') {
+        window.tampilkanCustomDialog('confirm', msg, null, function(ok) { if (ok) jalankan(); });
+    } else if (confirm(msg)) {
+        jalankan();
+    }
+};
+
+window.simpanNilaiLedgerEkskul = function(colKey, colLabel, kelas, nama, rIdx, inputEl) {
+    let ek = window.ambilEkskulAktif();
+    if (!ek) return;
+
+    let raw = String(inputEl.value || '').trim();
+    if (!ek.rekapNilai) ek.rekapNilai = {};
+    if (!ek.rekapNilai[colKey]) ek.rekapNilai[colKey] = {};
+
+    let ang = { key: window.buatKeyAnggotaEkskul(kelas, nama), kelas: kelas, nama: nama };
+    let hit = window.ambilRekapAnggotaDiPaketEkskul(ek.rekapNilai[colKey], ang);
+    let recKey = hit ? hit.recKey : ang.key;
+
+    if (raw === '') {
+        delete ek.rekapNilai[colKey][recKey];
+        inputEl.style.color = '#0f172a';
+        inputEl.style.borderColor = '#e2e8f0';
+        window.simpanDataEkskulKeServer(true);
+    } else {
+        let val = parseFloat(raw);
+        if (isNaN(val) || val < 0 || val > 100) {
+            alert('⚠️ Masukkan nilai antara 0 sampai 100.');
+            inputEl.value = (hit && hit.rec && hit.rec.nilaiAkhir !== undefined) ? hit.rec.nilaiAkhir : '';
+            return;
+        }
+        let existing = (hit && hit.rec) ? hit.rec : {};
+        ek.rekapNilai[colKey][recKey] = Object.assign({
+            namaAsli: nama,
+            kelasAsli: kelas,
+            paketAsli: colLabel,
+            ekskulId: ek.id,
+            ekskulNama: ek.nama,
+            waktuKumpul: new Date().toISOString(),
+            pelanggaran: 0,
+            detail: []
+        }, existing, {
+            nilaiAkhir: parseFloat(val.toFixed(2)),
+            sudahDikoreksi: true
+        });
+        inputEl.style.color = val < 75 ? '#dc2626' : '#0f766e';
+        inputEl.style.borderColor = '#94a3b8';
+        window.simpanDataEkskulKeServer(false);
+    }
+
+    let kolomList = window.ambilSemuaKolomLedgerEkskul(ek);
+    let sum = 0, cnt = 0;
+    kolomList.forEach(function(k) {
+        let h2 = window.ambilRekapAnggotaDiPaketEkskul((ek.rekapNilai && ek.rekapNilai[k.key]) || {}, ang);
+        if (h2 && h2.rec && h2.rec.nilaiAkhir !== undefined && h2.rec.nilaiAkhir !== null && h2.rec.nilaiAkhir !== '') {
+            let n = parseFloat(h2.rec.nilaiAkhir);
+            if (!isNaN(n)) { sum += n; cnt++; }
+        }
+    });
+    let avgEl = document.getElementById('ekskul-avg-row-' + rIdx);
+    if (avgEl) {
+        avgEl.innerText = cnt > 0 ? (sum / cnt).toFixed(1) : '-';
+        avgEl.style.color = cnt > 0 ? ((sum / cnt) < 75 ? '#dc2626' : '#0b3954') : '#94a3b8';
+    }
+};
+
+window.cetakLedgerNilaiEkskul = function() {
+    let ek = window.ambilEkskulAktif();
+    if (!ek || ek.anggota.length === 0) return alert('⚠️ Belum ada data anggota untuk dicetak.');
+    let kolomList = window.ambilSemuaKolomLedgerEkskul(ek);
+    if (kolomList.length === 0) return alert('⚠️ Belum ada kolom nilai untuk dicetak.');
+
+    let pembina = ek.pembina || '........................................';
+    let jadwal = ek.jadwalRutin || '-';
+    let sem = ek.semester || '-';
+    let tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    let isLandscape = (kolomList.length > 5);
+    let footerEsc = String('Daftar Nilai Ekstrakurikuler ' + ek.nama).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+
+    let thKol = kolomList.map(function(k) {
+        return '<th>' + window.ekskulEscHtml(k.label) + '</th>';
+    }).join('');
+
+    let rows = ek.anggota.map(function(ang, idx) {
+        let sum = 0, cnt = 0;
+        let tds = kolomList.map(function(k) {
+            let h = window.ambilRekapAnggotaDiPaketEkskul((ek.rekapNilai && ek.rekapNilai[k.key]) || {}, ang);
+            let txt = '-';
+            if (h && h.rec && h.rec.nilaiAkhir !== undefined && h.rec.nilaiAkhir !== null && h.rec.nilaiAkhir !== '') {
+                let n = parseFloat(h.rec.nilaiAkhir);
+                if (!isNaN(n)) {
+                    sum += n; cnt++;
+                    txt = Number.isInteger(n) ? String(n) : n.toFixed(1);
+                }
+            }
+            return '<td style="text-align:center;">' + txt + '</td>';
+        }).join('');
+        let avg = cnt > 0 ? (sum / cnt).toFixed(1) : '-';
+        return '<tr>' +
+            '<td style="text-align:center;">' + (idx + 1) + '</td>' +
+            '<td>' + window.ekskulEscHtml(ang.nama) + '</td>' +
+            '<td style="text-align:center; white-space:nowrap;">' + window.ekskulEscHtml(ang.kelas) + '</td>' +
+            tds +
+            '<td style="text-align:center; font-weight:bold;">' + avg + '</td>' +
+        '</tr>';
+    }).join('');
+
+    let docHtml =
+        '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="referrer" content="no-referrer">' +
+        '<title>Daftar Nilai - ' + window.ekskulEscHtml(ek.nama) + '</title>' +
+        '<style>' +
+            '@page { size: A4 ' + (isLandscape ? 'landscape' : 'portrait') + '; margin: 12mm 14mm 17mm 14mm; ' +
+                '@bottom-left { content: "' + footerEsc + '"; font-family: "Times New Roman", serif; font-size: 9pt; color: #475569; border-top: 1px solid #cbd5e1; padding-top: 3pt; vertical-align: top; } ' +
+                '@bottom-right { content: "Hal. " counter(page) " / " counter(pages); font-family: "Times New Roman", serif; font-size: 9pt; font-weight: bold; color: #0b3954; border-top: 1px solid #cbd5e1; padding-top: 3pt; vertical-align: top; } ' +
+            '}' +
+            '* { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }' +
+            'body { font-family: "Times New Roman", Georgia, serif; color: #111; margin: 0; font-size: 10.5pt; line-height: 1.35; }' +
+            '.judul { text-align: center; margin: 6px 0 10px 0; }' +
+            '.judul h3 { margin: 0; font-size: 12.5pt; text-transform: uppercase; text-decoration: underline; }' +
+            '.meta { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10pt; }' +
+            '.meta td { padding: 2px 5px; vertical-align: top; }' +
+            'table.data { width: 100%; border-collapse: collapse; font-size: 10pt; }' +
+            'table.data thead { display: table-header-group; }' +
+            'table.data th, table.data td { border: 1px solid #000; padding: 5px 7px; vertical-align: middle; }' +
+            'table.data th { background: #e8f4f8; text-align: center; font-weight: bold; }' +
+            'table.data tbody tr:nth-child(even) { background: #f8fafc; }' +
+            'table.data tr { page-break-inside: avoid; }' +
+            '.ttd-grid { display: flex; justify-content: space-between; margin-top: 26px; page-break-inside: avoid; }' +
+            '.ttd-box { width: 42%; text-align: center; }' +
+            '.ttd-space { height: 56px; }' +
+            '@media print { .no-print { display: none !important; } }' +
+        '</style></head><body>' +
+        '<div class="no-print" style="background:#060608; color:#00E1FF; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; font-family:sans-serif; font-size:13px; margin-bottom:12px;">' +
+            '<span><b>Pratinjau Cetak Daftar Nilai Ekskul</b> — Pilih "Save as PDF".</span>' +
+            '<button onclick="window.print()" style="background:#00E1FF; color:#060608; border:none; border-radius:20px; padding:7px 18px; font-weight:bold; cursor:pointer;">🖨️ Cetak / Simpan PDF</button>' +
+        '</div>' +
+        window.bangunKopSuratEkskulSBD() +
+        '<div class="judul"><h3>DAFTAR NILAI KEGIATAN EKSTRAKURIKULER</h3></div>' +
+        '<table class="meta">' +
+            '<tr><td style="width:165px;"><b>Nama Ekstrakurikuler</b></td><td style="width:10px;">:</td><td>' + window.ekskulEscHtml(ek.nama) + '</td><td style="width:130px;"><b>Periode / Semester</b></td><td style="width:10px;">:</td><td>' + window.ekskulEscHtml(sem) + '</td></tr>' +
+            '<tr><td><b>Pembina / Pembimbing</b></td><td>:</td><td>' + window.ekskulEscHtml(pembina) + '</td><td><b>Jadwal Rutin</b></td><td>:</td><td>' + window.ekskulEscHtml(jadwal) + '</td></tr>' +
+        '</table>' +
+        '<table class="data">' +
+            '<thead><tr>' +
+                '<th style="width:32px;">No</th>' +
+                '<th style="text-align:left;">Nama Lengkap Siswa</th>' +
+                '<th style="width:82px;">Kelas</th>' +
+                thKol +
+                '<th style="width:68px;">Rata-rata</th>' +
+            '</tr></thead>' +
+            '<tbody>' + rows + '</tbody>' +
+        '</table>' +
+        '<div class="ttd-grid">' +
+            '<div class="ttd-box"><div>Mengetahui,</div><div>Kepala Sekolah</div><div class="ttd-space"></div><div><b>Widiya Atmaja, S.Ag</b></div></div>' +
+            '<div class="ttd-box"><div>Batam, ' + window.ekskulEscHtml(tglCetak) + '</div><div>Pembina Ekstrakurikuler</div><div class="ttd-space"></div><div><b>' + window.ekskulEscHtml(pembina) + '</b></div></div>' +
+        '</div>' +
+        '</body></html>';
+
+    window.bukaJendelaCetakEkskul(docHtml);
 };
 
 window.aktifkanUjianEkskul = function() {
@@ -1302,7 +1747,6 @@ window.aktifkanUjianEkskul = function() {
     if (!kode) return alert('⚠️ Masukkan Kode Akses untuk ujian ekstrakurikuler!');
     if (!durasi || durasi <= 0) return alert('⚠️ Durasi ujian harus lebih dari 0 menit!');
 
-    // Pastikan kode tidak bentrok dengan ujian kelas reguler maupun ekskul lain
     if (window.adminUjianAktifData && window.adminUjianAktifData[kode]) {
         return alert('⚠️ Kode "' + kode + '" sedang dipakai oleh Ujian Kelas reguler. Gunakan kode lain.');
     }
@@ -1320,10 +1764,19 @@ window.aktifkanUjianEkskul = function() {
         dibuat: new Date().toISOString()
     };
 
-    window._ekskulPaketRekapAktif = window.sanitasiKeyEkskul(paket);
+    let sKey = window.sanitasiKeyEkskul(paket);
+    if (!Array.isArray(ek.kolomNilai)) ek.kolomNilai = [];
+    if (!ek.kolomNilai.some(function(k) {
+        let kk = (typeof k === 'string') ? window.sanitasiKeyEkskul(k) : window.sanitasiKeyEkskul(k && (k.key || k.label));
+        return kk.toLowerCase() === sKey.toLowerCase();
+    })) {
+        ek.kolomNilai.push({ key: sKey, label: paket, isCbt: true });
+    }
+
+    window._ekskulPaketRekapAktif = sKey;
     window.simpanDataEkskulKeServer(true);
     window.renderTabUjianEkskul();
-    alert('✅ Ujian Ekstrakurikuler aktif!\n\nBagikan Kode Akses: ' + kode + ' kepada anggota ' + ek.nama + '.');
+    alert('✅ Ujian Ekstrakurikuler aktif!\n\nBagikan Kode Akses: ' + kode + ' kepada anggota ' + ek.nama + '. Nilainya akan otomatis masuk ke kolom "' + paket + '".');
 };
 
 window.tutupUjianEkskul = function(kode) {
@@ -1344,100 +1797,6 @@ window.tutupUjianEkskul = function(kode) {
     }
 };
 
-window.simpanNilaiManualEkskul = function(safePkt, paketAsli, kelas, nama, inputEl) {
-    let ek = window.ambilEkskulAktif();
-    if (!ek) return;
-    let val = parseFloat(inputEl.value);
-    if (isNaN(val) || val < 0 || val > 100) {
-        alert('⚠️ Masukkan nilai antara 0 sampai 100.');
-        inputEl.value = '';
-        return;
-    }
-
-    let payload = {
-        namaAsli: nama,
-        kelasAsli: kelas,
-        paketAsli: paketAsli,
-        ekskulId: ek.id,
-        ekskulNama: ek.nama,
-        nilaiAkhir: parseFloat(val.toFixed(2)),
-        waktuKumpul: new Date().toISOString(),
-        pelanggaran: 0,
-        detail: [],
-        sudahDikoreksi: true
-    };
-
-    window.simpanHasilUjianEkskulKeDB(ek.id, paketAsli, kelas, nama, payload, function() {
-        window.renderTabUjianEkskul();
-    });
-};
-
-window.hapusNilaiSiswaEkskul = function(safePkt, angKey, namaSiswa) {
-    let ek = window.ambilEkskulAktif();
-    if (!ek || !ek.rekapNilai || !ek.rekapNilai[safePkt]) return;
-
-    let jalankan = function() {
-        delete ek.rekapNilai[safePkt][angKey];
-        window.simpanDataEkskulKeServer(true);
-        window.renderTabUjianEkskul();
-    };
-
-    let msg = 'Hapus nilai ujian ekskul milik "' + namaSiswa + '"? Siswa dapat mengerjakan ulang setelah dihapus.';
-    if (typeof window.tampilkanCustomDialog === 'function') {
-        window.tampilkanCustomDialog('confirm', msg, null, function(ok) { if (ok) jalankan(); });
-    } else if (confirm(msg)) {
-        jalankan();
-    }
-};
-
-window.hapusSemuaNilaiPaketEkskul = function(safePkt) {
-    let ek = window.ambilEkskulAktif();
-    if (!ek || !ek.rekapNilai || !ek.rekapNilai[safePkt]) return;
-
-    let jalankan = function() {
-        delete ek.rekapNilai[safePkt];
-        window._ekskulPaketRekapAktif = '';
-        window.simpanDataEkskulKeServer(true);
-        window.renderTabUjianEkskul();
-    };
-
-    let msg = 'Hapus SELURUH data nilai untuk paket ujian ekskul ini?';
-    if (typeof window.tampilkanCustomDialog === 'function') {
-        window.tampilkanCustomDialog('confirm', msg, null, function(ok) { if (ok) jalankan(); });
-    } else if (confirm(msg)) {
-        jalankan();
-    }
-};
-
-window.exportExcelRekapEkskul = function() {
-    let ek = window.ambilEkskulAktif();
-    let pktKey = window._ekskulPaketRekapAktif;
-    if (!ek || !pktKey) return alert('⚠️ Pilih paket ujian ekskul terlebih dahulu.');
-
-    let mapNilai = (ek.rekapNilai && ek.rekapNilai[pktKey]) ? ek.rekapNilai[pktKey] : {};
-    let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,sans-serif;font-size:12px;}th,td{border:1px solid #000;padding:6px;text-align:center;}th{background:#2370A1;color:#fff;}.left{text-align:left;}</style></head><body>';
-    html += '<h3>Rekap Nilai Ujian Ekstrakurikuler: ' + window.ekskulEscHtml(ek.nama) + '</h3>';
-    html += '<p>Paket Ujian: ' + window.ekskulEscHtml(pktKey) + '</p>';
-    html += '<table><thead><tr><th>No</th><th class="left">Nama Anggota</th><th>Kelas</th><th>Pelanggaran</th><th>Nilai Akhir</th></tr></thead><tbody>';
-
-    ek.anggota.forEach(function(ang, idx) {
-        let rec = mapNilai[ang.key];
-        html += '<tr><td>' + (idx + 1) + '</td><td class="left">' + window.ekskulEscHtml(ang.nama) + '</td><td>' + window.ekskulEscHtml(ang.kelas) + '</td><td>' + (rec ? (rec.pelanggaran || 0) : '-') + '</td><td><b>' + (rec && rec.nilaiAkhir !== undefined ? Number(rec.nilaiAkhir).toFixed(1) : '-') + '</b></td></tr>';
-    });
-
-    html += '</tbody></table></body></html>';
-
-    let blob = new Blob([html], { type: 'application/vnd.ms-excel' });
-    let url = URL.createObjectURL(blob);
-    let a = document.createElement('a');
-    a.href = url;
-    a.download = 'Nilai_Ekskul_' + String(ek.nama || 'Ekskul').replace(/\s+/g, '_') + '_' + String(pktKey).replace(/\s+/g, '_') + '.xls';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-};
-
-// Modal Detail & Koreksi Khusus Nilai Ujian Ekstrakurikuler
 window.bukaDetailNilaiEkskul = function(safePkt, angKey) {
     let ek = window.ambilEkskulAktif();
     if (!ek || !ek.rekapNilai || !ek.rekapNilai[safePkt] || !ek.rekapNilai[safePkt][angKey]) return;
@@ -1566,6 +1925,10 @@ window.simpanKoreksiDetailEkskul = function() {
         }
     );
 };
+
+// =========================================================================
+// 6. EXPORT EXCEL (SPREADSHEET PREVIEW UNIVERSAL)
+// =========================================================================
 window.exportExcelRencanaEkskul = function() {
     let ek = window.ambilEkskulAktif();
     if (!ek || ek.rencana.length === 0) return alert('⚠️ Belum ada data rencana mingguan untuk diekspor.');
@@ -1625,18 +1988,40 @@ window.exportExcelAbsensiEkskul = function() {
 
 window.exportExcelRekapEkskul = function() {
     let ek = window.ambilEkskulAktif();
-    let pktKey = window._ekskulPaketRekapAktif;
-    if (!ek || !pktKey) return alert('⚠️ Pilih paket ujian ekskul terlebih dahulu.');
-    let mapNilai = (ek.rekapNilai && ek.rekapNilai[pktKey]) ? ek.rekapNilai[pktKey] : {};
+    if (!ek || ek.anggota.length === 0) return alert('⚠️ Belum ada data anggota untuk diekspor.');
+    let kolomList = window.ambilSemuaKolomLedgerEkskul(ek);
+    if (kolomList.length === 0) return alert('⚠️ Belum ada kolom nilai untuk diekspor.');
+
+    let headers = ['No', 'Nama Anggota', 'Kelas'];
+    kolomList.forEach(function(k) { headers.push(k.label); });
+    headers.push('Rata-rata');
+
     let rows = ek.anggota.map(function(ang, idx) {
-        let rec = mapNilai[ang.key];
-        return [idx + 1, ang.nama, ang.kelas, rec ? (rec.pelanggaran || 0) : '-', (rec && rec.nilaiAkhir !== undefined) ? Number(rec.nilaiAkhir).toFixed(1) : '-'];
+        let r = [idx + 1, ang.nama, ang.kelas];
+        let sum = 0, cnt = 0;
+        kolomList.forEach(function(k) {
+            let h = window.ambilRekapAnggotaDiPaketEkskul((ek.rekapNilai && ek.rekapNilai[k.key]) || {}, ang);
+            if (h && h.rec && h.rec.nilaiAkhir !== undefined && h.rec.nilaiAkhir !== null && h.rec.nilaiAkhir !== '') {
+                let n = parseFloat(h.rec.nilaiAkhir);
+                if (!isNaN(n)) {
+                    sum += n; cnt++;
+                    r.push(Number.isInteger(n) ? n : Number(n.toFixed(1)));
+                } else {
+                    r.push('-');
+                }
+            } else {
+                r.push('-');
+            }
+        });
+        r.push(cnt > 0 ? Number((sum / cnt).toFixed(1)) : '-');
+        return r;
     });
+
     window.bukaPreviewSpreadsheetUniversal({
-        title: 'Nilai Ujian Ekskul – ' + ek.nama,
-        subtitle: 'Paket: ' + pktKey,
-        filenameBase: 'Nilai_Ekskul_' + String(ek.nama || 'Ekskul').replace(/\s+/g, '_') + '_' + String(pktKey).replace(/\s+/g, '_'),
-        headers: ['No', 'Nama Anggota', 'Kelas', 'Pelanggaran', 'Nilai Akhir'],
+        title: 'Daftar Nilai Ekskul – ' + ek.nama,
+        subtitle: ek.anggota.length + ' Anggota • ' + kolomList.length + ' Kolom Nilai',
+        filenameBase: 'Daftar_Nilai_Ekskul_' + String(ek.nama || 'Ekskul').replace(/\s+/g, '_'),
+        headers: headers,
         rows: rows
     });
 };

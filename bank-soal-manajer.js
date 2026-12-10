@@ -701,6 +701,32 @@ window.bukaModalKontrolUjian = function() {
     window.renderKontrolUjian();
 };
 
+window.ambilSemuaDaftarNamaUjianTarget = function() {
+    let setNama = {};
+    let tambah = function(raw) {
+        let s = String(raw || "").trim();
+        if (!s) return;
+        let kLow = (typeof window.sanitasiKeyRekapFirebase === "function" ? window.sanitasiKeyRekapFirebase(s) : s).toLowerCase();
+        if (!setNama[kLow]) setNama[kLow] = s;
+    };
+    Object.keys(window.adminBankUjianData || {}).forEach(tambah);
+    Object.values(window.adminLedgerMetaData || {}).forEach(function(m) {
+        if (m && Array.isArray(m.kolom)) m.kolom.forEach(tambah);
+    });
+    Object.values(window.adminRekapNilaiData || {}).forEach(function(klsObj) {
+        Object.keys(klsObj || {}).forEach(function(pKey) {
+            let sampel = Object.values((klsObj && klsObj[pKey]) || {})[0];
+            tambah((sampel && sampel.paketAsli) ? sampel.paketAsli : pKey);
+        });
+    });
+    return Object.values(setNama).sort();
+};
+
+window.toggleTargetRemedialKontrol = function(isChecked) {
+    let wrap = document.getElementById('wrap-target-remedial-kontrol');
+    if (wrap) wrap.style.display = isChecked ? 'block' : 'none';
+};
+
 window.renderKontrolUjian = function() {
     let selectEl = document.getElementById('admin-pilih-ujian');
     let prevSelected = selectEl ? selectEl.value : "";
@@ -728,6 +754,18 @@ window.renderKontrolUjian = function() {
         }
     }
 
+    let selTargetRem = document.getElementById('admin-target-remedial-ujian');
+    if (selTargetRem) {
+        let prevTarget = selTargetRem.value;
+        let semuaTarget = window.ambilSemuaDaftarNamaUjianTarget();
+        let htmlT = '<option value="">-- Sama dengan Paket Soal di Atas --</option>';
+        semuaTarget.forEach(function(tNama) {
+            let s = (tNama === prevTarget) ? ' selected' : '';
+            htmlT += '<option value="' + tNama.replace(/"/g, '&quot;') + '"' + s + '>🎯 ' + tNama + '</option>';
+        });
+        selTargetRem.innerHTML = htmlT;
+    }
+
     let container = document.getElementById('container-ujian-aktif');
     let aktifKeys = Object.keys(window.adminUjianAktifData || {});
     if (typeof window.updateHeaderInfoManajerUjian === "function") {
@@ -739,18 +777,26 @@ window.renderKontrolUjian = function() {
         return;
     }
 
+    let semuaTargetEdit = window.ambilSemuaDaftarNamaUjianTarget();
     let htmlAktif = '';
     aktifKeys.forEach(function(kode) {
         let u = window.adminUjianAktifData[kode] || {};
         let isRem = Boolean(u.isRemedial);
+        let targetPkt = (isRem && u.targetPaket && u.targetPaket !== u.paket) ? u.targetPaket : "";
+        let infoTargetBadge = targetPkt ? (' ➔ Nilai ke: ' + targetPkt) : '';
         let badgeRemed = isRem
-            ? ' <span style="background:#e74c3c; color:white; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:800;">🔥 REMEDIAL' + (u.kelas ? ' (' + u.kelas + ')' : ' (Maks. KKM)') + '</span>'
+            ? ' <span style="background:#e74c3c; color:white; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:800;">🔥 REMEDIAL' + (u.kelas ? ' (' + u.kelas + ')' : '') + infoTargetBadge + '</span>'
             : '';
         let safeKode = kode.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         let isEditing = (window.editingUjianAktifKode === kode);
 
         if (isEditing) {
             let safeId = kode.replace(/[^a-zA-Z0-9_-]/g, '_');
+            let optTargetEdit = '<option value="">-- Sama dengan Paket Soal --</option>' + semuaTargetEdit.map(function(tNama) {
+                let isSel = (u.targetPaket === tNama) ? ' selected' : '';
+                return '<option value="' + tNama.replace(/"/g, '&quot;') + '"' + isSel + '>🎯 ' + tNama + '</option>';
+            }).join('');
+
             htmlAktif +=
                 '<div style="background:#fef9e7; border:2px solid #f39c12; padding:14px; border-radius:8px; margin-bottom:10px; box-shadow:0 3px 8px rgba(243,156,18,0.15);">' +
                     '<div style="font-weight:800; color:#0b3954; font-size:14px; margin-bottom:10px;">✏️ Edit Ujian Aktif: ' + (u.paket || kode) + '</div>' +
@@ -764,10 +810,14 @@ window.renderKontrolUjian = function() {
                             '<input type="number" id="edit-durasi-ujian-' + safeId + '" class="input-box" min="1" value="' + (Number(u.durasi) || 90) + '" style="margin:0; font-weight:bold; padding:7px;">' +
                         '</div>' +
                     '</div>' +
-                    '<label style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1px solid #f5b7b1; padding:8px 10px; border-radius:6px; margin-bottom:10px; cursor:pointer; font-size:12px; color:#922b21; font-weight:bold;">' +
-                        '<input type="checkbox" id="edit-remedial-ujian-' + safeId + '" ' + (isRem ? 'checked' : '') + ' style="width:16px; height:16px; accent-color:#c0392b; cursor:pointer;">' +
-                        '<span>🔥 Remedial (Menimpa nilai sebelumnya, maksimal nilai KKM, &amp; pisah di Live Monitor)</span>' +
+                    '<label style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1px solid #f5b7b1; padding:8px 10px; border-radius:6px; margin-bottom:8px; cursor:pointer; font-size:12px; color:#922b21; font-weight:bold;">' +
+                        '<input type="checkbox" id="edit-remedial-ujian-' + safeId + '" ' + (isRem ? 'checked' : '') + ' style="width:16px; height:16px; accent-color:#c0392b; cursor:pointer;" onchange="document.getElementById(\'wrap-edit-target-' + safeId + '\').style.display=this.checked?\'block\':\'none\'">' +
+                        '<span>🔥 Remedial (Nilai tuntas KKM masuk ke ujian target &amp; pisah di Live Monitor)</span>' +
                     '</label>' +
+                    '<div id="wrap-edit-target-' + safeId + '" style="display:' + (isRem ? 'block' : 'none') + '; margin-bottom:10px;">' +
+                        '<label style="font-size:11px; font-weight:bold; color:#991b1b; display:block; margin-bottom:4px;">🎯 Target Nilai Masuk ke Ujian:</label>' +
+                        '<select id="edit-target-remedial-' + safeId + '" class="input-box" style="margin:0; padding:7px; font-weight:bold;">' + optTargetEdit + '</select>' +
+                    '</div>' +
                     '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
                         '<button type="button" style="background:#94a3b8; color:white; border:none; padding:6px 14px; border-radius:5px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.batalEditUjianAktif()">Batal</button>' +
                         '<button type="button" style="background:#27ae60; color:white; border:none; padding:6px 16px; border-radius:5px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.simpanEditUjianAktif(\'' + safeKode + '\', \'' + safeId + '\')">💾 Simpan Perubahan</button>' +
@@ -779,10 +829,11 @@ window.renderKontrolUjian = function() {
                     '<div style="font-weight:bold; color:#2c3e50; font-size:14px; margin-bottom:4px;">🎯 ' + (u.paket || kode) + badgeRemed + '</div>' +
                     '<div style="font-size:11px; color:#7f8c8d;">' +
                         'Kode Akses: <span style="background:#f1c40f; color:#333; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:12px; letter-spacing:1px;">' + kode + '</span> | Waktu: <span style="font-weight:bold;">' + (u.durasi || 90) + ' Menit</span>' +
+                        (u.maxScore ? (' | KKM: <b>' + u.maxScore + '</b>') : '') +
                     '</div>' +
                 '</div>' +
                 '<div style="display:flex; gap:6px; align-items:center;">' +
-                    '<button type="button" style="background:#2980b9; color:white; border:none; padding:6px 11px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.bukaEditUjianAktif(\'' + safeKode + '\')" title="Ubah Kode Akses, Durasi, atau Mode Remedial">✏️ Edit</button>' +
+                    '<button type="button" style="background:#2980b9; color:white; border:none; padding:6px 11px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.bukaEditUjianAktif(\'' + safeKode + '\')" title="Ubah Kode Akses, Durasi, atau Target Remedial">✏️ Edit</button>' +
                     '<button type="button" style="background:#c0392b; color:white; border:none; padding:6px 12px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer; transition:0.2s;" onclick="window.nonaktifkanUjian(\'' + safeKode + '\')" onmouseover="this.style.background=\'#a93226\'" onmouseout="this.style.background=\'#c0392b\'">🛑 Tutup Akses</button>' +
                 '</div>' +
             '</div>';
@@ -807,10 +858,12 @@ window.simpanEditUjianAktif = function(kodeLama, safeId) {
     let inpKode = document.getElementById('edit-kode-ujian-' + safeId);
     let inpDurasi = document.getElementById('edit-durasi-ujian-' + safeId);
     let chkRem = document.getElementById('edit-remedial-ujian-' + safeId);
+    let selTarget = document.getElementById('edit-target-remedial-' + safeId);
 
     let kodeBaru = inpKode ? inpKode.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') : '';
     let durasiBaru = inpDurasi ? parseInt(inpDurasi.value, 10) : 0;
     let isRemedialBaru = chkRem ? Boolean(chkRem.checked) : false;
+    let targetBaru = (selTarget && selTarget.value) ? selTarget.value.trim() : '';
 
     if (!kodeBaru) return alert("⚠️ Kode akses ujian tidak boleh kosong!");
     if (kodeBaru !== kodeLama && window.adminUjianAktifData[kodeBaru]) {
@@ -821,7 +874,10 @@ window.simpanEditUjianAktif = function(kodeLama, safeId) {
     let dataUjian = Object.assign({}, window.adminUjianAktifData[kodeLama]);
     dataUjian.durasi = durasiBaru;
     dataUjian.isRemedial = isRemedialBaru;
-    if (!isRemedialBaru) {
+    if (isRemedialBaru) {
+        dataUjian.targetPaket = targetBaru || dataUjian.paket;
+    } else {
+        delete dataUjian.targetPaket;
         delete dataUjian.maxScore;
         delete dataUjian.kelas;
     }
@@ -831,6 +887,46 @@ window.simpanEditUjianAktif = function(kodeLama, safeId) {
     }
     window.adminUjianAktifData[kodeBaru] = dataUjian;
     window.editingUjianAktifKode = null;
+
+    window.renderKontrolUjian();
+    window.muatDropdownLiveMonitor();
+    if (typeof window.simpanUjianAktifKeDB === "function") window.simpanUjianAktifKeDB();
+};
+
+window.simpanKontrolUjian = function() {
+    let elPilih = document.getElementById('admin-pilih-ujian');
+    let elKode = document.getElementById('admin-kode-ujian');
+    let elDurasi = document.getElementById('admin-durasi-ujian');
+    let elRemedial = document.getElementById('admin-remedial-ujian');
+    let elTarget = document.getElementById('admin-target-remedial-ujian');
+    if (!elPilih || !elKode || !elDurasi) return;
+
+    let paket = elPilih.value;
+    let kode = elKode.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    let durasi = parseInt(elDurasi.value, 10);
+    let isRemedial = elRemedial ? Boolean(elRemedial.checked) : false;
+    let targetPaket = (isRemedial && elTarget && elTarget.value) ? elTarget.value.trim() : paket;
+
+    if (!paket) return alert("Pilih paket ujian terlebih dahulu!");
+    if (!kode) return alert("Kode akses ujian tidak boleh kosong!");
+    if (window.adminUjianAktifData && window.adminUjianAktifData[kode]) return alert("Kode ujian ini sudah dipakai/sedang aktif. Gunakan kode lain!");
+    if (!durasi || durasi <= 0) return alert("Durasi ujian tidak valid!");
+
+    if (!window.adminUjianAktifData) window.adminUjianAktifData = {};
+    let objUjian = {
+        paket: paket,
+        durasi: durasi,
+        isRemedial: isRemedial,
+        dibuat: new Date().toISOString()
+    };
+    if (isRemedial) objUjian.targetPaket = targetPaket;
+    window.adminUjianAktifData[kode] = objUjian;
+
+    elKode.value = "";
+    elDurasi.value = "90";
+    if (elRemedial) elRemedial.checked = false;
+    if (elTarget) elTarget.value = "";
+    window.toggleTargetRemedialKontrol(false);
 
     window.renderKontrolUjian();
     window.muatDropdownLiveMonitor();

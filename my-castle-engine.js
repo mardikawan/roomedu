@@ -2348,6 +2348,11 @@ window.renderMyCastleUI = function(preserveCam) {
                     '<div class="mc2-pill">⛺<b>' + usedCap + '/' + maxCap + '</b></div>' +
                     '<div class="mc2-pill">⚡<b>' + Math.round(wd.stamina) + '/' + maxSt + '</b></div>' +
                     '<button type="button" class="mc2-pill is-btn" style="border-color:' + (remShield > 0 ? '#4ade80' : '#94a3b8') + ';" onclick="window.bukaDrawerCastle(\'build\', \'shield\')" title="Perisai Kastil">🛡️<b>' + (remShield > 0 ? window.formatTimerCastle(remShield) : 'Off') + '</b></button>' +
+                    (typeof window.ambilStatusMisiCastleTh3 === "function" && !window.ambilStatusMisiCastleTh3().claimed
+                        ? (window.ambilStatusMisiCastleTh3().ready
+                            ? '<button type="button" class="mc2-pill is-btn" style="background:linear-gradient(135deg,#16a34a,#22c55e); border-color:#fef08a; color:#ffffff;" onclick="window.klaimMisiCastleTh3()" title="Misi TH 3 Tercapai! Klik untuk klaim 500.000 Coin">🎁<b>Klaim 500rb 🪙!</b></button>'
+                            : '<button type="button" class="mc2-pill is-btn" style="background:linear-gradient(135deg,#6d28d9,#4c1d95); border-color:#facc15;" onclick="window.tampilkanToastCastle(\'🎯 Misi: Upgrade Town Hall ke Lv.3 untuk klaim 🪙 500.000 Coin! (Saat ini TH \' + ' + cd.thLevel + ' + \'/3)\')" title="Misi Capai TH 3 = 500.000 Coin">🎯<b>TH ' + Math.min(cd.thLevel, 3) + '/3 ➔ 500rb🪙</b></button>')
+                        : '') +
                 '</div>' +
                 window.bangunHTMLBadgePerformaCastle() +
             '</div>' +

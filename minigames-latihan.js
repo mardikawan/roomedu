@@ -10,6 +10,8 @@
 
 window.minigameRotationIdx = parseInt(sessionStorage.getItem('mg_rot_idx') || '0', 10) || 0;
 window.minigameActiveTimers = [];
+window.minigameActiveRafs = [];
+window.minigameKeyHandler = null;
 window.minigameOnCloseCallback = null;
 window.minigameRewardClaimed = false;
 
@@ -19,6 +21,22 @@ window.bersihkanTimerMiniGame = function() {
         clearTimeout(t);
     });
     window.minigameActiveTimers = [];
+    (window.minigameActiveRafs || []).forEach(function(id) {
+        cancelAnimationFrame(id);
+    });
+    window.minigameActiveRafs = [];
+    if (window.minigameKeyHandler) {
+        document.removeEventListener('keydown', window.minigameKeyHandler, true);
+        window.minigameKeyHandler = null;
+    }
+};
+
+window.pasangKeyHandlerMiniGame = function(fn) {
+    if (window.minigameKeyHandler) {
+        document.removeEventListener('keydown', window.minigameKeyHandler, true);
+    }
+    window.minigameKeyHandler = fn;
+    document.addEventListener('keydown', fn, true);
 };
 
 window.bukaMiniGameLatihan = function(onCloseCallback) {
@@ -43,7 +61,7 @@ window.bukaMiniGameLatihan = function(onCloseCallback) {
         }
     }
 
-    let totalGames = 6;
+    let totalGames = 10;
     let gameIndex = window.minigameRotationIdx % totalGames;
     let badgeUrutan = document.getElementById('minigame-badge-urutan');
     if (badgeUrutan) {
@@ -64,7 +82,11 @@ window.bukaMiniGameLatihan = function(onCloseCallback) {
     else if (gameIndex === 2) window.mulaiGame3SimonSays();
     else if (gameIndex === 3) window.mulaiGame4BioAnagram();
     else if (gameIndex === 4) window.mulaiGame5TapGoodCells();
-    else window.mulaiGame6SpotDiff();
+    else if (gameIndex === 5) window.mulaiGame6SpotDiff();
+    else if (gameIndex === 6) window.mulaiGame7FlappyBird();
+    else if (gameIndex === 7) window.mulaiGame8Snake();
+    else if (gameIndex === 8) window.mulaiGame9ConnectFour();
+    else window.mulaiGame10Tetris();
 };
 
 window.matikanMiniGamesSesiIni = function() {
@@ -707,4 +729,412 @@ window.klikGambarSpotDiff = function(evt, svgEl) {
         svgEl.appendChild(missMark);
         setTimeout(function() { if (missMark.parentNode) missMark.remove(); }, 450);
     }
+};
+
+// =========================================================================
+// GAME 7: FLAPPY BIO-BIRD (BATAS 60 DETIK)
+// =========================================================================
+window.mulaiGame7FlappyBird = function() {
+    document.getElementById('minigame-title').innerText = '🐦 7. Flappy Bio-Bird (60 dtk)';
+    document.getElementById('minigame-subtitle').innerText = 'Tap layar atau tekan Spasi untuk terbang melewati celah pipa!';
+    document.getElementById('minigame-score-val').innerText = '0';
+
+    let stage = document.getElementById('minigame-stage-body');
+    stage.innerHTML =
+        '<div style="display:flex; flex-direction:column; align-items:center; gap:8px; width:100%;">' +
+            '<canvas id="mg-flappy-cvs" width="320" height="250" style="width:100%; max-width:340px; border-radius:12px; border:3px solid #0284c7; background:#bae6fd; touch-action:manipulation; cursor:pointer;"></canvas>' +
+            '<button type="button" id="mg-flappy-btn" class="btn-action" style="background:#0284c7; width:auto; padding:8px 26px; border-radius:999px; font-size:13px;">🕊️ Kepak Sayap (Spasi / Tap)</button>' +
+        '</div>';
+
+    let cvs = document.getElementById('mg-flappy-cvs');
+    let ctx = cvs.getContext('2d');
+    let st = { y: 120, vy: 0, score: 0, pipes: [], frame: 0, alive: true };
+
+    let flap = function() {
+        if (!st.alive) return;
+        st.vy = -4.6;
+    };
+    cvs.addEventListener('pointerdown', function(e) { e.preventDefault(); flap(); });
+    document.getElementById('mg-flappy-btn').addEventListener('pointerdown', function(e) { e.preventDefault(); flap(); });
+    window.pasangKeyHandlerMiniGame(function(e) {
+        if (e.code === 'Space' || e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') {
+            e.preventDefault(); e.stopPropagation(); flap();
+        }
+    });
+
+    function loop() {
+        if (!st.alive || window.minigameRewardClaimed) return;
+        st.frame++;
+        st.vy += 0.24;
+        st.y += st.vy;
+
+        if (st.frame % 88 === 1) {
+            let gap = 78;
+            let topH = 28 + Math.floor(Math.random() * (250 - gap - 66));
+            st.pipes.push({ x: 325, topH: topH, gap: gap, passed: false });
+        }
+
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(0, 0, 320, 250);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(0, 232, 320, 18);
+
+        for (let i = st.pipes.length - 1; i >= 0; i--) {
+            let p = st.pipes[i];
+            p.x -= 2.1;
+            ctx.fillStyle = '#16a34a';
+            ctx.fillRect(p.x, 0, 38, p.topH);
+            ctx.fillRect(p.x, p.topH + p.gap, 38, 232 - (p.topH + p.gap));
+            ctx.strokeStyle = '#14532d';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(p.x, 0, 38, p.topH);
+            ctx.strokeRect(p.x, p.topH + p.gap, 38, 232 - (p.topH + p.gap));
+
+            if (!p.passed && p.x + 38 < 70) {
+                p.passed = true;
+                st.score++;
+                document.getElementById('minigame-score-val').innerText = String(st.score);
+            }
+            if (70 + 10 > p.x && 70 - 10 < p.x + 38) {
+                if (st.y - 10 < p.topH || st.y + 10 > p.topH + p.gap) st.alive = false;
+            }
+            if (p.x < -45) st.pipes.splice(i, 1);
+        }
+
+        // Burung
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(70, st.y, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(74, st.y - 3, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(80, st.y - 2); ctx.lineTo(88, st.y + 1); ctx.lineTo(80, st.y + 4); ctx.fill();
+
+        if (st.y < 10 || st.y > 224) st.alive = false;
+
+        if (!st.alive) {
+            window.selesaikanMiniGameDenganHadiah('Keren! Skor Flappy Bio-Bird kamu: ' + st.score + ' pipa!');
+            return;
+        }
+        let rafId = requestAnimationFrame(loop);
+        window.minigameActiveRafs.push(rafId);
+    }
+
+    window.jalankanTimerMiniGame(60, function() {
+        st.alive = false;
+        window.selesaikanMiniGameDenganHadiah('Waktu 60 detik selesai! Skor Flappy Bio-Bird: ' + st.score + ' pipa!');
+    });
+    window.minigameActiveRafs.push(requestAnimationFrame(loop));
+};
+
+// =========================================================================
+// GAME 8: BIO-SNAKE (BATAS 60 DETIK)
+// =========================================================================
+window.mulaiGame8Snake = function() {
+    document.getElementById('minigame-title').innerText = '🐍 8. Bio-Snake (60 dtk)';
+    document.getElementById('minigame-subtitle').innerText = 'Arahkan ular memakan nutrisi (🍎) sebanyak-banyaknya dalam 60 detik!';
+    document.getElementById('minigame-score-val').innerText = '0';
+
+    let stage = document.getElementById('minigame-stage-body');
+    stage.innerHTML =
+        '<div style="display:flex; flex-direction:column; align-items:center; gap:8px; width:100%;">' +
+            '<canvas id="mg-snake-cvs" width="300" height="220" style="width:100%; max-width:320px; border-radius:10px; border:3px solid #15803d; background:#0f172a;"></canvas>' +
+            '<div style="display:grid; grid-template-columns:repeat(3,46px); gap:5px; justify-content:center;">' +
+                '<div></div><button type="button" class="btn-action" style="background:#334155; padding:7px 0;" onclick="window.mgSnakeSetDir(0,-1)">▲</button><div></div>' +
+                '<button type="button" class="btn-action" style="background:#334155; padding:7px 0;" onclick="window.mgSnakeSetDir(-1,0)">◀</button>' +
+                '<button type="button" class="btn-action" style="background:#334155; padding:7px 0;" onclick="window.mgSnakeSetDir(0,1)">▼</button>' +
+                '<button type="button" class="btn-action" style="background:#334155; padding:7px 0;" onclick="window.mgSnakeSetDir(1,0)">▶</button>' +
+            '</div>' +
+        '</div>';
+
+    let cvs = document.getElementById('mg-snake-cvs');
+    let ctx = cvs.getContext('2d');
+    let cols = 15, rows = 11, sz = 20;
+    let snake = [{ x: 7, y: 5 }, { x: 6, y: 5 }, { x: 5, y: 5 }];
+    let dir = { x: 1, y: 0 }, nextDir = { x: 1, y: 0 }, score = 0;
+    let spawnFood = function() {
+        let f;
+        do { f = { x: Math.floor(Math.random() * cols), y: Math.floor(Math.random() * rows) }; }
+        while (snake.some(function(s) { return s.x === f.x && s.y === f.y; }));
+        return f;
+    };
+    let food = spawnFood();
+
+    window.mgSnakeSetDir = function(dx, dy) {
+        if (dx === -dir.x && dy === -dir.y) return;
+        nextDir = { x: dx, y: dy };
+    };
+
+    window.pasangKeyHandlerMiniGame(function(e) {
+        let k = e.key.toLowerCase();
+        if (k === 'arrowup' || k === 'w') { e.preventDefault(); e.stopPropagation(); window.mgSnakeSetDir(0, -1); }
+        else if (k === 'arrowdown' || k === 's') { e.preventDefault(); e.stopPropagation(); window.mgSnakeSetDir(0, 1); }
+        else if (k === 'arrowleft' || k === 'a') { e.preventDefault(); e.stopPropagation(); window.mgSnakeSetDir(-1, 0); }
+        else if (k === 'arrowright' || k === 'd') { e.preventDefault(); e.stopPropagation(); window.mgSnakeSetDir(1, 0); }
+    });
+
+    let iv = setInterval(function() {
+        if (window.minigameRewardClaimed) return;
+        dir = nextDir;
+        let head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+        let hitSelf = snake.some(function(s) { return s.x === head.x && s.y === head.y; });
+        if (head.x < 0 || head.x >= cols || head.y < 0 || head.y >= rows || hitSelf) {
+            window.selesaikanMiniGameDenganHadiah('Seru! Bio-Snake mengumpulkan ' + score + ' nutrisi!');
+            return;
+        }
+        snake.unshift(head);
+        if (head.x === food.x && head.y === food.y) {
+            score++;
+            document.getElementById('minigame-score-val').innerText = String(score);
+            food = spawnFood();
+        } else {
+            snake.pop();
+        }
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 300, 220);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(food.x * sz + 10, food.y * sz + 10, 7, 0, Math.PI * 2); ctx.fill();
+        snake.forEach(function(s, i) {
+            ctx.fillStyle = i === 0 ? '#4ade80' : '#22c55e';
+            ctx.fillRect(s.x * sz + 2, s.y * sz + 2, sz - 4, sz - 4);
+        });
+    }, 155);
+    window.minigameActiveTimers.push(iv);
+
+    window.jalankanTimerMiniGame(60, function() {
+        window.selesaikanMiniGameDenganHadiah('Waktu 60 detik selesai! Skor Bio-Snake: ' + score + ' nutrisi!');
+    });
+};
+
+// =========================================================================
+// GAME 9: CONNECT FOUR vs BOT (BATAS 60 DETIK)
+// =========================================================================
+window.mulaiGame9ConnectFour = function() {
+    document.getElementById('minigame-title').innerText = '🔴 9. Connect Four vs Bot (60 dtk)';
+    document.getElementById('minigame-subtitle').innerText = 'Klik kolom untuk menjatuhkan koin Merah (🔴). Susun 4 beruntun lebih dulu!';
+    document.getElementById('minigame-score-val').innerText = 'Giliranmu';
+
+    let rows = 6, cols = 7;
+    let board = Array.from({ length: rows }, function() { return new Array(cols).fill(0); });
+    window._mgC4State = { board: board, locked: false };
+
+    let cekMenang = function(b, p) {
+        let dirs = [[1,0],[0,1],[1,1],[1,-1]];
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                if (b[r][c] !== p) continue;
+                for (let d = 0; d < 4; d++) {
+                    let ok = true;
+                    for (let k = 1; k < 4; k++) {
+                        let nr = r + dirs[d][1] * k, nc = c + dirs[d][0] * k;
+                        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || b[nr][nc] !== p) { ok = false; break; }
+                    }
+                    if (ok) return true;
+                }
+            }
+        }
+        return false;
+    };
+
+    let dropRow = function(b, col) {
+        for (let r = rows - 1; r >= 0; r--) if (b[r][col] === 0) return r;
+        return -1;
+    };
+
+    let render = function() {
+        let stage = document.getElementById('minigame-stage-body');
+        if (!stage) return;
+        let html = '<div style="display:grid; grid-template-columns:repeat(7,1fr); gap:5px; background:#1d4ed8; padding:8px; border-radius:12px; width:100%; max-width:320px; margin:0 auto;">';
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                let v = board[r][c];
+                let colCss = v === 1 ? '#ef4444' : (v === 2 ? '#facc15' : '#f8fafc');
+                html += '<button type="button" onclick="window.mgC4Drop(' + c + ')" style="aspect-ratio:1/1; border-radius:50%; border:2px solid #1e3a8a; background:' + colCss + '; cursor:pointer; padding:0;"></button>';
+            }
+        }
+        html += '</div>';
+        stage.innerHTML = html;
+    };
+
+    window.mgC4Drop = function(col) {
+        let st = window._mgC4State;
+        if (!st || st.locked || window.minigameRewardClaimed) return;
+        let r = dropRow(board, col);
+        if (r === -1) return;
+        board[r][col] = 1;
+        render();
+
+        if (cekMenang(board, 1)) {
+            st.locked = true;
+            window.minigameActiveTimers.push(setTimeout(function() {
+                window.selesaikanMiniGameDenganHadiah('🏆 Hebat! Kamu mengalahkan Bot di Connect Four!');
+            }, 300));
+            return;
+        }
+        if (board[0].every(function(v) { return v !== 0; })) {
+            st.locked = true;
+            window.selesaikanMiniGameDenganHadiah('🤝 Permainan Connect Four berakhir Seri!');
+            return;
+        }
+
+        st.locked = true;
+        document.getElementById('minigame-score-val').innerText = 'Bot...';
+        window.minigameActiveTimers.push(setTimeout(function() {
+            if (window.minigameRewardClaimed) return;
+            let avail = [];
+            for (let c = 0; c < cols; c++) if (dropRow(board, c) !== -1) avail.push(c);
+            if (avail.length === 0) return window.selesaikanMiniGameDenganHadiah('🤝 Seri!');
+
+            let pick = avail[Math.floor(Math.random() * avail.length)];
+            for (let p of [2, 1]) {
+                let found = -1;
+                avail.forEach(function(c) {
+                    let rr = dropRow(board, c);
+                    board[rr][c] = p;
+                    if (cekMenang(board, p)) found = c;
+                    board[rr][c] = 0;
+                });
+                if (found !== -1) { pick = found; break; }
+            }
+            board[dropRow(board, pick)][pick] = 2;
+            render();
+            if (cekMenang(board, 2)) {
+                window.minigameActiveTimers.push(setTimeout(function() {
+                    window.selesaikanMiniGameDenganHadiah('Bot menang kali ini — pemanasan strategi yang seru!');
+                }, 350));
+                return;
+            }
+            st.locked = false;
+            document.getElementById('minigame-score-val').innerText = 'Giliranmu';
+        }, 320));
+    };
+
+    render();
+    window.jalankanTimerMiniGame(60, function() {
+        window._mgC4State.locked = true;
+        window.selesaikanMiniGameDenganHadiah('Waktu 60 detik selesai! Duel Connect Four yang seru!');
+    });
+};
+
+// =========================================================================
+// GAME 10: BIO-TETRIS (BATAS 60 DETIK)
+// =========================================================================
+window.mulaiGame10Tetris = function() {
+    document.getElementById('minigame-title').innerText = '🧱 10. Bio-Tetris (60 dtk)';
+    document.getElementById('minigame-subtitle').innerText = 'Susun balok hingga baris penuh dalam 60 detik! (Panah / Tombol Bawah)';
+    document.getElementById('minigame-score-val').innerText = '0';
+
+    let stage = document.getElementById('minigame-stage-body');
+    stage.innerHTML =
+        '<div style="display:flex; flex-direction:column; align-items:center; gap:8px; width:100%;">' +
+            '<canvas id="mg-tetris-cvs" width="180" height="252" style="border-radius:10px; border:3px solid #4f46e5; background:#0f172a;"></canvas>' +
+            '<div style="display:flex; gap:6px; justify-content:center; width:100%; max-width:260px;">' +
+                '<button type="button" class="btn-action" style="background:#334155; padding:8px; flex:1;" onclick="window.mgTetrisAct(\'left\')">◀</button>' +
+                '<button type="button" class="btn-action" style="background:#4f46e5; padding:8px; flex:1;" onclick="window.mgTetrisAct(\'rot\')">↻</button>' +
+                '<button type="button" class="btn-action" style="background:#334155; padding:8px; flex:1;" onclick="window.mgTetrisAct(\'right\')">▶</button>' +
+                '<button type="button" class="btn-action" style="background:#0284c7; padding:8px; flex:1;" onclick="window.mgTetrisAct(\'down\')">▼</button>' +
+            '</div>' +
+        '</div>';
+
+    let cvs = document.getElementById('mg-tetris-cvs');
+    let ctx = cvs.getContext('2d');
+    let cols = 10, rows = 14, sz = 18;
+    let grid = Array.from({ length: rows }, function() { return new Array(cols).fill(0); });
+    let shapes = [
+        { m: [[1,1,1,1]], c: '#38bdf8' },
+        { m: [[1,1],[1,1]], c: '#facc15' },
+        { m: [[0,1,0],[1,1,1]], c: '#a855f7' },
+        { m: [[1,0,0],[1,1,1]], c: '#f97316' },
+        { m: [[0,0,1],[1,1,1]], c: '#3b82f6' },
+        { m: [[0,1,1],[1,1,0]], c: '#22c55e' },
+        { m: [[1,1,0],[0,1,1]], c: '#ef4444' }
+    ];
+    let score = 0;
+
+    let spawn = function() {
+        let s = shapes[Math.floor(Math.random() * shapes.length)];
+        return { m: s.m.map(function(r) { return r.slice(); }), c: s.c, x: 3, y: 0 };
+    };
+    let cur = spawn();
+
+    let collide = function(mat, ox, oy) {
+        for (let r = 0; r < mat.length; r++) {
+            for (let c = 0; c < mat[r].length; c++) {
+                if (!mat[r][c]) continue;
+                let nx = ox + c, ny = oy + r;
+                if (nx < 0 || nx >= cols || ny >= rows || (ny >= 0 && grid[ny][nx])) return true;
+            }
+        }
+        return false;
+    };
+
+    let draw = function() {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 180, 252);
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                if (grid[r][c]) {
+                    ctx.fillStyle = grid[r][c];
+                    ctx.fillRect(c * sz + 1, r * sz + 1, sz - 2, sz - 2);
+                }
+            }
+        }
+        ctx.fillStyle = cur.c;
+        cur.m.forEach(function(row, r) {
+            row.forEach(function(val, c) {
+                if (val) ctx.fillRect((cur.x + c) * sz + 1, (cur.y + r) * sz + 1, sz - 2, sz - 2);
+            });
+        });
+    };
+
+    let lockAndNext = function() {
+        cur.m.forEach(function(row, r) {
+            row.forEach(function(val, c) {
+                if (val && cur.y + r >= 0) grid[cur.y + r][cur.x + c] = cur.c;
+            });
+        });
+        for (let r = rows - 1; r >= 0; r--) {
+            if (grid[r].every(Boolean)) {
+                grid.splice(r, 1);
+                grid.unshift(new Array(cols).fill(0));
+                score += 100;
+                r++;
+            }
+        }
+        score += 10;
+        document.getElementById('minigame-score-val').innerText = String(score);
+        cur = spawn();
+        if (collide(cur.m, cur.x, cur.y)) {
+            window.selesaikanMiniGameDenganHadiah('Bagus! Skor Bio-Tetris kamu: ' + score + ' poin!');
+        }
+    };
+
+    window.mgTetrisAct = function(act) {
+        if (window.minigameRewardClaimed) return;
+        if (act === 'left' && !collide(cur.m, cur.x - 1, cur.y)) cur.x--;
+        else if (act === 'right' && !collide(cur.m, cur.x + 1, cur.y)) cur.x++;
+        else if (act === 'down') {
+            if (!collide(cur.m, cur.x, cur.y + 1)) cur.y++;
+            else lockAndNext();
+        } else if (act === 'rot') {
+            let rot = cur.m[0].map(function(_, i) { return cur.m.map(function(row) { return row[i]; }).reverse(); });
+            if (!collide(rot, cur.x, cur.y)) cur.m = rot;
+        }
+        draw();
+    };
+
+    window.pasangKeyHandlerMiniGame(function(e) {
+        let k = e.key.toLowerCase();
+        if (k === 'arrowleft' || k === 'a') { e.preventDefault(); e.stopPropagation(); window.mgTetrisAct('left'); }
+        else if (k === 'arrowright' || k === 'd') { e.preventDefault(); e.stopPropagation(); window.mgTetrisAct('right'); }
+        else if (k === 'arrowup' || k === 'w' || e.code === 'Space') { e.preventDefault(); e.stopPropagation(); window.mgTetrisAct('rot'); }
+        else if (k === 'arrowdown' || k === 's') { e.preventDefault(); e.stopPropagation(); window.mgTetrisAct('down'); }
+    });
+
+    draw();
+    let iv = setInterval(function() { window.mgTetrisAct('down'); }, 450);
+    window.minigameActiveTimers.push(iv);
+
+    window.jalankanTimerMiniGame(60, function() {
+        window.selesaikanMiniGameDenganHadiah('Waktu 60 detik selesai! Skor Bio-Tetris: ' + score + ' poin!');
+    });
 };

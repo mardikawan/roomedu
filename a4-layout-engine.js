@@ -1019,56 +1019,56 @@
             '}' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text { padding-right: 0 !important; }' +
 
-            /* Perbesar +100% (2x) Teks Uji Pemahaman / Kuis & Blok Media di Mode Presentasi untuk Proyektor */
-            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-container { padding: 26px 30px !important; }' +
-            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-card { padding: 24px 26px !important; margin-bottom: 24px !important; }' +
+            /* Skala Ideal (0,75x dari 2x / +50% dari Normal) Teks Uji Pemahaman & Media di Mode Presentasi */
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-container { padding: 20px 22px !important; }' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-card { padding: 18px 20px !important; margin-bottom: 18px !important; }' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text,' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text > div,' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text .quiz-editable-field,' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text .quiz-editable-field *:not(button) {' +
-                'font-size: 30px !important; line-height: 1.45 !important;' +
+                'font-size: 22.5px !important; line-height: 1.45 !important;' +
             '}' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-question-text button {' +
-                'font-size: 16px !important; padding: 6px 10px !important;' +
+                'font-size: 12px !important; padding: 4px 8px !important;' +
             '}' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn,' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn span,' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn .quiz-editable-field,' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn .quiz-editable-field *:not(button) {' +
-                'font-size: 28px !important; line-height: 1.4 !important;' +
+                'font-size: 21px !important; line-height: 1.4 !important;' +
             '}' +
-            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn { padding: 14px 20px !important; }' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-option-btn { padding: 10px 15px !important; }' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-options input[type="radio"],' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-options input[type="checkbox"] {' +
-                'width: 24px !important; height: 24px !important; margin-top: 12px !important;' +
+                'width: 18px !important; height: 18px !important; margin-top: 9px !important;' +
             '}' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .short-answer-box input,' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .short-answer-box textarea {' +
-                'font-size: 28px !important; padding: 14px 18px !important; line-height: 1.4 !important;' +
+                'font-size: 21px !important; padding: 10px 14px !important; line-height: 1.4 !important;' +
             '}' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .short-answer-box > div {' +
-                'font-size: 22px !important; line-height: 1.45 !important; padding: 12px 16px !important;' +
+                'font-size: 16.5px !important; line-height: 1.45 !important; padding: 9px 12px !important;' +
             '}' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-container .btn-action {' +
-                'font-size: 18px !important; padding: 10px 18px !important;' +
+                'font-size: 13.5px !important; padding: 7px 14px !important;' +
             '}' +
-            'body.a4-present-mode-active .block-wrapper.a4-present-current [id^="bahas-box-"] { padding: 22px 24px !important; }' +
+            'body.a4-present-mode-active .block-wrapper.a4-present-current [id^="bahas-box-"] { padding: 16px 18px !important; }' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current [id^="bahas-box-"] .content-block,' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current [id^="bahas-box-"] .content-block *:not(button) {' +
-                'font-size: 28px !important; line-height: 1.5 !important;' +
+                'font-size: 21px !important; line-height: 1.5 !important;' +
             '}' +
             'body.a4-present-mode-active .block-wrapper.a4-present-current .quiz-nav-btn {' +
-                'width: 44px !important; height: 44px !important; font-size: 18px !important;' +
+                'width: 33px !important; height: 33px !important; font-size: 13.5px !important;' +
             '}' +
             'body.a4-present-mode-active .block-wrapper.sheet-is-media:not(.has-embedded-widget).a4-present-current .content-block {' +
-                'font-size: 26px !important; line-height: 1.5 !important;' +
+                'font-size: 19.5px !important; line-height: 1.5 !important;' +
             '}' +
 
-            /* Judul Content Block di Kiri Bawah Mode Presentasi (Jelas di Proyektor) */
+            /* Judul Content Block di Kiri Bawah Mode Presentasi */
             '.a4-present-corner-title {' +
-                'display: none; position: fixed; bottom: 7px; left: 16px; z-index: 10045;' +
+                'display: none; position: fixed; bottom: 8px; left: 16px; z-index: 10045;' +
                 'max-width: calc(50vw - 185px); color: #e2e8f0; font-family: Poppins, sans-serif;' +
-                'font-size: 18px; font-weight: 800; line-height: 1.25; letter-spacing: 0.2px;' +
+                'font-size: 13.5px; font-weight: 800; line-height: 1.25; letter-spacing: 0.2px;' +
                 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' +
                 'text-shadow: 0 1px 4px rgba(0,0,0,0.65); pointer-events: none;' +
             '}' +
@@ -1177,17 +1177,8 @@
                 if (btnMA) bar.insertBefore(span, btnMA);
                 else bar.appendChild(span);
             }
-            if (!document.getElementById('btn-admin-present-a4')) {
-                let spanPres = document.createElement('span');
-                spanPres.id = 'btn-admin-present-a4';
-                spanPres.innerHTML = '🖥️ Mode 1 Halaman';
-                spanPres.title = 'Buka Mode Fullscreen 1 Halaman (Prev / Next)';
-                spanPres.style.color = '#0284c7';
-                spanPres.onclick = function() { window.a4ToggleFullscreenHalaman(); };
-                let btnPrint = document.getElementById('btn-admin-print-a4');
-                if (btnPrint) bar.insertBefore(spanPres, btnPrint);
-                else bar.appendChild(spanPres);
-            }
+            let oldPresAdmin = document.getElementById('btn-admin-present-a4');
+            if (oldPresAdmin) oldPresAdmin.remove();
         }
 
         // Pasang tombol cepat Mode Fullscreen 1 Halaman di panel bulat kanan bawah (untuk Siswa & Guru)

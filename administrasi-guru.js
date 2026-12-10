@@ -1296,45 +1296,131 @@ window.tuntasRemedialSiswa = function(kls, ujian, nama, nilaiKkm) {
     }
 };
 
-window.aktifkanUjianRemedial = function(kls, paket, nama, maxKkm) {
+window.aktifkanUjianRemedial = function(kls, paketTarget, nama, maxKkm) {
     if (typeof window.pastikanListenerBankUjianAktif === "function") {
         window.pastikanListenerBankUjianAktif();
     }
-    let safePkt = window.sanitasiKeyRekapFirebase(paket);
-    let targetPaketKey = (window.adminBankUjianData && window.adminBankUjianData[paket])
-        ? paket
-        : ((window.adminBankUjianData && window.adminBankUjianData[safePkt]) ? safePkt : null);
 
-    if (!targetPaketKey) {
-        return window.tampilkanCustomDialog("alert", "Bank Soal untuk ujian '" + paket + "' sudah tidak ada di Manajer Ujian. Silakan gunakan tombol '✅ Tuntas / Bypass KKM' atau buat kembali Bank Soalnya.", null, null);
+    let bankKeys = Object.keys(window.adminBankUjianData || {}).sort();
+    if (bankKeys.length === 0) {
+        return window.tampilkanCustomDialog("alert", "Belum ada paket Bank Soal di Manajer Ujian. Buat paket soal remedial terlebih dahulu atau gunakan tombol '✅ Tuntas'.", null, null);
     }
 
-    window.tampilkanCustomDialog("confirm", "Aktifkan sesi ujian remedial '" + paket + "' untuk kelas " + kls + "?\n\n- Siswa akan melihat ini sebagai ujian normal.\n- Nilai yang masuk akan menimpa nilai lama di ledger yang sama.\n- Sistem akan membatasi nilai maksimalnya sebesar KKM (" + maxKkm + ").", null, function(isYes) {
-        if (!isYes) return;
+    let safeTarget = window.sanitasiKeyRekapFirebase(paketTarget);
+    let defaultSoalKey = bankKeys.find(function(k) {
+        return k === paketTarget || window.sanitasiKeyRekapFirebase(k).toLowerCase() === safeTarget.toLowerCase();
+    }) || bankKeys[0];
 
-        let kodeUnik = "REM" + Math.floor(1000 + Math.random() * 9000);
+    let oldM = document.getElementById("modal-setup-remedial-silang");
+    if (oldM) oldM.remove();
+
+    let escH = function(s) {
+        return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    };
+
+    let optSoalHtml = bankKeys.map(function(k) {
+        let pkt = window.adminBankUjianData[k];
+        let jml = (pkt && Array.isArray(pkt.soal)) ? pkt.soal.length : Object.keys((pkt && pkt.soal) || {}).length;
+        let sel = (k === defaultSoalKey) ? " selected" : "";
+        return '<option value="' + escH(k) + '"' + sel + '>' + escH(k) + ' (' + jml + ' Soal)</option>';
+    }).join("");
+
+    let kodeDefault = "REM" + Math.floor(1000 + Math.random() * 9000);
+    let modal = document.createElement("div");
+    modal.id = "modal-setup-remedial-silang";
+    modal.className = "modal-overlay";
+    modal.style.cssText = "display:flex; z-index:10000200;";
+
+    let tutup = function() {
+        modal.remove();
+        if (typeof window.sinkronkanKunciScrollModal === "function") window.sinkronkanKunciScrollModal();
+    };
+    modal.onclick = function(e) { if (e.target === modal) tutup(); };
+
+    modal.innerHTML =
+        '<div class="modal-box" style="width:480px; max-width:94vw; border-radius:14px; overflow:hidden; box-shadow:0 18px 40px rgba(0,0,0,0.35);">' +
+            '<div class="modal-header" style="background:linear-gradient(135deg,#991b1b,#dc2626); color:#ffffff; padding:14px 18px;">' +
+                '<div>' +
+                    '<h3 style="margin:0; font-size:15.5px;">🔥 Aktifkan Ujian Remedial</h3>' +
+                    '<div style="font-size:11px; color:#fecaca; margin-top:2px;">Kelas ' + escH(kls) + ' • Target Nilai: ' + escH(paketTarget) + '</div>' +
+                '</div>' +
+                '<button type="button" id="btn-x-rem-silang" class="close-btn" style="color:#ffffff;">✕</button>' +
+            '</div>' +
+            '<div class="modal-body" style="padding:16px 18px; background:#f8fafc; display:flex; flex-direction:column; gap:11px;">' +
+                '<div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:9px 11px; font-size:11.5px; color:#7f1d1d; line-height:1.45;">' +
+                    '🎯 Nilai hasil remedial yang <b>tuntas (≥ KKM)</b> akan otomatis masuk menimpa nilai pada ujian <b>' + escH(paketTarget) + '</b> sebesar nilai KKM.' +
+                '</div>' +
+
+                '<div>' +
+                    '<label style="font-size:11.5px; font-weight:800; color:#334155; display:block; margin-bottom:4px;">1. Paket Soal yang Dikerjakan Siswa (Bisa Pilih Paket Lain):</label>' +
+                    '<select id="inp-rem-silang-soal" class="input-box" style="margin:0; font-weight:700; border:2px solid #dc2626;">' + optSoalHtml + '</select>' +
+                '</div>' +
+
+                '<div style="display:grid; grid-template-columns:1.2fr 0.8fr 0.8fr; gap:8px;">' +
+                    '<div>' +
+                        '<label style="font-size:11px; font-weight:800; color:#334155; display:block; margin-bottom:4px;">2. Kode Akses:</label>' +
+                        '<input type="text" id="inp-rem-silang-kode" class="input-box" value="' + kodeDefault + '" style="margin:0; font-weight:800; text-transform:uppercase; text-align:center;">' +
+                    '</div>' +
+                    '<div>' +
+                        '<label style="font-size:11px; font-weight:800; color:#334155; display:block; margin-bottom:4px;">3. Durasi (Mnt):</label>' +
+                        '<input type="number" id="inp-rem-silang-durasi" class="input-box" value="90" min="5" style="margin:0; font-weight:800; text-align:center;">' +
+                    '</div>' +
+                    '<div>' +
+                        '<label style="font-size:11px; font-weight:800; color:#334155; display:block; margin-bottom:4px;">4. KKM:</label>' +
+                        '<input type="number" id="inp-rem-silang-kkm" class="input-box" value="' + (Number(maxKkm) || 75) + '" min="1" max="100" style="margin:0; font-weight:800; text-align:center; color:#dc2626;">' +
+                    '</div>' +
+                '</div>' +
+
+                '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">' +
+                    '<button type="button" id="btn-batal-rem-silang" class="btn-action" style="background:#64748b; width:auto; padding:9px 16px; font-size:12px;">Batal</button>' +
+                    '<button type="button" id="btn-ok-rem-silang" class="btn-action" style="background:#16a34a; width:auto; padding:9px 18px; font-size:12.5px; font-weight:800;">🚀 Aktifkan Remedial</button>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+
+    document.body.appendChild(modal);
+    if (typeof window.sinkronkanKunciScrollModal === "function") window.sinkronkanKunciScrollModal();
+
+    document.getElementById("btn-x-rem-silang").onclick = tutup;
+    document.getElementById("btn-batal-rem-silang").onclick = tutup;
+    document.getElementById("btn-ok-rem-silang").onclick = function() {
+        let paketSoalDipilih = document.getElementById("inp-rem-silang-soal").value;
+        let kodeUnik = (document.getElementById("inp-rem-silang-kode").value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+        let durasi = parseInt(document.getElementById("inp-rem-silang-durasi").value, 10) || 90;
+        let kkmFinal = parseFloat(document.getElementById("inp-rem-silang-kkm").value) || Number(maxKkm) || 75;
+
+        if (!paketSoalDipilih) return alert("⚠️ Pilih paket soal remedial terlebih dahulu!");
+        if (!kodeUnik) return alert("⚠️ Kode akses tidak boleh kosong!");
+        if (window.adminUjianAktifData && window.adminUjianAktifData[kodeUnik]) {
+            return alert("⚠️ Kode akses \"" + kodeUnik + "\" sudah dipakai ujian aktif lain. Ganti kode lainnya.");
+        }
 
         if (!window.adminUjianAktifData) window.adminUjianAktifData = {};
         window.adminUjianAktifData[kodeUnik] = {
-            paket: targetPaketKey,
+            paket: paketSoalDipilih,
+            targetPaket: paketTarget,
             kelas: kls,
-            durasi: 90,
+            durasi: durasi,
             waktuAktif: new Date().toISOString(),
             isRemedial: true,
-            maxScore: maxKkm
+            maxScore: kkmFinal
         };
 
         if (typeof window.simpanUjianAktifKeDB === "function") window.simpanUjianAktifKeDB();
 
+        tutup();
         window.tutupModal('modal-remedial');
         window.tutupModal('modal-administrasi');
         window.bukaModal('modal-manajer-ujian');
         window.bukaTabManajerUjian('tab-ujian-kontrol');
 
         setTimeout(function() {
-            window.tampilkanCustomDialog("alert", "Ujian Remedial '" + paket + "' BERHASIL DIAKTIFKAN!\n\nKode Ujian untuk siswa: " + kodeUnik + "\nBagikan kode ini kepada " + nama + " (atau siswa lain di kelas " + kls + " yang remedial).", null, null);
-        }, 500);
-    });
+            let infoSilang = (paketSoalDipilih !== paketTarget)
+                ? ("\n• Paket Soal Remedial: " + paketSoalDipilih + "\n• Nilai Tuntas Masuk ke: " + paketTarget + " (KKM " + kkmFinal + ")")
+                : ("\n• Paket Ujian: " + paketTarget + " (KKM " + kkmFinal + ")");
+            window.tampilkanCustomDialog("alert", "✅ Ujian Remedial BERHASIL DIAKTIFKAN!\n\n• Kode Ujian: " + kodeUnik + infoSilang + "\n\nBagikan kode ini kepada " + nama + " (atau siswa lain di kelas " + kls + " yang remedial).", null, null);
+        }, 350);
+    };
 };
 
 window.bukaModalRemedial = function() {

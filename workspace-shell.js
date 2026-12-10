@@ -18,6 +18,7 @@ window._ADMIN_WS_MAP = {
     'manajer-ujian':   { modalId: 'modal-manajer-ujian',   icon: '🎯', title: 'Manajer Ujian' },
     'rekap-nilai':     { modalId: 'modal-rekap-nilai',     icon: '📊', title: 'Rekap Nilai' },
     'ekstrakurikuler': { modalId: 'modal-ekstrakurikuler', icon: '🏕️', title: 'Ekstrakurikuler' },
+    'ruang-praktikum': { modalId: 'modal-ruang-praktikum', icon: '🧪', title: 'Ruang Praktikum' },
     'catatan-guru':    { modalId: 'modal-catatan-guru',    icon: '📝', title: 'Catatan Guru' }
 };
 
@@ -159,6 +160,14 @@ window.pindahMenuAdminWS = function(menuKey) {
             window.bukaModal(targetModalId);
             if (typeof window.bukaRuangEkstrakurikuler === 'function') {
                 window.bukaRuangEkstrakurikuler();
+            }
+        } else if (menuKey === 'ruang-praktikum') {
+            if (typeof window.pastikanDOMRuangPraktikumAda === 'function') {
+                window.pastikanDOMRuangPraktikumAda();
+            }
+            window.bukaModal(targetModalId);
+            if (typeof window.bukaRuangPraktikumWS === 'function') {
+                window.bukaRuangPraktikumWS();
             }
         } else {
             window.bukaModal(targetModalId);

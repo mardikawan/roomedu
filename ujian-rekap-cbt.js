@@ -665,12 +665,14 @@ window.verifikasiMasukUjian = async function() {
         if (ujianAktif.kelas && ujianAktif.kelas !== kelas && kelas !== "Umum") return alert("⚠️ Kode ujian ini khusus untuk kelas " + ujianAktif.kelas + "!");
 
         let namaPaket = ujianAktif.paket;
+        let isRemedialExam = Boolean(ujianAktif.isRemedial);
+        let targetPaketNilai = (isRemedialExam && ujianAktif.targetPaket) ? ujianAktif.targetPaket : namaPaket;
         let safePaketLM = window.sanitasiKeyRekapFirebase(namaPaket);
+        let safeTargetPaketLM = window.sanitasiKeyRekapFirebase(targetPaketNilai);
         let safeKelasLM = window.sanitasiKeyRekapFirebase(kelas);
         let safeNamaLM = window.sanitasiKeyRekapFirebase(namaLengkap);
         let basePathServer = "data_guru/" + (window.guruAktif || "mahardika");
 
-        let isRemedialExam = Boolean(ujianAktif.isRemedial);
         let maxScoreRemedial = Number(ujianAktif.maxScore) || 0;
         let isResumeMode = false;
         let prevPelanggaran = 0;
@@ -678,7 +680,7 @@ window.verifikasiMasukUjian = async function() {
         let monitorPaketKey = (typeof window.buatKeyPaketLiveMonitor === "function") ? window.buatKeyPaketLiveMonitor(namaPaket, isRemedialExam) : (isRemedialExam ? (namaPaket + " (Remedial)") : namaPaket);
         let safeMonPkt = window.sanitasiKeyRekapFirebase(monitorPaketKey);
 
-        // 2. CEK STATUS LIVE MONITOR & REKAP NILAI SPESIFIK SISWA INI TERLEBIH DAHULU (~1 KB)
+        // 2. CEK STATUS LIVE MONITOR & REKAP NILAI SPESIFIK SISWA INI (Pada Paket Target jika Remedial Silang)
         let [dataMonitorSiswa, dataNilaiLama] = await Promise.all([
             new Promise(function(resolve) {
                 window.bacaDataRestFirebase(basePathServer + "/admin_live_monitor/" + safeMonPkt + "/" + safeKelasLM + "/" + safeNamaLM, function(val) {
@@ -686,7 +688,7 @@ window.verifikasiMasukUjian = async function() {
                 }, function() { resolve(null); }, { forceRefresh: true, ttlMs: 0 });
             }),
             new Promise(function(resolve) {
-                window.bacaDataRestFirebase(basePathServer + "/admin_rekap_nilai/" + safeKelasLM + "/" + safePaketLM + "/" + safeNamaLM, function(val) {
+                window.bacaDataRestFirebase(basePathServer + "/admin_rekap_nilai/" + safeKelasLM + "/" + safeTargetPaketLM + "/" + safeNamaLM, function(val) {
                     resolve(val);
                 }, function() { resolve(null); }, { forceRefresh: true, ttlMs: 0 });
             })
@@ -724,14 +726,14 @@ window.verifikasiMasukUjian = async function() {
             }
         }
 
-        // 4. BLOKIR JIKA NILAI SUDAH TERCATAT DI REKAP NILAI (Mencegah Ujian Ulang Meski History Monitor Dihapus)
+        // 4. BLOKIR JIKA NILAI SUDAH TERCATAT / SUDAH TUNTAS KKM PADA PAKET TARGET
         if (dataNilaiLama && dataNilaiLama.nilaiAkhir !== undefined) {
             if (!isRemedialExam) {
                 return alert("🚫 AKSES DITOLAK!\n\nNilai Anda untuk ujian \"" + namaPaket + "\" sudah tercatat di Rekap Nilai Guru (" + dataNilaiLama.nilaiAkhir + ").\nAnda tidak dapat mengikuti ujian yang sama dua kali.");
             } else {
                 let targetKkmCek = maxScoreRemedial || (typeof window.dapatkanKKMKelas === "function" ? window.dapatkanKKMKelas(kelas) : 75);
                 if (parseFloat(dataNilaiLama.nilaiAkhir) >= targetKkmCek) {
-                    return alert("✅ Nilai Anda pada evaluasi \"" + namaPaket + "\" sudah mencapai batas KKM (" + dataNilaiLama.nilaiAkhir + "). Anda tidak perlu mengikuti ujian remedial ini.");
+                    return alert("✅ Nilai Anda pada evaluasi \"" + targetPaketNilai + "\" sudah mencapai batas KKM (" + dataNilaiLama.nilaiAkhir + "). Anda tidak perlu mengikuti ujian remedial ini.");
                 }
             }
         }
@@ -778,6 +780,7 @@ window.verifikasiMasukUjian = async function() {
             nama: namaLengkap,
             kode: kode,
             paket: namaPaket,
+            targetPaket: targetPaketNilai,
             monitorPaket: monitorPaketKey,
             durasi: Number(ujianAktif.durasi) || 90,
             soal: soalDisiapkan,
@@ -786,7 +789,8 @@ window.verifikasiMasukUjian = async function() {
             isResumeMode: isResumeMode,
             prevPelanggaran: prevPelanggaran,
             isRemedial: isRemedialExam,
-            maxScore: maxScoreRemedial
+            maxScore: maxScoreRemedial,
+            dataNilaiTargetLama: dataNilaiLama || null
         };
 
         window.tutupModal('modal-enter-ujian');
@@ -1457,22 +1461,41 @@ window.kumpulkanUjianSiswa = function(isForce, isKicked) {
         let nAkhirHitung = totalMax > 0 ? (totalNilai / totalMax) * 100 : 0;
         let nilaiAkhir = isNaN(nAkhirHitung) ? 0 : Number(nAkhirHitung.toFixed(2));
 
+        let paketTujuanNilai = (pkt.isRemedial && pkt.targetPaket) ? pkt.targetPaket : pkt.paket;
         let safeKelas = window.sanitasiKeyRekapFirebase(pkt.kelas);
-        let safePaket = window.sanitasiKeyRekapFirebase(pkt.paket);
+        let safePaket = window.sanitasiKeyRekapFirebase(paketTujuanNilai);
         let safeNama = window.sanitasiKeyRekapFirebase(pkt.nama);
 
-        let rekapPaketLama = (typeof window.ambilObjekRekapPaket === "function") ? window.ambilObjekRekapPaket(pkt.kelas, pkt.paket) : {};
+        let rekapPaketLama = (typeof window.ambilObjekRekapPaket === "function") ? window.ambilObjekRekapPaket(pkt.kelas, paketTujuanNilai) : {};
         let dataSiswaLama = (typeof window.ambilDataSiswaDiObjekRekap === "function") ? window.ambilDataSiswaDiObjekRekap(rekapPaketLama, pkt.nama) : null;
+        if (!dataSiswaLama && pkt.dataNilaiTargetLama) dataSiswaLama = pkt.dataNilaiTargetLama;
         let nilaiSebelumRemedial = (dataSiswaLama && dataSiswaLama.nilaiAkhir !== undefined) ? parseFloat(dataSiswaLama.nilaiAkhir) : null;
 
+        let nilaiMentahRemedial = nilaiAkhir;
         let batasKkmRemedial = 0;
+        let adaSoalMenungguGuru = hasilDetail.some(function(h) { return h.status === "Menunggu Guru"; });
+        let skipTimpaNilaiRekap = false;
+        let pesanHasilAkhir = "✅ Ujian Berhasil Dikumpulkan!\n\nNilai sementara Anda: " + nilaiAkhir + "\nBonus Soal Benar: +" + totalXPUjian + " XP";
+
         if (pkt.isRemedial) {
             batasKkmRemedial = Number(pkt.maxScore) || (typeof window.dapatkanKKMKelas === "function" ? window.dapatkanKKMKelas(pkt.kelas) : 75);
-            if (nilaiAkhir > batasKkmRemedial) {
+            let tuntasKKM = (nilaiMentahRemedial >= batasKkmRemedial);
+
+            if (tuntasKKM) {
                 nilaiAkhir = batasKkmRemedial;
-            }
-            if (nilaiSebelumRemedial !== null && !isNaN(nilaiSebelumRemedial)) {
-                nilaiAkhir = Math.max(nilaiSebelumRemedial, nilaiAkhir);
+                if (nilaiSebelumRemedial !== null && !isNaN(nilaiSebelumRemedial)) {
+                    nilaiAkhir = Math.max(nilaiSebelumRemedial, nilaiAkhir);
+                }
+                pesanHasilAkhir = "🎉 REMEDIAL TUNTAS!\n\nSkor Remedial (" + pkt.paket + "): " + nilaiMentahRemedial + "\nNilai Anda pada \"" + paketTujuanNilai + "\" berhasil dinaikkan ke KKM: " + nilaiAkhir + "\nBonus Soal Benar: +" + totalXPUjian + " XP";
+            } else if (!adaSoalMenungguGuru && dataSiswaLama) {
+                // Belum mencapai KKM dan tidak ada Essay: jangan merusak/menimpa arsip Ujian A
+                skipTimpaNilaiRekap = true;
+                pesanHasilAkhir = "⚠️ REMEDIAL BELUM TUNTAS\n\nSkor Remedial (" + pkt.paket + "): " + nilaiMentahRemedial + " (KKM: " + batasKkmRemedial + ").\nNilai pada \"" + paketTujuanNilai + "\" tetap: " + nilaiSebelumRemedial + ".";
+            } else {
+                if (nilaiSebelumRemedial !== null && !isNaN(nilaiSebelumRemedial)) {
+                    nilaiAkhir = Math.max(nilaiSebelumRemedial, nilaiMentahRemedial);
+                }
+                pesanHasilAkhir = "✅ Remedial Berhasil Dikumpulkan!\n\nSkor sementara (" + pkt.paket + "): " + nilaiMentahRemedial + " (menunggu koreksi Essay Guru).\nJika tuntas ≥ KKM (" + batasKkmRemedial + "), nilai akan otomatis masuk ke \"" + paketTujuanNilai + "\".";
             }
         }
 
@@ -1480,7 +1503,9 @@ window.kumpulkanUjianSiswa = function(isForce, isKicked) {
         let payloadRekap = {
             namaAsli: pkt.nama,
             kelasAsli: pkt.kelas,
-            paketAsli: pkt.paket,
+            paketAsli: paketTujuanNilai,
+            remedialDariPaket: pkt.isRemedial ? pkt.paket : "",
+            nilaiMentahRemedial: pkt.isRemedial ? nilaiMentahRemedial : null,
             usernameSiswa: sessionStorage.getItem("username") || "",
             nilaiAkhir: nilaiAkhir,
             xpSudahDiberikan: totalXPUjian,
@@ -1492,10 +1517,12 @@ window.kumpulkanUjianSiswa = function(isForce, isKicked) {
             detail: hasilDetail
         };
 
-        if (!window.adminRekapNilaiData) window.adminRekapNilaiData = {};
-        if (!window.adminRekapNilaiData[safeKelas]) window.adminRekapNilaiData[safeKelas] = {};
-        if (!window.adminRekapNilaiData[safeKelas][safePaket]) window.adminRekapNilaiData[safeKelas][safePaket] = {};
-        window.adminRekapNilaiData[safeKelas][safePaket][safeNama] = payloadRekap;
+        if (!skipTimpaNilaiRekap) {
+            if (!window.adminRekapNilaiData) window.adminRekapNilaiData = {};
+            if (!window.adminRekapNilaiData[safeKelas]) window.adminRekapNilaiData[safeKelas] = {};
+            if (!window.adminRekapNilaiData[safeKelas][safePaket]) window.adminRekapNilaiData[safeKelas][safePaket] = {};
+            window.adminRekapNilaiData[safeKelas][safePaket][safeNama] = payloadRekap;
+        }
 
         function selesaikanKeluarRuangUjian() {
             let loadingKumpul = document.getElementById("loading-kumpul-ujian");
@@ -1517,7 +1544,8 @@ window.kumpulkanUjianSiswa = function(isForce, isKicked) {
                     let detailUjian = "Jumlah: " + jmlSoalUjian + " Soal | Benar: " + jmlBenarUjian + " | Salah: " + jmlSalahUjian +
                         (jmlMenungguUjian > 0 ? " | Menunggu Koreksi: " + jmlMenungguUjian : "") +
                         " | Nilai: " + nilaiAkhir;
-                    window.catatRiwayatAktivitasSiswa("soal", "Ujian: " + (pkt.paket || "Ujian Kelas"), detailUjian);
+                    let labelUjianHist = pkt.isRemedial ? ("Remedial " + paketTujuanNilai + " (Soal: " + pkt.paket + ")") : ("Ujian: " + (pkt.paket || "Ujian Kelas"));
+                    window.catatRiwayatAktivitasSiswa("soal", labelUjianHist, detailUjian);
                 }
             } catch (histErr) {
                 console.warn("Isolasi History Ujian:", histErr);
@@ -1528,7 +1556,7 @@ window.kumpulkanUjianSiswa = function(isForce, isKicked) {
             window.sesiUjianSiswa = null;
 
             window.tutupUjianStrict();
-            window.alertAmanUjian("✅ Ujian Berhasil Dikumpulkan!\n\nNilai sementara Anda: " + nilaiAkhir + "\nBonus Soal Benar: +" + totalXPUjian + " XP");
+            window.alertAmanUjian(pesanHasilAkhir);
 
             if (typeof window.navigasiHalaman === "function") {
                 window.navigasiHalaman(null, "home");
@@ -1555,6 +1583,11 @@ window.kumpulkanUjianSiswa = function(isForce, isKicked) {
                 if (!window.adminLiveMonitorData[monPkt][pkt.kelas]) window.adminLiveMonitorData[monPkt][pkt.kelas] = {};
                 window.adminLiveMonitorData[monPkt][pkt.kelas][pkt.nama] = payloadSelesaiMon;
                 window.simpanStatusLiveMonitorKeDB(monPkt, pkt.kelas, pkt.nama, payloadSelesaiMon);
+            }
+
+            if (skipTimpaNilaiRekap) {
+                setTimeout(selesaikanKeluarRuangUjian, 600);
+                return;
             }
 
             let attemptKirim = function(retryCount) {

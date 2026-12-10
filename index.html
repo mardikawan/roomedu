@@ -795,13 +795,18 @@
                             <input type="text" id="admin-kode-ujian" class="input-box" placeholder="Contoh: BIO100" style="font-weight:bold;text-transform:uppercase;">
                             <label style="font-weight:bold;font-size:12px;display:block;color:#2c3e50;margin-bottom:5px;">Durasi Waktu Ujian (Menit):</label>
                             <input type="number" id="admin-durasi-ujian" class="input-box" placeholder="Contoh: 90" value="90" style="font-weight:bold;">
-                            <label style="display:flex; align-items:flex-start; gap:8px; background:#fdf2f2; border:1px solid #f5b7b1; padding:10px 12px; border-radius:6px; margin-bottom:12px; cursor:pointer;">
-                                <input type="checkbox" id="admin-remedial-ujian" style="width:17px; height:17px; margin-top:2px; accent-color:#c0392b; cursor:pointer;">
+                            <label style="display:flex; align-items:flex-start; gap:8px; background:#fdf2f2; border:1px solid #f5b7b1; padding:10px 12px; border-radius:6px; margin-bottom:10px; cursor:pointer;">
+                                <input type="checkbox" id="admin-remedial-ujian" style="width:17px; height:17px; margin-top:2px; accent-color:#c0392b; cursor:pointer;" onchange="window.toggleTargetRemedialKontrol(this.checked)">
                                 <span style="font-size:12px; color:#922b21; line-height:1.4;">
                                     <b>🔥 Remedial</b><br>
-                                    <span style="font-size:11px; font-weight:normal; color:#7f8c8d;">Menimpa nilai ujian sebelumnya dengan batas maksimal KKM kelas &amp; tampil terpisah di Live Monitor.</span>
+                                    <span style="font-size:11px; font-weight:normal; color:#7f8c8d;">Nilai tuntas (≥ KKM) otomatis masuk ke ujian target di bawah &amp; tampil terpisah di Live Monitor.</span>
                                 </span>
                             </label>
+                            <div id="wrap-target-remedial-kontrol" style="display:none; background:#fff5f5; border:1px dashed #fca5a5; padding:10px 12px; border-radius:6px; margin-bottom:12px;">
+                                <label style="font-weight:bold; font-size:11.5px; display:block; color:#991b1b; margin-bottom:5px;">🎯 Masuk ke Nilai Ujian (Target Rekap / Ledger):</label>
+                                <select id="admin-target-remedial-ujian" class="input-box" style="margin:0; font-weight:700; border:1.5px solid #dc2626;"></select>
+                                <div style="font-size:10.5px; color:#64748b; margin-top:4px;">Contoh: Pilih soal <b>Ujian B</b> di atas, lalu pilih target <b>Ujian A</b> di sini.</div>
+                            </div>
                             <button class="btn-action" style="background:#27ae60; margin-top:5px;" onclick="simpanKontrolUjian()">Aktifkan Ujian 🚀</button>
                         </div>
                         <div style="flex:1.4; min-width:320px; background:#ffffff; border:1px solid #e1e8ed; padding:18px; border-radius:8px;">
@@ -2629,6 +2634,7 @@
     <script src="./pages-navigasi.js"></script>
     <script src="./auth-sistem.js"></script>
     <script src="./kuis-inline.js"></script>
+    <script src="./kuis-adaptif-engine.js"></script>
     <script src="./workspace-shell.js"></script>
     <script src="./modul-interaktif.js"></script>
     <script src="./canvas-draw.js"></script>
@@ -2641,6 +2647,7 @@
     <script src="./printer-soal-universal.js"></script>
     <script src="./minigames-latihan.js"></script>
     <script src="./ruang-latihan.js"></script>
+    <script src="./cbt-focus-mode.js"></script>
     <script src="./fitur-afektif-games.js"></script>
     <script src="./leaderboard-shop-misi.js"></script>
     <script src="./push-notifikasi-os.js"></script>
@@ -2717,6 +2724,8 @@
     <script src="modul-ajar-engine.js"></script>
     <script src="modul-ajar-export.js"></script>
     <script src="./workspace-dashboard.js"></script>
+    <script src="./ruang-praktikum.js"></script>
+    <script src="./pemahaman-materi-history.js"></script>
     <script src="./personal-growth-foods.js"></script>
     <script src="./personal-growth-core.js"></script>
     <script src="./my-bank-core.js"></script>

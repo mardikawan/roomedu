@@ -1561,7 +1561,7 @@ document.addEventListener("selectstart", function(e) {
 
         let t = e.target;
         if (!t || !t.closest) return;
-        if (!t.closest("#modal-my-pet, #modal-my-garden, #modal-my-farm, #modal-my-lab, #modal-my-arcade, #modal-visit-quiz-20, #modal-custom-dialog, #myworld-shop-overlay, #myworld-fishing-overlay, #myworld-kitchen-overlay, #myworld-map-overlay, #myworld-bugcatch-overlay, #myworld-biodex-overlay, #myworld-stamina-overlay, #myworld-museum-overlay, #myworld-npc-overlay, #myworld-forage-overlay, #myworld-info-overlay")) return;
+        if (!t.closest("#modal-my-pet, #modal-my-garden, #modal-my-farm, #modal-my-lab, #modal-my-arcade, #modal-visit-quiz-20, #modal-custom-dialog, #myworld-shop-overlay, #myworld-fishing-overlay, #myworld-kitchen-overlay, #myworld-map-overlay, #myworld-bugcatch-overlay, #myworld-biodex-overlay, #myworld-stamina-overlay, #myworld-museum-overlay, #myworld-npc-overlay, #myworld-forage-overlay, #myworld-info-overlay, #myworld-inventory-overlay")) return;
         // Jangan ganggu slider, input ketikan, drag hewan di Habitat Pet, atau pengadukan sumur di My Lab
         let tag = t.tagName ? t.tagName.toUpperCase() : "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;

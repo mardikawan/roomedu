@@ -15,6 +15,9 @@ window._lastQuizFieldEl = null;
 // 1. PERAKIT HTML KUIS INLINE UNTUK CONTENT BLOCK
 // =========================================================================
 window.bangunHTMLIsiKuisInline = function(blok, index, titleStr, isEdit) {
+    if (typeof window.kaBangunHTMLBlokKuisAdaptif === 'function') {
+        return window.kaBangunHTMLBlokKuisAdaptif(blok, index, titleStr, isEdit);
+    }
     let judulBersihKuis = String(titleStr || 'Uji Pemahaman').replace(/🧩/g, '').trim().replace(/'/g, "\\'");
 
     let qi = '<div class="quiz-container" id="inline-kuis-' + index + '" style="margin:0; border:none; box-shadow:none; padding:20px;">' +
@@ -1046,7 +1049,8 @@ window.simpanFormSoalInline = function() {
         correctAnswers: [],
         explanation: expText,
         drawing: prevObj.drawing || "",
-        isBahasOpen: Boolean(prevObj.isBahasOpen)
+        isBahasOpen: Boolean(prevObj.isBahasOpen),
+        alternatives: Array.isArray(prevObj.alternatives) ? prevObj.alternatives : []
     };
 
     if (tipe === "mc" || tipe === "pgk") {
@@ -1193,7 +1197,8 @@ window.simpanEditMassalKuisInline = function() {
             correctAnswers: [],
             explanation: "",
             drawing: prevQ.drawing || "",
-            isBahasOpen: Boolean(prevQ.isBahasOpen)
+            isBahasOpen: Boolean(prevQ.isBahasOpen),
+            alternatives: Array.isArray(prevQ.alternatives) ? prevQ.alternatives : []
         };
         let isParsingOptions = false;
         let isParsingExp = false;
