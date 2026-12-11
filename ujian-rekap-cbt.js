@@ -1007,8 +1007,11 @@ window.bukaRuangUjianStrict = function() {
         }
         if (sessionStorage.getItem("statusLogin") === "admin") return;
 
-        // 1. Pengecekan Mutlak: Jika tab/aplikasi benar-benar ditinggalkan (minimize / pindah tab / layar dikunci)
+        // 1. Pengecekan Mutlak: Hormati masa tenggang 3 detik dari mode-fokus-ujian.js
         if (document.visibilityState === 'hidden' || document.hidden) {
+            if (typeof window.mfuSedangDalamMasaTenggang === "function" && window.mfuSedangDalamMasaTenggang()) {
+                return;
+            }
             window.tampilkanSoftWarningFokusUjian(false, 0);
             window.triggerPelanggaran("Keluar dari ruang ujian atau membuka aplikasi lain!");
             return;
@@ -1951,12 +1954,18 @@ window.cancelHukuman = function() {
     window.alertAmanUjian("Kunci penalti berhasil dibuka oleh Guru.");
 };
 
-// 3. DETEKSI MUTLAK KELUAR RUANG UJIAN (Pindah Tab, Home Screen, Pindah Aplikasi, Kunci Layar)
+// 3. DETEKSI KELUAR RUANG UJIAN (TERSINKRON MASA TENGGANG 3 DETIK MODE FOKUS)
 document.addEventListener("visibilitychange", function() {
     if (!window.isStrictUjianActive || window.sedangDialogSistem) return;
     if (document.visibilityState === 'hidden' || document.hidden) {
+        if (typeof window.mfuTanganiVisibilityHidden === "function" && window.mfuTanganiVisibilityHidden()) {
+            return;
+        }
         window.triggerPelanggaran("Keluar dari ruang ujian atau membuka tab/aplikasi lain!");
     } else if (document.visibilityState === 'visible') {
+        if (typeof window.mfuTanganiVisibilityKembali === "function") {
+            window.mfuTanganiVisibilityKembali();
+        }
         if (!window.isPenaltyActive) window.setTiraiPrivasiUjian(false);
         window.aktifkanWakeLockUjian();
     }
@@ -1964,6 +1973,9 @@ document.addEventListener("visibilitychange", function() {
 
 window.addEventListener("pagehide", function() {
     if (window.isStrictUjianActive && !window.sedangDialogSistem) {
+        if (typeof window.mfuTanganiVisibilityHidden === "function" && window.mfuTanganiVisibilityHidden()) {
+            return;
+        }
         window.triggerPelanggaran("Meninggalkan atau menutup halaman ujian!");
     }
 });
@@ -1976,8 +1988,11 @@ window.addEventListener("blur", function() {
     clearTimeout(window.blurCheckTimer);
     window.blurCheckTimer = setTimeout(function() {
         if (!window.isStrictUjianActive || window.sedangDialogSistem) return;
-        // Hanya jatuhkan pelanggaran instan dari event blur jika halaman benar-benar menjadi hidden (keluar aplikasi/tab)
+        // Hormati masa tenggang 3 detik dari mode-fokus-ujian.js
         if (document.visibilityState === 'hidden' || document.hidden) {
+            if (typeof window.mfuSedangDalamMasaTenggang === "function" && window.mfuSedangDalamMasaTenggang()) {
+                return;
+            }
             window.tampilkanSoftWarningFokusUjian(false, 0);
             window.triggerPelanggaran("Keluar dari aplikasi ujian / membuka tab peramban lain!");
             return;

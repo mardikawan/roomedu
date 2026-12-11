@@ -1127,7 +1127,9 @@ window.antiMacroGuard = {
     intervals: [],
     fastClickStrikes: 0,
     macroFlagged: false,
-    isLockedChallenge: false
+    isLockedChallenge: false,
+    inSameClickTick: false,
+    lastEventRef: null
 };
 
 window.resetAntiMacroSession = function() {
@@ -1136,21 +1138,35 @@ window.resetAntiMacroSession = function() {
         intervals: [],
         fastClickStrikes: 0,
         macroFlagged: false,
-        isLockedChallenge: false
+        isLockedChallenge: false,
+        inSameClickTick: false,
+        lastEventRef: null
     };
 };
 
 window.verifikasiKlikManusiaAsli = function(evt, minBacaMs) {
+    if (sessionStorage.getItem("statusLogin") === "admin") return true;
     if (window.isStrictUjianActive) return true;
     if (evt && evt.target && evt.target.closest && evt.target.closest("#ujian-strict-room")) {
         if (!window.sesiLatihanSiswa) return true;
     }
 
-    let batasMin = Math.max(2000, Number(minBacaMs) || 2000);
-    let now = Date.now();
     let guard = window.antiMacroGuard;
 
-    if (guard.isLockedChallenge) return false;
+    // Cegah double-check pada 1 klik yang sama (antara capture listener & onclick tombol)
+    if (guard.inSameClickTick || (evt && guard.lastEventRef === evt)) {
+        return true;
+    }
+
+    // Pengaman: buka kunci otomatis jika modal verifikasi sudah tidak ada di layar
+    if (guard.isLockedChallenge) {
+        if (!document.getElementById("modal-anti-macro-challenge")) {
+            guard.isLockedChallenge = false;
+            guard.fastClickStrikes = 0;
+        } else {
+            return false;
+        }
+    }
 
     if (evt && evt.isTrusted === false) {
         guard.macroFlagged = true;
@@ -1158,6 +1174,8 @@ window.verifikasiKlikManusiaAsli = function(evt, minBacaMs) {
         return false;
     }
 
+    let batasMin = Math.max(2000, Number(minBacaMs) || 2000);
+    let now = Date.now();
     let selisih = guard.lastClickTime ? (now - guard.lastClickTime) : 99999;
 
     if (selisih < batasMin) {
@@ -1173,15 +1191,22 @@ window.verifikasiKlikManusiaAsli = function(evt, minBacaMs) {
     }
 
     guard.lastClickTime = now;
+    guard.lastEventRef = evt || null;
+    guard.inSameClickTick = true;
+    setTimeout(function() {
+        guard.inSameClickTick = false;
+        guard.lastEventRef = null;
+    }, 0);
+
     guard.fastClickStrikes = Math.max(0, guard.fastClickStrikes - 1);
 
     if (selisih < 30000) {
         guard.intervals.push(selisih);
-        if (guard.intervals.length > 8) guard.intervals.shift();
-        if (guard.intervals.length >= 6) {
+        if (guard.intervals.length > 10) guard.intervals.shift();
+        if (guard.intervals.length >= 8) {
             let avg = guard.intervals.reduce(function(a, b) { return a + b; }, 0) / guard.intervals.length;
             let variance = guard.intervals.reduce(function(a, b) { return a + Math.pow(b - avg, 2); }, 0) / guard.intervals.length;
-            if (Math.sqrt(variance) < 130) {
+            if (Math.sqrt(variance) < 45) {
                 guard.macroFlagged = true;
                 window.munculkanChallengeAntiMacro("Pola ketukan terdeteksi memiliki jeda waktu konstan seperti Macro Otomatis!");
                 return false;
@@ -1194,11 +1219,15 @@ window.verifikasiKlikManusiaAsli = function(evt, minBacaMs) {
 document.addEventListener("click", function(e) {
     if (sessionStorage.getItem("statusLogin") === "admin") return;
     if (window.isStrictUjianActive) return;
+    if (!e.target || !e.target.closest) return;
 
-    let btnOpsi = e.target.closest(".quiz-option-btn");
+    let btnOpsi = e.target.closest(".quiz-option-btn, .cf-opt");
     if (!btnOpsi || btnOpsi.disabled) return;
 
+    // Jangan tahan klik centang multi-pilihan PGK sebelum tombol "Kunci Jawaban" ditekan
     if (btnOpsi.tagName === "LABEL" && btnOpsi.querySelector('input[type="checkbox"]')) return;
+    let ocAttr = String(btnOpsi.getAttribute("onclick") || "");
+    if (ocAttr.indexOf("ToggleLatihanPGK") !== -1 || ocAttr.indexOf("ToggleUjianPGK") !== -1 || ocAttr.indexOf("PilihUjianPG") !== -1) return;
 
     if (!window.verifikasiKlikManusiaAsli(e, 2000)) {
         e.stopImmediatePropagation();
