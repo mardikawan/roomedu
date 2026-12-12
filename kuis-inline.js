@@ -151,10 +151,18 @@ window.bangunHTMLIsiKuisInline = function(blok, index, titleStr, isEdit) {
 // 2. SISIP BLOK KUIS & EKSTRAK SOAL OTOMATIS
 // =========================================================================
 window.sisipkanBlokKuis = function() {
-    let targetPos = window.ambilIndexBlokAktif() + 1;
+    let prevIdx = window.ambilIndexBlokAktif();
+    let prevBlok = (prevIdx >= 0 && window.contentBlocksData) ? window.contentBlocksData[prevIdx] : null;
+    let inheritedKode = (prevBlok && prevBlok.tpKode) ? String(prevBlok.tpKode) : "";
+    let inheritedText = (prevBlok && prevBlok.tpText) ? String(prevBlok.tpText) : "";
+
+    let targetPos = prevIdx + 1;
     window.contentBlocksData.splice(targetPos, 0, {
         type: "quiz",
         questions: [],
+        tpKode: inheritedKode,
+        tpText: inheritedText,
+        tpLevel: "C1",
         bg: "#ffffff",
         pattern: "",
         color: "#333333",
@@ -1290,3 +1298,265 @@ window.simpanEditMassalKuisInline = function() {
     window.tutupModal("modal-edit-massal-kuis");
     window.simpanDaftarSoalKuisInline(blockIdx);
 };
+
+// =========================================================================
+// 7. AUTO-SYNC SOAL CONTENT BLOCK (4.1, 4.2, dst.) -> BANK & RUANG LATIHAN
+//    (Menulis per-key ke Firebase agar 100% aman & tidak menimpa data lama)
+// =========================================================================
+window.konversiKelasHalamanKeBankLatihan = function(kelasRaw) {
+    let up = String(kelasRaw || "").toUpperCase();
+    let bank = window.adminBankLatihanData || {};
+    let existingKelas = Object.values(bank).map(function(it) { return it && it.kelas; }).filter(Boolean);
+
+    let cariFormatAda = function(re) {
+        return existingKelas.find(function(k) { return re.test(k); }) || null;
+    };
+
+    if (/\b(?:XII|12)\b/.test(up)) return cariFormatAda(/\b(?:XII|12)\b/i) || "Kelas 12";
+    if (/\b(?:XI|11)\b/.test(up)) return cariFormatAda(/\b(?:XI|11)\b/i) || "Kelas 11";
+    if (/\b(?:X|10)\b/.test(up)) return cariFormatAda(/\b(?:X|10)\b/i) || "Kelas 10";
+    return "Umum";
+};
+
+window.konversiSoalInlineKeFormatBankLatihan = function(qList) {
+    let hasil = [];
+    (qList || []).forEach(function(q) {
+        if (!q || !String(q.question || q.soal || "").trim()) return;
+        let teksQ = String(q.question || q.soal || "").trim();
+        let rawT = String(q.type || q.tipe || "mc").trim().toLowerCase();
+
+        let typeBank = "PG";
+        if (rawT === "short_answer" || rawT === "is" || rawT === "isian" || rawT === "isian singkat") typeBank = "IS";
+        else if (rawT === "essay" || rawT === "esai" || rawT === "uraian") typeBank = "Essay";
+        else if (rawT === "pgk" || rawT.indexOf("kompleks") !== -1) typeBank = "PGK";
+
+        let rawOpts = Array.isArray(q.options) ? q.options : [];
+        let optsBank = [];
+        if (typeBank === "PG" || typeBank === "PGK") {
+            optsBank = rawOpts.map(function(o, idx) {
+                if (typeof o === "object" && o !== null) {
+                    return {
+                        label: String(o.label || String.fromCharCode(65 + idx)).toUpperCase().trim(),
+                        text: String(o.text !== undefined ? o.text : "")
+                    };
+                }
+                return {
+                    label: String.fromCharCode(65 + idx),
+                    text: String(o || "").replace(/^[A-Ha-h][\.\)]\s*/, "")
+                };
+            });
+            if (optsBank.length === 0) typeBank = "IS";
+        }
+
+        let correctBank = [];
+        if (typeBank === "IS" || typeBank === "Essay") {
+            let srcC = (Array.isArray(q.correctAnswers) && q.correctAnswers.length > 0)
+                ? q.correctAnswers
+                : (Array.isArray(q.correct) ? q.correct : (q.correct ? [q.correct] : []));
+            correctBank = srcC.map(function(s) { return String(s || "").trim(); }).filter(Boolean);
+        } else if (typeBank === "PGK") {
+            if (Array.isArray(q.correctIndices) && q.correctIndices.length > 0) {
+                correctBank = q.correctIndices.map(function(i) { return String.fromCharCode(65 + Number(i)); });
+            } else if (q.correct) {
+                correctBank = (typeof window.normalisasiKunciPGK === "function")
+                    ? window.normalisasiKunciPGK(q.correct, optsBank)
+                    : (Array.isArray(q.correct) ? q.correct : [q.correct]);
+            }
+            correctBank = Array.from(new Set(correctBank)).sort();
+        } else {
+            if (typeof q.correctIndex === "number" && !isNaN(q.correctIndex)) {
+                correctBank = [String.fromCharCode(65 + q.correctIndex)];
+            } else if (Array.isArray(q.correct) && q.correct.length > 0) {
+                correctBank = [String(q.correct[0]).toUpperCase().trim().charAt(0) || "A"];
+            } else {
+                correctBank = ["A"];
+            }
+        }
+
+        let exp = String(q.explanation || q.pembahasan || "").trim();
+        if (exp === "Ketik pembahasan lengkap di sini...") exp = "";
+
+        hasil.push({
+            type: typeBank,
+            question: teksQ,
+            options: optsBank,
+            correct: correctBank,
+            explanation: exp
+        });
+    });
+    return hasil;
+};
+
+window.sinkronSemuaKuisHalamanKeBankLatihan = function(showToast) {
+    if (sessionStorage.getItem("statusLogin") !== "admin") return;
+    if (typeof window.ckDeteksiStrukturHalamanAktif !== "function") return;
+
+    let info = window.ckDeteksiStrukturHalamanAktif();
+    if (!info || (info.tipe !== "bab" && info.tipe !== "subbab")) {
+        if (showToast && typeof window.ckToast === "function") {
+            window.ckToast("⚠️ Sinkronisasi latihan hanya aktif di halaman Bab / Sub Bab Kelas X–XII.", true);
+        }
+        return;
+    }
+
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").trim().toLowerCase();
+    let slug = window.ckSanitasiKey(info.slug || window.babAktif || "halaman");
+    let kelasBank = window.konversiKelasHalamanKeBankLatihan(info.kelas);
+    let mapelBank = (window.DOC_ADMIN_STATE && window.DOC_ADMIN_STATE.umum && window.DOC_ADMIN_STATE.umum.mapel)
+        ? String(window.DOC_ADMIN_STATE.umum.mapel).trim()
+        : "Biologi";
+    let babBank = (info.tipe === "subbab" && info.babTitle) ? info.babTitle : info.title;
+    let tpList = (typeof window.ckAmbilDaftarTPHalamanAktif === "function") ? window.ckAmbilDaftarTPHalamanAktif() : [];
+
+    // Kelompokkan seluruh blok kuis pada halaman aktif berdasarkan (tpKode + tpLevel)
+    let groups = {};
+    (window.contentBlocksData || []).forEach(function(blok) {
+        if (!blok || blok.type !== "quiz") return;
+        let kode = String(blok.tpKode || "").trim();
+        if (!kode) return;
+
+        let lvl = String(blok.tpLevel || "C1").toUpperCase().trim();
+        if (!["C1", "C2", "HOTS"].includes(lvl)) lvl = "C1";
+
+        let soalBank = window.konversiSoalInlineKeFormatBankLatihan(blok.questions || []);
+        if (soalBank.length === 0) return;
+
+        let tpObj = tpList.find(function(it) { return it.kode === kode; });
+        let tpTeks = (tpObj && tpObj.teks) ? tpObj.teks : String(blok.tpText || "").trim();
+        let topikLabel = (typeof window.ckRingkasTopikDariTP === "function")
+            ? (window.ckRingkasTopikDariTP(tpTeks) || kode)
+            : (tpTeks || kode);
+
+        let safeKode = window.ckSanitasiKey(kode);
+        let syncKey = "cb_" + slug + "_" + safeKode + "_" + lvl.toLowerCase();
+
+        if (!groups[syncKey]) {
+            groups[syncKey] = {
+                kelas: kelasBank,
+                mapel: mapelBank,
+                bab: babBank,
+                topik: topikLabel,
+                tpKode: kode,
+                kesulitan: lvl,
+                fromContentBlock: true,
+                sourceSlug: info.slug || window.babAktif || "",
+                updatedAt: Date.now(),
+                soal: []
+            };
+        }
+        groups[syncKey].soal = groups[syncKey].soal.concat(soalBank);
+    });
+
+    if (!window.adminBankLatihanData) window.adminBankLatihanData = {};
+    let prefixHalaman = "cb_" + slug + "_";
+    let keysAktif = Object.keys(groups);
+    let keysHapus = [];
+
+    // Bersihkan key cb_<slug>_* yang sudah kosong / diganti kode TP atau levelnya
+    Object.keys(window.adminBankLatihanData).forEach(function(k) {
+        if (k.indexOf(prefixHalaman) === 0 && keysAktif.indexOf(k) === -1) {
+            delete window.adminBankLatihanData[k];
+            keysHapus.push(k);
+        }
+    });
+
+    keysAktif.forEach(function(k) {
+        window.adminBankLatihanData[k] = groups[k];
+    });
+
+    // Perbarui cache lokal jika sudah terisi sebelumnya
+    try {
+        let cacheKey = "cache_bank_latihan_" + guru;
+        if (window.bankLatihanLoaded || localStorage.getItem(cacheKey)) {
+            localStorage.setItem(cacheKey, JSON.stringify(window.adminBankLatihanData));
+        }
+    } catch (e) {}
+
+    // Tulis per-key ke Firebase (tidak menimpa entri Bank Latihan lain)
+    if (typeof window.tulisDataRestFirebase === "function") {
+        let baseLat = "data_guru/" + guru + "/admin_bank_latihan/";
+        keysHapus.forEach(function(k) {
+            window.tulisDataRestFirebase(baseLat + k, null, "PUT");
+        });
+        keysAktif.forEach(function(k) {
+            window.tulisDataRestFirebase(baseLat + k, groups[k], "PUT");
+        });
+    }
+
+    if (typeof window.hapusCachePathDB === "function") {
+        window.hapusCachePathDB("data_guru/" + guru + "/admin_bank_latihan");
+    }
+
+    if (typeof window.renderManajerSoal === "function" && document.getElementById("modal-manajer-soal") && document.getElementById("modal-manajer-soal").style.display === "flex") {
+        window.renderManajerSoal();
+    }
+    if (typeof window.renderDropdownLatihan === "function" && document.getElementById("modal-enter-latihan") && document.getElementById("modal-enter-latihan").style.display === "flex") {
+        window.renderDropdownLatihan();
+    }
+    if (typeof window.a4JadwalkanRefresh === "function") {
+        window.a4JadwalkanRefresh(80);
+    }
+
+    if (showToast && typeof window.ckToast === "function") {
+        let totalSoalSync = keysAktif.reduce(function(sum, k) { return sum + groups[k].soal.length; }, 0);
+        if (keysAktif.length > 0) {
+            window.ckToast("🔗 " + totalSoalSync + " soal tersinkron ke Bank Latihan & Ruang Latihan!");
+        } else {
+            window.ckToast("⚠️ Pilih Kode TP (mis. 4.1) & isi minimal 1 soal dulu untuk sinkronisasi.", true);
+        }
+    }
+};
+
+window.sinkronKuisBlokKeBankLatihan = function(blockIdx, showToast) {
+    clearTimeout(window._syncKuisLatihanTimer);
+    if (showToast) {
+        window.sinkronSemuaKuisHalamanKeBankLatihan(true);
+    } else {
+        window._syncKuisLatihanTimer = setTimeout(function() {
+            window.sinkronSemuaKuisHalamanKeBankLatihan(false);
+        }, 450);
+    }
+};
+
+// Pasang hook satu pintu ke simpanKeDB & simpanDaftarSoalKuisInline agar SEMUA cara edit soal
+// (Ekstrak, Form Tambah/Edit, Edit Massal, Inline, Kuis Adaptif, maupun Hapus Blok) otomatis tersinkron
+(function pasangHookAutoSyncKuisLatihan() {
+    function hookSekarang() {
+        if (typeof window.simpanDaftarSoalKuisInline === "function" && !window.simpanDaftarSoalKuisInline._syncLatHooked) {
+            let origSaveQ = window.simpanDaftarSoalKuisInline;
+            window.simpanDaftarSoalKuisInline = function(blockIdx) {
+                let res = origSaveQ.apply(this, arguments);
+                window.sinkronKuisBlokKeBankLatihan(blockIdx, false);
+                return res;
+            };
+            window.simpanDaftarSoalKuisInline._syncLatHooked = true;
+        }
+
+        if (typeof window.simpanKeDB === "function" && !window.simpanKeDB._syncLatHooked) {
+            let origSimpanDB = window.simpanKeDB;
+            window.simpanKeDB = function() {
+                let res = origSimpanDB.apply(this, arguments);
+                let adaBlokKuis = Array.isArray(window.contentBlocksData) && window.contentBlocksData.some(function(b) {
+                    return b && b.type === "quiz";
+                });
+                let adaKeyLama = false;
+                let guruSlug = window.ckSanitasiKey ? window.ckSanitasiKey(window.babAktif || "") : "";
+                if (guruSlug && window.adminBankLatihanData) {
+                    adaKeyLama = Object.keys(window.adminBankLatihanData).some(function(k) {
+                        return k.indexOf("cb_" + guruSlug + "_") === 0;
+                    });
+                }
+                if (adaBlokKuis || adaKeyLama) {
+                    window.sinkronKuisBlokKeBankLatihan(-1, false);
+                }
+                return res;
+            };
+            window.simpanKeDB._syncLatHooked = true;
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        hookSekarang();
+        setTimeout(hookSekarang, 800);
+    });
+})();

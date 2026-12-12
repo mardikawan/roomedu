@@ -946,29 +946,32 @@
             ".ka-fr-title { font-size:15px; font-weight:800; margin:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }" +
             ".ka-fr-phase-pill { font-size:10.5px; font-weight:800; padding:3px 10px; border-radius:999px; background:#fef08a; color:#0b3954; }" +
             ".ka-fr-phase-pill.is-remedi { background:#c084fc; color:#ffffff; }" +
+            ".ka-fr-top-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; }" +
+            ".ka-fr-fsbtn { border:1px solid rgba(255,255,255,0.35); background:rgba(255,255,255,0.14); color:#ffffff; border-radius:999px; padding:6px 13px; font-family:'Poppins',sans-serif; font-size:12px; font-weight:700; cursor:pointer; }" +
+            ".ka-fr-fsbtn:hover { background:#38bdf8; color:#0b3954; border-color:#38bdf8; }" +
             ".ka-fr-close { border:1px solid rgba(255,255,255,0.35); background:rgba(220,38,38,0.88); color:#ffffff; border-radius:999px; padding:6px 14px; font-family:'Poppins',sans-serif; font-size:12px; font-weight:800; cursor:pointer; }" +
             ".ka-fr-close:hover { background:#b91c1c; }" +
 
-            /* Area Scroll Utama Ruang Fokus */
-            ".ka-fr-main { flex:1; overflow-y:auto; padding:18px 16px 36px 16px; display:flex; flex-direction:column; align-items:center; -webkit-overflow-scrolling:touch; }" +
-            ".ka-fr-stage { width:100%; max-width:760px; display:flex; flex-direction:column; gap:14px; }" +
+            /* Area Scroll Utama Ruang Fokus (Fullscreen Penuh) */
+            ".ka-fr-main { flex:1; overflow-y:auto; padding:16px 28px 22px 28px; display:flex; flex-direction:column; align-items:stretch; -webkit-overflow-scrolling:touch; box-sizing:border-box; }" +
+            ".ka-fr-stage { width:100%; max-width:100%; min-height:100%; display:flex; flex-direction:column; gap:14px; box-sizing:border-box; }" +
 
             /* Bar Nomor Soal Lompat Bebas */
-            ".ka-fr-navstrip { background:rgba(255,255,255,0.08); border:1px solid rgba(148,163,184,0.28); border-radius:14px; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }" +
+            ".ka-fr-navstrip { background:rgba(255,255,255,0.08); border:1px solid rgba(148,163,184,0.28); border-radius:14px; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; flex-shrink:0; }" +
             ".ka-fr-nums { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }" +
             ".ka-fr-numbtn { width:34px; height:34px; border-radius:9px; border:1.5px solid rgba(255,255,255,0.28); background:rgba(255,255,255,0.1); color:#e2e8f0; font-family:'Poppins',sans-serif; font-size:12px; font-weight:800; cursor:pointer; transition:0.15s; }" +
             ".ka-fr-numbtn:hover { background:rgba(56,189,248,0.28); color:#ffffff; }" +
             ".ka-fr-numbtn.is-answered { background:#16a34a; border-color:#4ade80; color:#ffffff; }" +
             ".ka-fr-numbtn.is-current { background:#38bdf8; border-color:#ffffff; color:#0b3954; transform:scale(1.08); box-shadow:0 0 0 3px rgba(56,189,248,0.35); }" +
-            ".ka-fr-progtext { font-size:11.5px; font-weight:700; color:#bae6fd; white-space:nowrap; }" +
+            ".ka-fr-progtext { font-size:12px; font-weight:700; color:#bae6fd; white-space:nowrap; }" +
 
-            /* Kartu Soal 1 per Layar */
-            ".ka-fr-card { background:#ffffff; border-radius:16px; padding:22px 24px; box-shadow:0 16px 40px rgba(0,0,0,0.32); border:1px solid #e2e8f0; }" +
-            ".ka-fr-qhead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; padding-bottom:10px; border-bottom:1.5px dashed #e2e8f0; flex-wrap:wrap; }" +
-            ".ka-fr-qtext { font-size:16px; font-weight:600; color:#0f172a; line-height:1.6; margin-bottom:16px; word-break:break-word; }" +
+            /* Kartu Soal 1 per Layar — Mengisi Penuh Area Layar */
+            ".ka-fr-card { flex:1; display:flex; flex-direction:column; background:#ffffff; border-radius:16px; padding:26px 32px; box-shadow:0 16px 40px rgba(0,0,0,0.32); border:1px solid #e2e8f0; box-sizing:border-box; }" +
+            ".ka-fr-qhead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:16px; padding-bottom:12px; border-bottom:1.5px dashed #e2e8f0; flex-wrap:wrap; }" +
+            ".ka-fr-qtext { font-size:20px; font-weight:600; color:#0f172a; line-height:1.6; margin-bottom:20px; word-break:break-word; }" +
             ".ka-fr-qtext img { max-width:100%; height:auto; border-radius:8px; margin:8px 0; }" +
-            ".ka-fr-opts { display:flex; flex-direction:column; gap:9px; }" +
-            ".ka-fr-opt { width:100%; text-align:left; background:#f8fafc; border:2px solid #cbd5e1; border-radius:11px; padding:12px 15px; font-family:'Poppins',sans-serif; font-size:14px; font-weight:600; color:#1e293b; cursor:pointer; display:flex; align-items:flex-start; gap:10px; transition:0.15s; box-sizing:border-box; }" +
+            ".ka-fr-opts { display:flex; flex-direction:column; gap:11px; }" +
+            ".ka-fr-opt { width:100%; text-align:left; background:#f8fafc; border:2px solid #cbd5e1; border-radius:12px; padding:15px 18px; font-family:'Poppins',sans-serif; font-size:16px; font-weight:600; color:#1e293b; cursor:pointer; display:flex; align-items:flex-start; gap:12px; transition:0.15s; box-sizing:border-box; }" +
             ".ka-fr-opt:hover { border-color:#38bdf8; background:#f0f9ff; }" +
             ".ka-fr-opt.is-picked { border-color:#0284c7; background:#e0f2fe; color:#0b3954; font-weight:700; box-shadow:0 0 0 2px rgba(2,132,199,0.2); }" +
             ".ka-fr-opt-key { min-width:26px; height:26px; border-radius:7px; background:#e2e8f0; color:#334155; display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; flex-shrink:0; }" +
@@ -1003,7 +1006,7 @@
             ".ka-rev-item.is-remedi-ok { border-left-color:#7c3aed; }" +
             ".ka-rev-bahas { margin-top:8px; padding:9px 12px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0; font-size:12.5px; color:#334155; line-height:1.5; }" +
 
-            "@media (max-width:640px) { .ka-fr-card { padding:16px 15px; } .ka-fr-qtext { font-size:14.5px; } .ka-fr-opt { font-size:13px; padding:10px 12px; } }";
+            "@media (max-width:640px) { .ka-fr-main { padding:12px 10px 18px 10px; } .ka-fr-card { padding:16px 14px; } .ka-fr-qtext { font-size:15px; margin-bottom:14px; } .ka-fr-opt { font-size:13.5px; padding:11px 12px; } }";
         document.head.appendChild(st);
     };
 
@@ -1092,7 +1095,36 @@
         document.body.appendChild(ov);
         document.body.classList.add("modal-open-lock");
 
+        // Otomatis masuk layar penuh browser (tidak mengganggu jika sudah fullscreen dari Mode Slides)
+        window._kaSession.enteredNativeFS = false;
+        try {
+            let rootEl = document.documentElement;
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                if (rootEl.requestFullscreen) {
+                    rootEl.requestFullscreen().then(function() {
+                        if (window._kaSession) window._kaSession.enteredNativeFS = true;
+                    }).catch(function() {});
+                } else if (rootEl.webkitRequestFullscreen) {
+                    rootEl.webkitRequestFullscreen();
+                    window._kaSession.enteredNativeFS = true;
+                }
+            }
+        } catch (e) {}
+
         window.kaRenderRuangFokus();
+    };
+
+    window.kaToggleFullscreenRuangKuis = function() {
+        try {
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                if (document.exitFullscreen) document.exitFullscreen().catch(function() {});
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            } else {
+                let rootEl = document.documentElement;
+                if (rootEl.requestFullscreen) rootEl.requestFullscreen().catch(function() {});
+                else if (rootEl.webkitRequestFullscreen) rootEl.webkitRequestFullscreen();
+            }
+        } catch (e) {}
     };
 
     window.kaTutupRuangKuisFokus = function(forceClose) {
@@ -1103,10 +1135,17 @@
             }, "Keluar Ruang Kuis");
             return;
         }
+        let shouldExitFS = Boolean(s && s.enteredNativeFS);
         let ov = document.getElementById("ka-focus-overlay");
         if (ov) ov.remove();
         window._kaSession = null;
         document.body.classList.remove("modal-open-lock");
+        if (shouldExitFS) {
+            try {
+                if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function() {});
+                else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+            } catch (e) {}
+        }
         if (typeof window.sinkronkanKunciScrollModal === "function") {
             window.sinkronkanKunciScrollModal();
         }
@@ -1126,7 +1165,10 @@
         let topbarHtml =
             '<div class="ka-fr-topbar">' +
                 '<h3 class="ka-fr-title">🧩 ' + window.kaEscHtml(s.judul) + ' ' + badgePhase + '</h3>' +
-                '<button type="button" class="ka-fr-close" onclick="window.kaTutupRuangKuisFokus(false)">✕ Keluar</button>' +
+                '<div class="ka-fr-top-actions">' +
+                    '<button type="button" class="ka-fr-fsbtn" onclick="window.kaToggleFullscreenRuangKuis()" title="Toggle Layar Penuh">⛶ Layar Penuh</button>' +
+                    '<button type="button" class="ka-fr-close" onclick="window.kaTutupRuangKuisFokus(false)">✕ Keluar</button>' +
+                '</div>' +
             '</div>';
 
         let bodyHtml = "";

@@ -461,7 +461,7 @@ window.typedCustomFontSize = "";
 // 1. Membaca Ukuran Font (dalam satuan pt) dari Sebuah Node Teks / Elemen
 window.ambilUkuranFontNode = function(node) {
     let el = (node && node.nodeType === 3) ? node.parentElement : node;
-    if (!el) return 10;
+    if (!el) return 18;
 
     // Cek apakah ada style inline dalam satuan pt pada elemen atau induknya di dalam editor
     let curr = el;
@@ -487,7 +487,7 @@ window.ambilUkuranFontNode = function(node) {
     if (!isNaN(compPx) && compPx > 0) {
         return Math.round((compPx * 0.75) * 2) / 2;
     }
-    return 10;
+    return 18;
 };
 
 // 2. Mengambil Semua Text Node yang Berada di Dalam Seleksi Range

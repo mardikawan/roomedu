@@ -444,6 +444,26 @@ window.bukaModalSpreadsheetNilai = function() {
     window.renderTabelSpreadsheet();
 };
 
+// Helper: Ambil skor fraksi skala 0.00 - 1.00 untuk soal Essay / PGK
+window.hitungFraksiSkorButir = function(item) {
+    if (!item) return 0;
+    let pDidapat = Number(item.poinDidapat !== undefined ? item.poinDidapat : (item.poin || 0)) || 0;
+    let pMax = Number(item.maxPoin) || 0;
+    if (pMax > 0) {
+        let rasio = Math.max(0, Math.min(1, pDidapat / pMax));
+        return Math.round(rasio * 100) / 100;
+    }
+    if (item.status === "Benar" || item.status === "Benar Sempurna" || item.isCorrect || pDidapat > 0) return 1;
+    return 0;
+};
+
+// Format angka fraksi (0, 0.25, 0.5, 0.75, 1) — jika pakaiKoma = true tampil 0,25
+window.formatSkorFraksiRekap = function(val, pakaiKoma) {
+    let n = Math.max(0, Math.min(1, Math.round((Number(val) || 0) * 100) / 100));
+    let str = Number.isInteger(n) ? String(n) : String(parseFloat(n.toFixed(2)));
+    return pakaiKoma ? str.replace('.', ',') : str;
+};
+
 window.bangunBlokTabelSatuPaketSpreadsheet = function(kls, pktKey, paketObj, tampilkanJudulPaket) {
     let daftarSiswa = [];
     Object.keys(paketObj || {}).forEach(function(namaKey) {
@@ -478,21 +498,21 @@ window.bangunBlokTabelSatuPaketSpreadsheet = function(kls, pktKey, paketObj, tam
         });
     }
 
-    let pgIndices = [];
-    let isIndices = [];
-    let kunciPG = [];
-    let kunciIS = [];
+    let pgIndices = [], isIndices = [], essayIndices = [];
+    let kunciPG = [], kunciIS = [], kunciEssay = [];
 
     bankSoal.forEach(function(q, idx) {
-        let t = String(q.type || q.tipe || 'PG').toUpperCase();
-        let isPG = (t === 'PG' || t === 'MC' || t === 'PGK');
+        let t = String(q.type || q.tipe || 'PG').trim().toUpperCase();
         let rawKunci = q.correct || q.kunci || [];
         if (!Array.isArray(rawKunci)) rawKunci = [rawKunci];
         let teksKunci = rawKunci.filter(Boolean).join(', ') || '-';
 
-        if (isPG) {
+        if (t === 'PG' || t === 'MC' || t === 'PGK') {
             pgIndices.push(idx);
             kunciPG.push(teksKunci.toLowerCase());
+        } else if (t === 'ESSAY' || t === 'ESAI' || t === 'URAIAN') {
+            essayIndices.push(idx);
+            kunciEssay.push(teksKunci);
         } else {
             isIndices.push(idx);
             kunciIS.push(teksKunci);
@@ -501,15 +521,16 @@ window.bangunBlokTabelSatuPaketSpreadsheet = function(kls, pktKey, paketObj, tam
 
     let pgCount = pgIndices.length;
     let isCount = isIndices.length;
-    let maxSoal = pgCount + isCount;
-    let totalKolom = 3 + maxSoal;
+    let essayCount = essayIndices.length;
+    let totalKolom = 3 + pgCount + isCount + essayCount;
 
     let barisHeaderAtas =
         '<tr>' +
             '<th rowspan="2" style="background:#2c3e50; color:white; padding:8px 12px; position:sticky; left:0; z-index:4;">No</th>' +
             '<th rowspan="2" style="background:#2c3e50; color:white; padding:8px 12px; position:sticky; left:40px; z-index:4; min-width:180px;">Nama Siswa</th>' +
-            (pgCount > 0 ? '<th colspan="' + pgCount + '" style="background:#34495e; color:white; padding:4px;">Pilihan Ganda (Urutan Bank Soal)</th>' : '') +
-            (isCount > 0 ? '<th colspan="' + isCount + '" style="background:#8e44ad; color:white; padding:4px;">Isian / Essay</th>' : '') +
+            (pgCount > 0 ? '<th colspan="' + pgCount + '" style="background:#34495e; color:white; padding:4px;">Pilihan Ganda / PGK</th>' : '') +
+            (isCount > 0 ? '<th colspan="' + isCount + '" style="background:#8e44ad; color:white; padding:4px;">Isian</th>' : '') +
+            (essayCount > 0 ? '<th colspan="' + essayCount + '" style="background:#d35400; color:white; padding:4px;">Essay</th>' : '') +
             '<th rowspan="2" style="background:#2c3e50; color:white; padding:8px 12px;">Nilai Akhir</th>' +
         '</tr><tr>';
 
@@ -517,7 +538,10 @@ window.bangunBlokTabelSatuPaketSpreadsheet = function(kls, pktKey, paketObj, tam
         barisHeaderAtas += '<th style="background:#bdc3c7; color:#2c3e50; min-width:28px; font-size:11px;">' + i + '</th>';
     }
     for (let i = 1; i <= isCount; i++) {
-        barisHeaderAtas += '<th style="background:#d2b4de; color:#4a235a; min-width:55px; font-size:11px;">' + i + '</th>';
+        barisHeaderAtas += '<th style="background:#d2b4de; color:#4a235a; min-width:44px; font-size:11px;">' + i + '</th>';
+    }
+    for (let i = 1; i <= essayCount; i++) {
+        barisHeaderAtas += '<th style="background:#f5cba7; color:#784212; min-width:54px; font-size:11px;">' + (isCount + i) + '</th>';
     }
     barisHeaderAtas += '</tr>';
 
@@ -529,7 +553,7 @@ window.bangunBlokTabelSatuPaketSpreadsheet = function(kls, pktKey, paketObj, tam
     kunciPG.forEach(function(k) {
         htmlBarisKunci += '<td style="background:#fef9e7; color:#d35400; font-weight:900; font-size:12px;">' + k + '</td>';
     });
-    kunciIS.forEach(function(k) {
+    kunciIS.concat(kunciEssay).forEach(function(k) {
         let shortK = k.length > 14 ? (k.substring(0, 14) + '...') : k;
         let safeTitle = k.replace(/"/g, '&quot;');
         htmlBarisKunci += '<td style="background:#fef5e7; color:#b9770e; font-weight:800; font-size:11px; white-space:nowrap;" title="Kunci: ' + safeTitle + '">' + shortK + '</td>';
@@ -554,11 +578,13 @@ window.bangunBlokTabelSatuPaketSpreadsheet = function(kls, pktKey, paketObj, tam
         let s = entry.siswa;
         let d = entry.detailUrut;
         let n = parseFloat(s.nilaiAkhir);
+        let nStr = !isNaN(n) ? String(parseFloat(n.toFixed(1))) : '-';
 
         bodyHtml += '<tr>' +
             '<td style="font-weight:bold; color:#7f8c8d; position:sticky; left:0; background:white; z-index:2; border-right:1px solid #cbd5e1;">' + (idx + 1) + '</td>' +
             '<td style="font-weight:bold; color:#1e293b; text-align:left; position:sticky; left:40px; background:white; z-index:2; border-right:2px solid #cbd5e1;">' + s._namaSiswa + '</td>';
 
+        // 1. Pilihan Ganda / PGK -> Huruf jawaban siswa
         pgIndices.forEach(function(origIdx) {
             let item = d[origIdx];
             let ansStr = "-";
@@ -575,47 +601,26 @@ window.bangunBlokTabelSatuPaketSpreadsheet = function(kls, pktKey, paketObj, tam
             bodyHtml += '<td style="font-size:12px; color:#334155; font-weight:bold;">' + ansStr + '</td>';
         });
 
+        // 2. Isian -> Skor 0 / 1
         isIndices.forEach(function(origIdx) {
             let item = d[origIdx];
+            let skorIs = window.hitungFraksiSkorButir(item) > 0 ? 1 : 0;
             let fullAns = item ? String(item.jawabanSiswa || item.jawabSiswa || item.answer || "-") : "-";
-            let ansStr = fullAns.length > 12 ? (fullAns.substring(0, 12) + '...') : fullAns;
-            let safeTitle = fullAns.replace(/"/g, '&quot;');
-            bodyHtml += '<td style="font-size:12px; color:#4a235a; white-space:nowrap;" title="' + safeTitle + '">' + ansStr + '</td>';
+            bodyHtml += '<td style="font-size:12.5px; font-weight:800; color:' + (skorIs ? '#155724' : '#721c24') + '; background:' + (skorIs ? '#eafaf1' : '#fdf2f2') + ';" title="Jawaban: ' + fullAns.replace(/"/g, '&quot;') + '">' + skorIs + '</td>';
         });
 
-        bodyHtml += '<td style="font-weight:900; font-size:14px; color:' + ((!isNaN(n) && n >= 70) ? '#27ae60' : '#c0392b') + ';">' + (!isNaN(n) ? n.toFixed(0) : '-') + '</td></tr>';
-    });
-
-    bodyHtml += '<tr><td colspan="' + totalKolom + '" style="height:24px; background:#f4f6f8; border:none;"></td></tr>';
-    bodyHtml += '<tr><td colspan="' + totalKolom + '" style="background:#e8f8f5; color:#16a085; font-weight:bold; font-size:14px; padding:10px;">📊 Analisis Jawaban Siswa — ' + namaPaketAsli + ' (Benar = 1, Salah = 0)</td></tr>';
-    bodyHtml += barisHeaderAtas + htmlBarisKunci;
-
-    let urutanIndeksGabungan = pgIndices.concat(isIndices);
-    siswaTersinkron.forEach(function(entry, idx) {
-        let s = entry.siswa;
-        let d = entry.detailUrut;
-        let n = parseFloat(s.nilaiAkhir);
-
-        bodyHtml += '<tr>' +
-            '<td style="font-weight:bold; color:#7f8c8d; position:sticky; left:0; background:white; z-index:2; border-right:1px solid #cbd5e1;">' + (idx + 1) + '</td>' +
-            '<td style="font-weight:bold; color:#1e293b; text-align:left; position:sticky; left:40px; background:white; z-index:2; border-right:2px solid #cbd5e1;">' + s._namaSiswa + '</td>';
-
-        urutanIndeksGabungan.forEach(function(origIdx) {
+        // 3. Essay -> Skor fraksi skala 0,00 - 1,00
+        essayIndices.forEach(function(origIdx) {
             let item = d[origIdx];
-            let isBenar = 0;
-            let bg = '#f8d7da', col = '#721c24';
-
-            if (item) {
-                let pDidapat = item.poinDidapat !== undefined ? item.poinDidapat : (item.poin || 0);
-                if (item.isCorrect || item.benar || Number(pDidapat) > 0 || item.status === "Benar" || item.status === "Benar Sempurna") {
-                    isBenar = 1;
-                    bg = '#d4edda'; col = '#155724';
-                }
-            }
-            bodyHtml += '<td style="background:' + bg + '; color:' + col + '; font-weight:bold; font-size:13px;">' + isBenar + '</td>';
+            let frak = window.hitungFraksiSkorButir(item);
+            let frakStr = window.formatSkorFraksiRekap(frak, true);
+            let fullAns = item ? String(item.jawabanSiswa || item.jawabSiswa || item.answer || "-") : "-";
+            let bgE = frak >= 1 ? '#eafaf1' : (frak > 0 ? '#fef9e7' : '#fdf2f2');
+            let colE = frak >= 1 ? '#155724' : (frak > 0 ? '#b45309' : '#721c24');
+            bodyHtml += '<td style="font-size:12.5px; font-weight:800; color:' + colE + '; background:' + bgE + ';" title="Jawaban: ' + fullAns.replace(/"/g, '&quot;') + '">' + frakStr + '</td>';
         });
 
-        bodyHtml += '<td style="font-weight:900; font-size:14px;">' + (!isNaN(n) ? n.toFixed(0) : '-') + '</td></tr>';
+        bodyHtml += '<td style="font-weight:900; font-size:14px; color:' + ((!isNaN(n) && n >= 70) ? '#27ae60' : '#c0392b') + ';">' + nStr + '</td></tr>';
     });
 
     return {
@@ -730,7 +735,7 @@ window.exportExcelRekapNilai = function() {
     let selKelas = document.getElementById('filter-rekap-kelas').value;
     let selPaket = document.getElementById('filter-rekap-paket').value;
 
-    if (!selKelas || !selPaket) return alert("Pilih Kelas dan Spesifik 1 Paket Ujian terlebih dahulu untuk mengekspor Analisis 0-1!");
+    if (!selKelas || !selPaket) return alert("Pilih Kelas dan Spesifik 1 Paket Ujian terlebih dahulu untuk mengekspor Rekap Ujian!");
 
     let rekapPaket = (typeof window.ambilObjekRekapPaket === "function")
         ? window.ambilObjekRekapPaket(selKelas, selPaket)
@@ -744,7 +749,8 @@ window.exportExcelRekapNilai = function() {
     if (siswaArr.length === 0) return alert("Tidak ada data nilai untuk diekspor!");
 
     let namaPaketAsli = (siswaArr[0] && siswaArr[0].paketAsli) ? siswaArr[0].paketAsli : selPaket;
-    let bankPaket = (window.adminBankUjianData && (window.adminBankUjianData[selPaket] || window.adminBankUjianData[namaPaketAsli])) || {};
+    let safePkt = (typeof window.sanitasiKeyRekapFirebase === "function") ? window.sanitasiKeyRekapFirebase(namaPaketAsli) : namaPaketAsli;
+    let bankPaket = (window.adminBankUjianData && (window.adminBankUjianData[selPaket] || window.adminBankUjianData[namaPaketAsli] || window.adminBankUjianData[safePkt])) || {};
     let bankSoal = Array.isArray(bankPaket.soal) ? bankPaket.soal : [];
     if (bankSoal.length === 0 && siswaArr.length > 0) {
         let refD = siswaArr[0].detail || siswaArr[0].rincian || [];
@@ -753,52 +759,69 @@ window.exportExcelRekapNilai = function() {
         });
     }
 
-    let pgIndices = [], isIndices = [], kunciPG = [], kunciIS = [];
+    let pgIndices = [], isIndices = [], essayIndices = [];
+    let kunciPG = [], kunciIS = [], kunciEssay = [];
+
     bankSoal.forEach(function(q, idx) {
-        let t = (q.type || q.tipe || 'PG').toUpperCase();
-        let isPG = (t === 'PG' || t === 'PGK' || t === 'MC');
+        let t = String(q.type || q.tipe || 'PG').trim().toUpperCase();
         let rawK = q.correct || q.kunci || [];
         if (!Array.isArray(rawK)) rawK = [rawK];
         let teksK = rawK.filter(Boolean).join(', ') || '-';
-        if (isPG) { pgIndices.push(idx); kunciPG.push(teksK.toLowerCase()); }
-        else { isIndices.push(idx); kunciIS.push(teksK); }
+        if (t === 'PG' || t === 'PGK' || t === 'MC') {
+            pgIndices.push(idx);
+            kunciPG.push(teksK.toLowerCase());
+        } else if (t === 'ESSAY' || t === 'ESAI' || t === 'URAIAN') {
+            essayIndices.push(idx);
+            kunciEssay.push(teksK);
+        } else {
+            isIndices.push(idx);
+            kunciIS.push(teksK);
+        }
     });
 
     let pgCount = pgIndices.length;
     let isCount = isIndices.length;
-    let totalSoal = pgCount + isCount;
+    let essayCount = essayIndices.length;
+    let totalSoal = pgCount + isCount + essayCount;
     let colspanJawaban = Math.max(1, totalSoal);
     let topColspan = 2 + colspanJawaban + 1;
-    let urutanIndeksGabungan = pgIndices.concat(isIndices);
+
+    let esc = function(s) {
+        return String(s === undefined || s === null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    };
 
     let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
     html += '<head><meta charset="utf-8"><style>' +
-        'table { border-collapse: collapse; font-family: Calibri, sans-serif; font-size: 12px; }' +
-        'th, td { border: 1px solid #000000; padding: 6px; text-align: center; vertical-align: middle; }' +
+        'table { border-collapse: collapse; font-family: Calibri, sans-serif; font-size: 11pt; }' +
+        'th, td { border: 1px solid #000000; padding: 5px 6px; text-align: center; vertical-align: middle; }' +
         '.text-left { text-align: left; }' +
         '.bg-header { background-color: #f2f2f2; font-weight: bold; text-align: center; }' +
-        '.bg-title { font-size: 16px; font-weight: bold; border: none; text-align: center; }' +
+        '.bg-title { font-size: 15pt; font-weight: bold; border: none; text-align: center; }' +
         '.no-border { border: none; }' +
     '</style></head><body>';
 
     html += '<table>';
     html += '<tr><td colspan="' + topColspan + '" class="bg-title">Rekapitulasi Ujian Siswa</td></tr>';
     html += '<tr><td colspan="' + topColspan + '" class="no-border"></td></tr>';
-    html += '<tr><td colspan="2" class="text-left bg-header">Kelas: ' + selKelas + '</td><td colspan="' + colspanJawaban + '" class="bg-header">Ujian: ' + namaPaketAsli + '</td><td class="bg-header">Total: ' + totalSoal + ' Soal</td></tr>';
+    html += '<tr><td colspan="2" class="text-left bg-header">Kelas: ' + esc(selKelas) + '</td><td colspan="' + colspanJawaban + '" class="bg-header">Ujian: ' + esc(namaPaketAsli) + '</td><td class="bg-header">Total: ' + totalSoal + ' Soal</td></tr>';
     html += '<tr><td colspan="' + topColspan + '" class="no-border"></td></tr>';
 
     html += '<tr><td rowspan="2" class="bg-header" style="width:40px;">No</td><td rowspan="2" class="bg-header text-left" style="width:200px;">Nama Siswa</td>';
     if (pgCount > 0) html += '<td colspan="' + pgCount + '" class="bg-header">Pilihan Ganda / PGK</td>';
-    if (isCount > 0) html += '<td colspan="' + isCount + '" class="bg-header">Isian / Essay</td>';
+    if (isCount > 0) html += '<td colspan="' + isCount + '" class="bg-header">Isian</td>';
+    if (essayCount > 0) html += '<td colspan="' + essayCount + '" class="bg-header">Essay</td>';
     html += '<td rowspan="2" class="bg-header" style="width:80px;">Nilai Akhir</td></tr><tr>';
 
     for (let i = 1; i <= pgCount; i++) html += '<td class="bg-header">' + i + '</td>';
     for (let i = 1; i <= isCount; i++) html += '<td class="bg-header">' + i + '</td>';
+    for (let i = 1; i <= essayCount; i++) html += '<td class="bg-header">' + (isCount + i) + '</td>';
     html += '</tr>';
 
     html += '<tr><td class="bg-header">🔑</td><td class="bg-header text-left">KUNCI JAWABAN</td>';
-    kunciPG.forEach(function(k) { html += '<td class="bg-header" style="color:#d35400;">' + k + '</td>'; });
-    kunciIS.forEach(function(k) { html += '<td class="bg-header" style="color:#d35400;">' + k + '</td>'; });
+    kunciPG.forEach(function(k) { html += '<td class="bg-header" style="color:#d35400;">' + esc(k) + '</td>'; });
+    kunciIS.forEach(function(k) { html += '<td class="bg-header" style="color:#d35400;">' + esc(k) + '</td>'; });
+    kunciEssay.forEach(function(k) { html += '<td class="bg-header" style="color:#d35400;">' + esc(k) + '</td>'; });
     html += '<td class="bg-header">100</td></tr>';
 
     siswaArr.sort(function(a, b) { return String(a.namaAsli || '').localeCompare(String(b.namaAsli || '')); });
@@ -813,51 +836,41 @@ window.exportExcelRekapNilai = function() {
         let s = entry.siswa;
         let d = entry.detailUrut;
         let n = parseFloat(s.nilaiAkhir);
-        html += '<tr><td>' + (idx + 1) + '</td><td class="text-left">' + s.namaAsli + '</td>';
-        urutanIndeksGabungan.forEach(function(origIdx) {
+        let nilaiStr = !isNaN(n) ? String(parseFloat(n.toFixed(1))) : '-';
+
+        html += '<tr><td>' + (idx + 1) + '</td><td class="text-left">' + esc(s.namaAsli) + '</td>';
+
+        // 1. Pilihan Ganda / PGK -> Huruf jawaban siswa
+        pgIndices.forEach(function(origIdx) {
             let itemJwb = d[origIdx];
             let ansStr = itemJwb ? (itemJwb.jawabSiswa !== undefined ? itemJwb.jawabSiswa : (itemJwb.jawabanSiswa || '-')) : '-';
             if (Array.isArray(ansStr)) ansStr = ansStr.join(',');
-            html += '<td>' + String(ansStr).toLowerCase() + '</td>';
+            html += '<td>' + esc(String(ansStr).toLowerCase()) + '</td>';
         });
-        html += '<td style="font-weight:bold;">' + (!isNaN(n) ? n.toFixed(1) : '-') + '</td></tr>';
-    });
-    html += '</table><br><br>';
 
-    html += '<table>';
-    html += '<tr><td colspan="' + topColspan + '" class="no-border" style="font-size:14px; font-weight:bold; text-align:center;">Analisis Jawaban Siswa (Skala 0 - 1)</td></tr>';
-    html += '<tr><td rowspan="2" class="bg-header" style="width:40px;">No</td><td rowspan="2" class="bg-header text-left" style="width:200px;">Nama Siswa</td>';
-    if (pgCount > 0) html += '<td colspan="' + pgCount + '" class="bg-header">Pilihan Ganda / PGK</td>';
-    if (isCount > 0) html += '<td colspan="' + isCount + '" class="bg-header">Isian / Essay</td>';
-    html += '<td rowspan="2" class="bg-header" style="width:80px;">Nilai Akhir</td></tr><tr>';
-
-    for (let i = 1; i <= pgCount; i++) html += '<td class="bg-header">' + i + '</td>';
-    for (let i = 1; i <= isCount; i++) html += '<td class="bg-header">' + i + '</td>';
-    html += '</tr>';
-
-    siswaTersinkron.forEach(function(entry, idx) {
-        let s = entry.siswa;
-        let d = entry.detailUrut;
-        let n = parseFloat(s.nilaiAkhir);
-        html += '<tr><td>' + (idx + 1) + '</td><td class="text-left">' + s.namaAsli + '</td>';
-        urutanIndeksGabungan.forEach(function(origIdx) {
-            let item = d[origIdx];
-            let isBenar = 0;
-            if (item) {
-                let pDidapat = item.poinDidapat !== undefined ? item.poinDidapat : (item.poin || 0);
-                if (item.status === "Benar" || item.status === "Benar Sempurna" || item.isCorrect || Number(pDidapat) > 0) isBenar = 1;
-            }
-            html += '<td style="font-weight:bold; color:' + (isBenar ? '#155724' : '#721c24') + ';">' + isBenar + '</td>';
+        // 2. Isian -> Skor 0 / 1
+        isIndices.forEach(function(origIdx) {
+            let skorIs = window.hitungFraksiSkorButir(d[origIdx]) > 0 ? 1 : 0;
+            html += '<td>' + skorIs + '</td>';
         });
-        html += '<td style="font-weight:bold;">' + (!isNaN(n) ? n.toFixed(1) : '-') + '</td></tr>';
+
+        // 3. Essay -> Skor skala 0.00 - 1.00 (format numerik agar bisa langsung diolah di Excel)
+        essayIndices.forEach(function(origIdx) {
+            let frak = window.hitungFraksiSkorButir(d[origIdx]);
+            let frakNum = window.formatSkorFraksiRekap(frak, false);
+            html += '<td style="mso-number-format:\'General\';">' + frakNum + '</td>';
+        });
+
+        html += '<td style="font-weight:bold; mso-number-format:\'General\';">' + nilaiStr + '</td></tr>';
     });
+
     html += '</table></body></html>';
 
-    let blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+    let blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel' });
     let url = URL.createObjectURL(blob);
     let link = document.createElement("a");
     link.href = url;
-    link.download = 'Analisis_01_Ujian_' + selKelas + '_' + namaPaketAsli.replace(/\s+/g, '_') + '.xls';
+    link.download = 'Rekap_Ujian_' + selKelas + '_' + namaPaketAsli.replace(/\s+/g, '_') + '.xls';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -2925,8 +2938,8 @@ window.muatDataKoreksi = function(namaSiswa) {
             let uiKoreksiGuru = '';
             if (isEssay) {
                 uiKoreksiGuru = '<div style="flex:0.85; min-width:210px; background:#fdf2e9; border:1px solid #edbb99; border-radius:6px; padding:10px; display:flex; justify-content:space-between; align-items:center;">' +
-                    '<div><div style="font-size:10px; font-weight:bold; color:#d35400; margin-bottom:3px; text-transform:uppercase;">Koreksi Essay</div><div style="font-size:11px; color:#ba4a00;">Skor fraksi (0.0 - 1.0)</div></div>' +
-                    '<input type="number" id="input-koreksi-' + idx + '" step="0.1" min="0" max="1" value="' + fraksiSkor.toFixed(2) + '" style="width:64px; padding:5px; text-align:center; font-weight:bold; border:2px solid #d35400; border-radius:4px; color:#d35400; background:white; font-size:14px;" oninput="window.hitungSkorLiveKoreksi()">' +
+                    '<div><div style="font-size:10px; font-weight:bold; color:#d35400; margin-bottom:3px; text-transform:uppercase;">Koreksi Essay</div><div style="font-size:11px; color:#ba4a00;">Skala 0,00 – 1,00</div></div>' +
+                    '<input type="number" id="input-koreksi-' + idx + '" step="0.01" min="0" max="1" value="' + fraksiSkor.toFixed(2) + '" style="width:68px; padding:5px; text-align:center; font-weight:bold; border:2px solid #d35400; border-radius:4px; color:#d35400; background:white; font-size:14px;" oninput="window.hitungSkorLiveKoreksi()">' +
                 '</div>';
             } else {
                 let isChecked = ((Number(h.poinDidapat) || 0) > 0) ? 'checked' : '';
@@ -3562,10 +3575,11 @@ window.bukaDetailNilaiSaya = function() {
         statTipe[kat].poin += pDidapat;
         statTipe[kat].max += pMax;
 
+        let skorTampil = (kat === "Essay") ? window.hitungFraksiSkorButir(item) : (isBenar ? 1 : 0);
         if (kat === "PG" || kat === "PGK") {
-            pgItems.push({ idxAsli: idx + 1, item: item, isBenar: isBenar ? 1 : 0 });
+            pgItems.push({ idxAsli: idx + 1, item: item, isBenar: skorTampil });
         } else {
-            isItems.push({ idxAsli: idx + 1, item: item, isBenar: isBenar ? 1 : 0 });
+            isItems.push({ idxAsli: idx + 1, item: item, isBenar: skorTampil });
         }
     });
 
@@ -3628,11 +3642,13 @@ window.bukaDetailNilaiSaya = function() {
     });
     htmlSpreadsheet += '<td style="font-weight:900; color:#0b3954;">' + (d.nilaiAkhir !== undefined ? Number(d.nilaiAkhir).toFixed(1) : "-") + '</td></tr>';
 
-    htmlSpreadsheet += '<tr style="background:#f8fafc;"><td style="text-align:left; font-weight:800; color:#16a085;">📊 SKOR ANALISIS (0/1)</td>';
+    htmlSpreadsheet += '<tr style="background:#f8fafc;"><td style="text-align:left; font-weight:800; color:#16a085;">📊 SKOR (0–1)</td>';
     gabunganItems.forEach(function(entry) {
-        let bg = entry.isBenar ? "#d4edda" : "#f8d7da";
-        let col = entry.isBenar ? "#155724" : "#721c24";
-        htmlSpreadsheet += '<td style="background:' + bg + '; color:' + col + '; font-weight:900; font-size:13px;">' + entry.isBenar + '</td>';
+        let v = Number(entry.isBenar) || 0;
+        let bg = v >= 1 ? "#d4edda" : (v > 0 ? "#fef9e7" : "#f8d7da");
+        let col = v >= 1 ? "#155724" : (v > 0 ? "#b45309" : "#721c24");
+        let lbl = window.formatSkorFraksiRekap(v, true);
+        htmlSpreadsheet += '<td style="background:' + bg + '; color:' + col + '; font-weight:900; font-size:13px;">' + lbl + '</td>';
     });
     htmlSpreadsheet += '<td style="font-weight:900; color:#16a085;">' + (d.nilaiAkhir !== undefined ? Number(d.nilaiAkhir).toFixed(1) : "-") + '</td></tr>';
     htmlSpreadsheet += '</tbody></table></div>';

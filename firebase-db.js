@@ -797,6 +797,16 @@ window.isLoadingRoom = false;
 window.muatKontenHalaman = async function(slugBab, forceServerFetch) {
     let targetRoom = slugBab || window.babAktif || "home";
     window.babAktif = targetRoom;
+
+    if (targetRoom === "daftar-isi") {
+        window.isLoadingRoom = false;
+        if (typeof window.renderHalamanDaftarIsi === "function") {
+            window.renderHalamanDaftarIsi();
+        }
+        return;
+    }
+    document.body.classList.remove('daftar-isi-page-active');
+
     window.isLoadingRoom = true;
 
     if (window.typingTimer) {
@@ -1743,7 +1753,7 @@ window.simpanKeDB = function(slugTujuan) {
     let domRoom = container ? container.getAttribute('data-active-room') : '';
     let targetBab = slugTujuan || domRoom || window.babAktif;
 
-    if (!targetBab) return;
+    if (!targetBab || targetBab === "daftar-isi") return;
     if (domRoom && domRoom !== targetBab) return;
 
     document.querySelectorAll('#blocks-container .content-block').forEach(function(b) {

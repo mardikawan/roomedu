@@ -476,7 +476,22 @@ window.renderDynamicNavbar = function() {
         return html;
     }
 
-    container.innerHTML = cetakMenuHTML(rootNodes);
+    let isDaftarIsiAktif = (aktifSlug === "daftar-isi");
+    let itemDaftarIsiHtml =
+        '<li class="drawer-nav-item is-daftar-isi-fixed" data-level="0" data-slug="daftar-isi">' +
+            '<div class="drawer-item-row">' +
+                '<a href="index.html?bab=daftar-isi" class="drawer-nav-link' + (isDaftarIsiAktif ? ' active' : '') + '" onclick="window.klikMenuNavbar(event, \'daftar-isi\', this)">' +
+                    '<span class="drawer-link-txt">📑 Daftar Isi</span>' +
+                '</a>' +
+            '</div>' +
+        '</li>';
+
+    container.innerHTML = itemDaftarIsiHtml + cetakMenuHTML(rootNodes);
+
+    // Sinkronkan isi halaman putih Daftar Isi secara otomatis jika sedang dibuka
+    if (window.babAktif === "daftar-isi" && typeof window.renderHalamanDaftarIsi === "function") {
+        window.renderHalamanDaftarIsi();
+    }
 };
 
 window.klikMenuNavbar = function(e, slug) {
@@ -537,9 +552,24 @@ window.bangunIndeksCariPageSidebar = function() {
             title: String(page.title || page.slug),
             slug: String(page.slug),
             path: pathTitles.join(' › '),
-            hidden: effHidden
+            hidden: effHidden,
+            tpKode: ''
         });
     });
+
+    // Gabungkan indeks seluruh kode TP (4.1, 4.2, dst.) agar langsung bisa dicari di Daftar Isi
+    if (typeof window.ckAmbilIndeksSemuaTPGlobal === 'function') {
+        window.ckAmbilIndeksSemuaTPGlobal(isAdminEdit).forEach(function(tp) {
+            let jalur = [tp.kelasTitle, tp.babTitle, tp.subTitle].filter(Boolean).join(' › ');
+            hasil.push({
+                title: tp.kode + ' — ' + tp.teks,
+                slug: tp.slug,
+                path: jalur,
+                hidden: Boolean(tp.hidden),
+                tpKode: tp.kode
+            });
+        });
+    }
 
     return hasil;
 };
@@ -563,21 +593,24 @@ window.cariPageSidebar = function(keywordRaw) {
     let kataKunci = q.split(/\s+/).filter(Boolean);
 
     let cocok = semua.filter(function(item) {
-        let gabung = (item.title + ' ' + item.path + ' ' + item.slug).toLowerCase();
+        let gabung = (item.title + ' ' + item.path + ' ' + item.slug + ' ' + (item.tpKode || '')).toLowerCase();
         return kataKunci.every(function(k) { return gabung.indexOf(k) !== -1; });
     });
 
     cocok.sort(function(a, b) {
+        let aExact = (a.tpKode && a.tpKode.toLowerCase() === q) ? 0 : 1;
+        let bExact = (b.tpKode && b.tpKode.toLowerCase() === q) ? 0 : 1;
+        if (aExact !== bExact) return aExact - bExact;
         let aStart = a.title.toLowerCase().indexOf(q) === 0 ? 0 : 1;
         let bStart = b.title.toLowerCase().indexOf(q) === 0 ? 0 : 1;
         if (aStart !== bStart) return aStart - bStart;
         return a.title.localeCompare(b.title, 'id');
     });
 
-    window._hasilCariPageSidebar = cocok.slice(0, 25);
+    window._hasilCariPageSidebar = cocok.slice(0, 30);
 
     if (window._hasilCariPageSidebar.length === 0) {
-        boxRes.innerHTML = '<div class="drawer-search-empty">Halaman tidak ditemukan.</div>';
+        boxRes.innerHTML = '<div class="drawer-search-empty">Halaman / Kode TP tidak ditemukan.</div>';
         boxRes.style.display = 'block';
         return;
     }
@@ -585,11 +618,12 @@ window.cariPageSidebar = function(keywordRaw) {
     let html = '';
     window._hasilCariPageSidebar.forEach(function(it) {
         let safeSlug = it.slug.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        let safeKode = String(it.tpKode || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         let safeTitle = it.title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         let safePath = it.path.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         let badgeHidden = it.hidden ? ' <span class="drawer-search-lock">🔒</span>' : '';
 
-        html += '<button type="button" class="drawer-search-hit" onclick="window.bukaPageDariPencarian(\'' + safeSlug + '\')">' +
+        html += '<button type="button" class="drawer-search-hit" onclick="window.bukaPageDariPencarian(\'' + safeSlug + '\', \'' + safeKode + '\')">' +
             '<div class="drawer-search-hit-info">' +
                 '<div class="drawer-search-hit-title">' + safeTitle + badgeHidden + '</div>' +
                 (safePath ? '<div class="drawer-search-hit-path">' + safePath + '</div>' : '') +
@@ -602,11 +636,14 @@ window.cariPageSidebar = function(keywordRaw) {
     boxRes.style.display = 'block';
 };
 
-window.bukaPageDariPencarian = function(slug) {
+window.bukaPageDariPencarian = function(slug, tpKode) {
     if (!slug) return;
     window.resetCariPageSidebar();
     window.navigasiHalaman(null, slug);
     window.toggleMainSidebarNav(false);
+    if (tpKode && typeof window.a4GulirKeBlokKodeTP === 'function') {
+        setTimeout(function() { window.a4GulirKeBlokKodeTP(tpKode); }, 350);
+    }
 };
 
 window.resetCariPageSidebar = function() {
@@ -806,7 +843,7 @@ if (!window._pagesMoreCloseBound) {
     }, true);
 }
 
-window._collapsedModalPageSlugs = window._collapsedModalPageSlugs || new Set();
+window._expandedModalPageSlugs = window._expandedModalPageSlugs || new Set();
 
 window.toggleCollapseModalPage = function(e, pageKey) {
     if (e) {
@@ -814,10 +851,10 @@ window.toggleCollapseModalPage = function(e, pageKey) {
         e.stopPropagation();
     }
     if (!pageKey) return;
-    if (window._collapsedModalPageSlugs.has(pageKey)) {
-        window._collapsedModalPageSlugs.delete(pageKey);
+    if (window._expandedModalPageSlugs.has(pageKey)) {
+        window._expandedModalPageSlugs.delete(pageKey);
     } else {
-        window._collapsedModalPageSlugs.add(pageKey);
+        window._expandedModalPageSlugs.add(pageKey);
     }
     let modalBody = document.querySelector("#modal-pages .modal-body");
     let prevScroll = modalBody ? modalBody.scrollTop : 0;
@@ -852,7 +889,7 @@ window.renderModalPages = function() {
         let hasSubPages = (nextLvl > lvl);
 
         let pageKey = page.slug || ("idx_" + idx);
-        let isCollapsed = hasSubPages && window._collapsedModalPageSlugs.has(pageKey);
+        let isCollapsed = hasSubPages && !window._expandedModalPageSlugs.has(pageKey);
         let subCount = hasSubPages ? Math.max(0, window.ambilRentangCabangPage(idx).count - 1) : 0;
 
         if (isCollapsed) {
@@ -954,6 +991,9 @@ window.tambahSubHalaman = function(parentIndex) {
 
     let branch = window.ambilRentangCabangPage(parentIndex);
     window.pagesData.splice(branch.end, 0, newSubPage);
+    if (window._expandedModalPageSlugs) {
+        window._expandedModalPageSlugs.add(parentPage.slug || ("idx_" + parentIndex));
+    }
 
     window.renderModalPages();
     window.renderDynamicNavbar();
@@ -1274,6 +1314,14 @@ window.updateBreadcrumb = function() {
     let isAdminEdit = (typeof window.isAdminSession === 'function' && window.isAdminSession()) &&
         (document.body.classList.contains('mode-edit-aktif') || document.documentElement.classList.contains('force-edit-mode'));
 
+    if (aktifSlug === 'daftar-isi') {
+        bc.innerHTML =
+            '<button type="button" class="bc-crumb-btn" title="Kembali ke HOME" onclick="window.navigasiHalaman(event, \'home\')">🏠</button>' +
+            '<span class="bc-sep-static">›</span>' +
+            '<button type="button" class="bc-crumb-btn is-current">📑 Daftar Isi</button>';
+        return;
+    }
+
     let chain = [];
     if (Array.isArray(window.pagesData)) {
         let targetIdx = window.pagesData.findIndex(function(p) { return p && p.slug === aktifSlug; });
@@ -1327,3 +1375,216 @@ window.updateBreadcrumb = function() {
     bc.innerHTML = html;
     bc.scrollLeft = bc.scrollWidth;
 };
+
+/* =========================================================
+   RUANG KHUSUS: DAFTAR ISI OTOMATIS (HALAMAN PUTIH READ-ONLY)
+   - Tersinkron langsung dari window.pagesData secara bertingkat
+   - Semua judul dapat diklik untuk langsung masuk ke halamannya
+   - Terkunci penuh: tidak dapat diedit manual oleh siapa pun
+   ========================================================= */
+window.pasangCssDaftarIsi = function() {
+    if (document.getElementById('css-ruang-daftar-isi')) return;
+    let st = document.createElement('style');
+    st.id = 'css-ruang-daftar-isi';
+    st.textContent =
+        /* Sembunyikan seluruh kontrol edit saat berada di halaman Daftar Isi */
+        'body.daftar-isi-page-active #toolbar,' +
+        'body.daftar-isi-page-active .right-edge-adder,' +
+        'body.daftar-isi-page-active #floating-boxes-container,' +
+        'body.daftar-isi-page-active #page-cakupan-panel-wrap,' +
+        'body.daftar-isi-page-active #img-controls,' +
+        'body.daftar-isi-page-active #tbl-controls,' +
+        'body.daftar-isi-page-active .home-side-column {' +
+            'display: none !important;' +
+        '}' +
+        'body.daftar-isi-page-active #home-three-col-layout {' +
+            'display: block !important;' +
+            'grid-template-columns: 1fr !important;' +
+        '}' +
+        '.toc-white-page {' +
+            'width: 100%; max-width: 900px; margin: 12px auto 48px auto;' +
+            'background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0;' +
+            'border-radius: 14px; box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);' +
+            'padding: 36px 42px; box-sizing: border-box;' +
+            'font-family: "Poppins", "Quicksand", sans-serif;' +
+            'user-select: none; -webkit-user-select: none;' +
+        '}' +
+        '@media (max-width: 680px) { .toc-white-page { padding: 22px 18px; border-radius: 10px; } }' +
+        '.toc-header {' +
+            'display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap;' +
+            'padding-bottom: 16px; margin-bottom: 20px; border-bottom: 2px solid #0b3954;' +
+        '}' +
+        '.toc-title { margin: 0; font-size: 24px; font-weight: 800; color: #0b3954; letter-spacing: -0.3px; }' +
+        '.toc-sub { margin: 4px 0 0 0; font-size: 12px; color: #64748b; font-weight: 600; }' +
+        '.toc-search-inp {' +
+            'width: 240px; max-width: 100%; padding: 8px 12px; border: 1.5px solid #cbd5e1;' +
+            'border-radius: 999px; font-family: inherit; font-size: 12.5px; color: #0f172a;' +
+            'background: #f8fafc; outline: none; box-sizing: border-box;' +
+        '}' +
+        '.toc-search-inp:focus { border-color: #0284c7; background: #ffffff; }' +
+        '.toc-list { display: flex; flex-direction: column; gap: 2px; }' +
+        '.toc-item {' +
+            'display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px;' +
+            'color: #1e293b; text-decoration: none; cursor: pointer;' +
+            'transition: background 0.14s ease, color 0.14s ease;' +
+            'border-left: 2px solid transparent;' +
+        '}' +
+        '.toc-item:hover { background: #e0f2fe; color: #0369a1; }' +
+        '.toc-item.lvl-0 {' +
+            'margin-top: 14px; padding: 8px 12px; font-size: 15.5px; font-weight: 800;' +
+            'color: #0b3954; background: #f8fafc; border-left: 4px solid #0b3954;' +
+        '}' +
+        '.toc-item.lvl-0:first-child { margin-top: 0; }' +
+        '.toc-item.lvl-0:hover { background: #e0f2fe; color: #0369a1; border-left-color: #0284c7; }' +
+        '.toc-item.lvl-1 { font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 4px; }' +
+        '.toc-item.lvl-2 { font-size: 13px; font-weight: 600; color: #334155; border-left-color: #e2e8f0; }' +
+        '.toc-item.lvl-deep { font-size: 12.5px; font-weight: 500; color: #475569; border-left-color: #e2e8f0; }' +
+        '.toc-bullet { color: #0284c7; font-size: 11px; flex-shrink: 0; opacity: 0.85; }' +
+        '.toc-item-txt { flex: 1; min-width: 0; line-height: 1.45; word-break: break-word; }' +
+        '.toc-lock-tag { font-size: 10px; font-weight: 700; color: #b91c1c; background: #fee2e2; padding: 1px 7px; border-radius: 999px; flex-shrink: 0; }' +
+        '.toc-empty { text-align: center; padding: 32px 12px; color: #64748b; font-size: 13px; font-weight: 600; }';
+    document.head.appendChild(st);
+};
+
+window.filterTampilanDaftarIsi = function(keyword) {
+    let q = String(keyword || '').trim().toLowerCase();
+    let list = document.getElementById('toc-white-list');
+    if (!list) return;
+    let items = list.querySelectorAll('.toc-item');
+    let visibleCount = 0;
+
+    items.forEach(function(el) {
+        let teks = (el.getAttribute('data-toc-search') || '').toLowerCase();
+        let cocok = !q || teks.indexOf(q) !== -1;
+        el.style.display = cocok ? 'flex' : 'none';
+        if (cocok) visibleCount++;
+    });
+
+    let emptyEl = document.getElementById('toc-search-empty');
+    if (emptyEl) emptyEl.style.display = (visibleCount === 0) ? 'block' : 'none';
+};
+
+window.renderHalamanDaftarIsi = function() {
+    if (window._sedangRenderDaftarIsi) return;
+    window._sedangRenderDaftarIsi = true;
+    try {
+    window.pasangCssDaftarIsi();
+    if (!document.body.classList.contains('daftar-isi-page-active')) {
+        document.body.classList.add('daftar-isi-page-active');
+    }
+
+    let homeGrid = document.getElementById('home-three-col-layout');
+    if (homeGrid) homeGrid.classList.remove('is-home-active');
+
+    let container = document.getElementById('blocks-container');
+    if (!container) return;
+    container.setAttribute('data-active-room', 'daftar-isi');
+
+    let floatBox = document.getElementById('floating-boxes-container');
+    if (floatBox) floatBox.innerHTML = '';
+
+    window.contentBlocksData = [];
+    window.floatingBoxesData = [];
+
+    let isAdminEdit = (typeof window.isAdminSession === 'function' && window.isAdminSession()) &&
+        (document.body.classList.contains('mode-edit-aktif') || document.documentElement.classList.contains('force-edit-mode')) &&
+        sessionStorage.getItem('previewMode') !== 'true';
+
+    let pages = Array.isArray(window.pagesData) ? window.pagesData : [];
+    let visibleItems = [];
+    let hiddenCutoff = null;
+
+    pages.forEach(function(p) {
+        if (!p || !p.slug) return;
+        let lvl = Math.max(0, Math.min(9, Number(p.level) || 0));
+
+        if (hiddenCutoff !== null) {
+            if (lvl > hiddenCutoff) return;
+            hiddenCutoff = null;
+        }
+
+        let isHiddenSelf = Boolean(p.hidden) || Boolean(p.isLockedHidden);
+        if (!isAdminEdit && isHiddenSelf) {
+            hiddenCutoff = lvl;
+            return;
+        }
+
+        visibleItems.push({
+            title: String(p.title || p.slug).trim(),
+            slug: String(p.slug).trim(),
+            level: lvl,
+            hidden: isHiddenSelf
+        });
+    });
+
+    let escH = function(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    };
+    let escJs = function(s) {
+        return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    };
+
+    let listHtml = '';
+    if (visibleItems.length === 0) {
+        listHtml = '<div class="toc-empty">⏳ Memuat daftar halaman...</div>';
+    } else {
+        visibleItems.forEach(function(it) {
+            let lvlCls = it.level === 0 ? 'lvl-0' : (it.level === 1 ? 'lvl-1' : (it.level === 2 ? 'lvl-2' : 'lvl-deep'));
+            let indentPx = it.level === 0 ? 0 : (it.level * 22);
+            let bullet = it.level === 0 ? '' : (it.level === 1 ? '▸' : '•');
+            let lockTag = it.hidden ? '<span class="toc-lock-tag">🔒 Hidden</span>' : '';
+
+            listHtml +=
+                '<a href="index.html?bab=' + encodeURIComponent(it.slug) + '" ' +
+                    'class="toc-item ' + lvlCls + '" ' +
+                    'data-toc-search="' + escH(it.title + ' ' + it.slug) + '" ' +
+                    'style="margin-left:' + indentPx + 'px;" ' +
+                    'onclick="window.navigasiHalaman(event, \'' + escJs(it.slug) + '\')">' +
+                    (bullet ? '<span class="toc-bullet">' + bullet + '</span>' : '') +
+                    '<span class="toc-item-txt">' + escH(it.title) + '</span>' +
+                    lockTag +
+                '</a>';
+        });
+        listHtml += '<div id="toc-search-empty" class="toc-empty" style="display:none;">Halaman tidak ditemukan.</div>';
+    }
+
+    container.innerHTML =
+        '<div class="toc-white-page" contenteditable="false">' +
+            '<div class="toc-header">' +
+                '<div>' +
+                    '<h1 class="toc-title">📑 Daftar Isi</h1>' +
+                    '<p class="toc-sub">Tersinkron otomatis dari struktur Pages (' + visibleItems.length + ' halaman) • Klik judul untuk langsung membuka</p>' +
+                '</div>' +
+                '<input type="search" class="toc-search-inp" placeholder="🔍 Saring judul halaman..." oninput="window.filterTampilanDaftarIsi(this.value)">' +
+            '</div>' +
+            '<div id="toc-white-list" class="toc-list">' + listHtml + '</div>' +
+        '</div>';
+
+    let stBar = document.getElementById('save-status-bar');
+    if (stBar) stBar.innerHTML = '<span style="color:#38bdf8;">📑 Daftar Isi (Sinkron Otomatis)</span>';
+
+    document.querySelectorAll('#dynamic-navbar a').forEach(function(a) { a.classList.remove('active'); });
+    let activeToc = document.querySelector('#dynamic-navbar a[href*="bab=daftar-isi"]');
+    if (activeToc) activeToc.classList.add('active');
+
+    if (typeof window.updateBreadcrumb === 'function') window.updateBreadcrumb();
+    window.scrollTo(0, 0);
+    } finally {
+        window._sedangRenderDaftarIsi = false;
+    }
+};
+
+// Segarkan hanya jika status Mode Edit benar-benar berubah (anti infinite loop)
+document.addEventListener('DOMContentLoaded', function() {
+    let lastEditState = document.body.classList.contains('mode-edit-aktif');
+    let tocObsTimer = null;
+    new MutationObserver(function() {
+        let curEditState = document.body.classList.contains('mode-edit-aktif');
+        if (curEditState === lastEditState) return;
+        lastEditState = curEditState;
+        if (window.babAktif === 'daftar-isi' && typeof window.renderHalamanDaftarIsi === 'function') {
+            clearTimeout(tocObsTimer);
+            tocObsTimer = setTimeout(window.renderHalamanDaftarIsi, 120);
+        }
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+});

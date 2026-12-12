@@ -145,7 +145,7 @@ window.onUbahBabLatihanSiswa = function() {
     let daftarTopik = Object.keys(topikCountMap).sort(function(a, b) {
         if (a === 'Umum') return 1;
         if (b === 'Umum') return -1;
-        return a.localeCompare(b);
+        return a.localeCompare(b, 'id', { numeric: true });
     }).map(function(nama) {
         return { nama: nama, count: topikCountMap[nama] };
     });
@@ -1729,7 +1729,7 @@ window.renderManajerSoal = function() {
         let topikNames = Object.keys(g.topics).sort(function(a, b) {
             if (a === "Umum") return 1;
             if (b === "Umum") return -1;
-            return a.localeCompare(b);
+            return a.localeCompare(b, 'id', { numeric: true });
         });
 
         let hanyaUmum = (topikNames.length === 1 && topikNames[0] === "Umum");
