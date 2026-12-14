@@ -282,12 +282,23 @@
     // =========================================================================
     // 2. PENYIMPANAN LOCALSTORAGE + FIREBASE REST
     // =========================================================================
+    function ckHydrateRecord(rec) {
+        if (!rec || typeof rec !== 'object') return rec;
+        if (Array.isArray(rec.tpBullets) && rec.tpBullets.length > 0) {
+            let joined = rec.tpBullets.join('\n');
+            if (!rec.tp) rec.tp = joined;
+            if (!rec.iktp) rec.iktp = joined;
+        }
+        return rec;
+    }
+
     window.ckMuatLokal = function() {
         try {
             let raw = localStorage.getItem(CK_STORAGE_KEY);
             if (raw) {
                 let obj = JSON.parse(raw);
                 if (obj && typeof obj === 'object') {
+                    Object.keys(obj).forEach(function(k) { ckHydrateRecord(obj[k]); });
                     window.CAKUPAN_HALAMAN_DATA = Object.assign({}, window.CAKUPAN_HALAMAN_DATA, obj);
                 }
             }
@@ -311,7 +322,7 @@
             if (data && typeof data === 'object') {
                 Object.keys(data).forEach(function(k) {
                     if (k === 'home') return;
-                    let remote = data[k];
+                    let remote = ckHydrateRecord(data[k]);
                     let lokal = window.CAKUPAN_HALAMAN_DATA[k];
                     if (remote && typeof remote === 'object') {
                         if ((Number(remote.updatedAt) || 0) >= (lokal ? (Number(lokal.updatedAt) || 0) : -1)) {
@@ -336,6 +347,13 @@
         rec.updatedAt = Date.now();
         window.ckSimpanLokal();
 
+        // Rampingkan payload ke Firebase (simpan tpBullets sekali saja tanpa duplikat tp & iktp)
+        let cloudPayload = Object.assign({}, rec);
+        if (Array.isArray(cloudPayload.tpBullets)) {
+            delete cloudPayload.tp;
+            delete cloudPayload.iktp;
+        }
+
         let statusEl = document.getElementById('ck-tp-save-badge');
         if (statusEl) {
             statusEl.innerText = '✅ Tersimpan';
@@ -343,7 +361,7 @@
         }
 
         if (typeof window.kirimNilaiUjianAmanKeDB === 'function') {
-            window.kirimNilaiUjianAmanKeDB('cakupan_halaman_data/' + pageKey, rec, function() {
+            window.kirimNilaiUjianAmanKeDB('cakupan_halaman_data/' + pageKey, cloudPayload, function() {
                 if (!isSilent) window.ckToast('💾 Tujuan Pembelajaran tersimpan ke Cloud!');
             }, function() {
                 if (!isSilent) window.ckToast('💾 Tersimpan di perangkat (offline).');
@@ -1570,22 +1588,18 @@
         });
 
         window.addEventListener('resize', window.ckSamakanLebarDenganContentBlock);
+        window.addEventListener('mrd:blocks-updated', function() {
+            setTimeout(window.ckSamakanLebarDenganContentBlock, 120);
+        });
         new MutationObserver(ckPantauHalaman).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-        new MutationObserver(ckPantauHalaman).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
-
-        let blocks = document.getElementById('blocks-container');
-        if (blocks) {
-            new MutationObserver(function() {
-                setTimeout(window.ckSamakanLebarDenganContentBlock, 150);
-            }).observe(blocks, { childList: true });
-        }
+        new MutationObserver(ckPantauHalaman).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
         let poll = 0;
         let t = setInterval(function() {
             poll++;
             ckPantauHalaman();
-            if (poll >= 10) clearInterval(t);
-        }, 450);
+            if (poll >= 4) clearInterval(t);
+        }, 500);
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ckInit);

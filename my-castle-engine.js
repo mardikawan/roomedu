@@ -1442,6 +1442,19 @@ window.bangunSVGBangunanCastle = function(type, level, sizePx, conn) {
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="' + sz + '" height="' + sz + '">' + defs + backLv + inner + frontLv + '</svg>';
 };
 
+window._mc2BldgSvgCache = window._mc2BldgSvgCache || {};
+window._bangunSVGBangunanCastleRaw = window.bangunSVGBangunanCastle;
+window.bangunSVGBangunanCastle = function(type, level, sizePx, conn) {
+    let sz = sizePx || 64;
+    let lv = Math.max(1, Math.min(10, Number(level) || 1));
+    let ck = type + "_" + lv + "_" + sz + (conn ? ("_" + (conn.n ? 1 : 0) + (conn.s ? 1 : 0) + (conn.w ? 1 : 0) + (conn.e ? 1 : 0)) : "");
+    let hit = window._mc2BldgSvgCache[ck];
+    if (hit) return hit;
+    let svg = window._bangunSVGBangunanCastleRaw(type, lv, sz, conn);
+    window._mc2BldgSvgCache[ck] = svg;
+    return svg;
+};
+
 // =========================================================================
 // 8. RENDERER SVG ULTRA 2.5D BARU — SEMUA 24 PASUKAN BIO-MUTANT (NO FLAT CIRCLES!)
 // =========================================================================
@@ -2088,6 +2101,8 @@ window.tutupModalMyCastle = function() {
     window._mc2Pinch.active = false;
     window._mc2Pan.active = false;
 
+    let rootEl = document.getElementById("mc2-modal-root");
+    if (rootEl) rootEl.removeAttribute("data-mc2-mode");
     if (typeof window.tutupModal === "function") window.tutupModal("modal-my-castle");
     else { let m = document.getElementById("modal-my-castle"); if (m) m.style.display = "none"; }
 
@@ -2105,17 +2120,90 @@ window.tutupModalMyCastle = function() {
 // =========================================================================
 // 11. RENDER DESA 50x40 (SELF & VISIT) + DRAG 0,3d (1 BANGUNAN / 1 BARIS PAGAR)
 // =========================================================================
+window.sinkronkanSeleksiBoardCastle = function(cd) {
+    let board = document.getElementById("mc2-board-50x40");
+    if (!board || !cd) return;
+    let rowSet = new Set(window.selectedCastleWallRowUids || []);
+    let selUid = window.selectedCastleBldgUid || "";
+
+    board.querySelectorAll(".mc2-bldg-node.is-selected, .mc2-bldg-node.is-row-selected").forEach(function(el) {
+        let id = el.id.replace("mc2-bldg-", "");
+        if (id !== selUid) {
+            el.classList.remove("is-selected");
+            let oldRing = el.querySelector(":scope > .mc2-range-ring");
+            if (oldRing) oldRing.remove();
+        }
+        if (!rowSet.has(id)) el.classList.remove("is-row-selected");
+    });
+
+    if (selUid) {
+        let selEl = document.getElementById("mc2-bldg-" + selUid);
+        if (selEl) {
+            selEl.classList.add("is-selected");
+            let bObj = (cd.buildings || []).find(function(b) { return b && b.uid === selUid; });
+            let cfg = bObj ? window.MY_CASTLE_BUILDINGS[bObj.type] : null;
+            if (cfg && cfg.range > 0 && !selEl.querySelector(":scope > .mc2-range-ring")) {
+                let sz = window.ambilUkuranBangunanCastle(bObj.type);
+                let ring = document.createElement("div");
+                ring.className = "mc2-range-ring" + (cfg.targetMode === "air" ? " is-air" : "");
+                ring.style.width = (((cfg.range * 2) / sz.w) * 100).toFixed(1) + "%";
+                ring.style.height = (((cfg.range * 2) / sz.h) * 100).toFixed(1) + "%";
+                selEl.insertBefore(ring, selEl.firstChild);
+            }
+        }
+    }
+
+    rowSet.forEach(function(uid) {
+        let el = document.getElementById("mc2-bldg-" + uid);
+        if (el) el.classList.add("is-row-selected");
+    });
+};
+
+window.perbaruiDrawerCastleTanpaKedip = function(drawerHost, lb, wd, cd) {
+    if (!drawerHost) return;
+    let mode = window.castleDrawerMode || "";
+    if (!mode) {
+        if (drawerHost.firstChild) drawerHost.innerHTML = "";
+        drawerHost.removeAttribute("data-drawer-key");
+        return;
+    }
+
+    let curKey = mode + ":" + (mode === "build" ? (window.castleBuildSubTab || "buildings") : "");
+    let prevKey = drawerHost.getAttribute("data-drawer-key") || "";
+    let prevBody = document.getElementById("mc2-drawer-scroll-body");
+    let savedScroll = (prevBody && prevKey === curKey) ? prevBody.scrollTop : 0;
+
+    let rawHtml = window.bangunDrawerOverlayCastle(lb, wd, cd);
+    let existingSheet = drawerHost.querySelector(".mc2-sheet");
+
+    if (existingSheet && prevKey) {
+        let tmp = document.createElement("div");
+        tmp.innerHTML = rawHtml;
+        let newSheet = tmp.querySelector(".mc2-sheet");
+        if (newSheet) existingSheet.innerHTML = newSheet.innerHTML;
+        else drawerHost.innerHTML = rawHtml;
+    } else {
+        drawerHost.innerHTML = rawHtml;
+    }
+
+    drawerHost.setAttribute("data-drawer-key", curKey);
+    let curBody = document.getElementById("mc2-drawer-scroll-body");
+    if (curBody) curBody.scrollTop = savedScroll;
+};
+
 window.renderMyCastleUI = function(preserveCam) {
     let root = document.getElementById("mc2-modal-root");
     if (!root) return;
 
     if (window._castleBattle) {
+        root.setAttribute("data-mc2-mode", "battle");
         window.renderArenaPerangCastleV10(root);
         return;
     }
 
     // Mode Visit Kastil Teman (Read-Only + Pinch/Pan + Tombol Serang)
     if (window.castleVisitTargetKey && window.leaderboardSiswaData && window.leaderboardSiswaData[window.castleVisitTargetKey]) {
+        root.setAttribute("data-mc2-mode", "visit");
         let hostKey = window.castleVisitTargetKey;
         let hostLb = window.leaderboardSiswaData[hostKey];
         let hostCd = window.pastikanStrukturCastleData(hostLb.myWorldData || {});
@@ -2165,11 +2253,7 @@ window.renderMyCastleUI = function(preserveCam) {
         return;
     }
 
-    // Desa Milik Sendiri
-    let prevDrawerScroll = 0;
-    let prevDrawerBody = document.getElementById("mc2-drawer-scroll-body");
-    if (prevDrawerBody && window.castleDrawerMode) prevDrawerScroll = prevDrawerBody.scrollTop;
-
+    // Mode Desa Milik Sendiri — Update Parsial Tanpa Menghapus DOM (0% Blink / Refresh)
     let uName = sessionStorage.getItem("username");
     let lb = window.pastikanDataV9Expansion(uName);
     if (!lb) return;
@@ -2198,72 +2282,126 @@ window.renderMyCastleUI = function(preserveCam) {
     let now = Date.now();
     let remShield = Math.max(0, (Number(cd.shieldUntil) || 0) - now);
 
-    let wallMap = {};
-    cd.buildings.forEach(function(b) { if (b.type === "cell_wall") wallMap[b.gx + "," + b.gy] = true; });
+    let isSameShell = (
+        root.getAttribute("data-mc2-mode") === "village" &&
+        Boolean(document.getElementById("mc2-board-50x40")) &&
+        Boolean(document.getElementById("mc2-drawer-host"))
+    );
 
-    let campsList = cd.buildings.filter(function(b) { return b.type === "army_camp"; });
+    if (!isSameShell) {
+        root.setAttribute("data-mc2-mode", "village");
+        root.innerHTML =
+            '<div id="mc2-village-viewport" class="mc2-village-viewport" style="background:' + theme.bg3 + ';" onpointerdown="window.mulaiPointerViewportCastle(event)">' +
+                '<div id="mc2-toast-box" class="mc2-toast"></div>' +
+                '<div id="mc2-camera-stage" class="mc2-camera-stage">' +
+                    '<div id="mc2-scenery-host" style="position:absolute; inset:0; pointer-events:none; z-index:1;"></div>' +
+                    '<div id="mc2-board-50x40" class="mc2-board-50x40"></div>' +
+                '</div>' +
+                '<div id="mc2-hud-top-left" class="mc2-hud-top-left" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();">' +
+                    '<div id="mc2-hud-tl-info" style="display:flex; flex-direction:column; gap:3px;"></div>' +
+                    '<div id="mc2-hud-tl-perf">' + window.bangunHTMLBadgePerformaCastle() + '</div>' +
+                '</div>' +
+                '<div id="mc2-hud-top-right" class="mc2-hud-top-right" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();"></div>' +
+                '<div id="mc2-action-bar-host"></div>' +
+                '<div class="mc2-hud-bot-left" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();">' +
+                    '<button type="button" class="mc2-attack-fab" onclick="window.bukaDrawerCastle(\'attack\')"><span style="font-size:26px; line-height:1;">⚔️</span><span>SERANG!</span></button>' +
+                '</div>' +
+                '<div id="mc2-hud-bot-right" class="mc2-hud-bot-right" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();"></div>' +
+                '<div id="mc2-drawer-host"></div>' +
+            '</div>';
+        window.ikatWheelPinchCastleViewport();
+    }
+
+    // 1. Update Scenery & Tema HANYA jika tema berubah
+    let vpEl = document.getElementById("mc2-village-viewport");
+    let sceneryHost = document.getElementById("mc2-scenery-host");
+    let boardEl = document.getElementById("mc2-board-50x40");
+    if (sceneryHost && sceneryHost.getAttribute("data-theme-id") !== theme.id) {
+        if (vpEl) vpEl.style.background = theme.bg3;
+        if (boardEl) {
+            boardEl.style.setProperty("--mc-bdr", theme.border);
+            boardEl.style.setProperty("--mc-grid", theme.gridLine);
+        }
+        sceneryHost.innerHTML = window.bangunSVGSceneryTemaCastle(theme.id);
+        sceneryHost.setAttribute("data-theme-id", theme.id);
+    }
+
+    // 2. Update Board 50x40 HANYA jika susunan / level / upgrade bangunan atau pasukan kamp berubah
     let troopIconsPool = [];
     window.MY_CASTLE_ARMY.forEach(function(u) {
         let q = Math.min(3, Number((cd.army || {})[u.id]) || 0);
         for (let k = 0; k < q; k++) troopIconsPool.push(u.id);
     });
+    let sortedBldgs = cd.buildings.slice().sort(function(a, b) { return (a.gy - b.gy) || (a.gx - b.gx); });
+    let boardSig = sortedBldgs.map(function(b) {
+        let colReady = (b.type === "photon_collector" && !b.upgrading) ? window.hitungFotonSiapKolektor(b).ready : 0;
+        return b.uid + ":" + b.type + ":" + b.gx + "," + b.gy + ":" + b.level + ":" + (b.upgrading ? b.upgrading.endAt : 0) + ":" + (colReady > 0 ? 1 : 0);
+    }).join("|") + "||" + troopIconsPool.join(",") + "||" + (cd.activeResearch ? cd.activeResearch.endAt : 0);
+
+    if (boardEl && boardEl.getAttribute("data-board-sig") !== boardSig) {
+        let wallMap = {};
+        cd.buildings.forEach(function(b) { if (b.type === "cell_wall") wallMap[b.gx + "," + b.gy] = true; });
+        let campsList = cd.buildings.filter(function(b) { return b.type === "army_camp"; });
+        let bldgsHtml = "";
+
+        sortedBldgs.forEach(function(b) {
+            let cfg = window.MY_CASTLE_BUILDINGS[b.type];
+            if (!cfg) return;
+            let sz = window.ambilUkuranBangunanCastle(b.type);
+            let isWall = (b.type === "cell_wall");
+            let conn = isWall ? { n: wallMap[b.gx + "," + (b.gy - 1)], s: wallMap[b.gx + "," + (b.gy + 1)], w: wallMap[(b.gx - 1) + "," + b.gy], e: wallMap[(b.gx + 1) + "," + b.gy] } : null;
+
+            let upgOverlay = "";
+            if (b.upgrading) {
+                let remMs = Math.max(0, Number(b.upgrading.endAt) - now);
+                upgOverlay = '<div class="mc2-upg-scaffold"></div><div class="mc2-upg-hammer">🔨</div><div class="mc2-upg-timer-pill" data-mc2-timer="' + b.uid + '">⏳ ' + window.formatTimerCastle(remMs) + '</div>';
+            } else if (b.type === "bio_lab" && cd.activeResearch) {
+                let remR = Math.max(0, Number(cd.activeResearch.endAt) - now);
+                upgOverlay = '<div class="mc2-upg-timer-pill" data-mc2-lab-timer="1" style="border-color:#c084fc; color:#e9d5ff;">🧪 ' + window.formatTimerCastle(remR) + '</div>';
+            } else if (b.type === "photon_collector") {
+                let colInfo = window.hitungFotonSiapKolektor(b);
+                let safeColUid = String(b.uid).replace(/'/g, "\\'");
+                upgOverlay = '<button type="button" class="mc2-col-bubble' + (colInfo.full ? ' is-full' : '') + '" data-mc2-col-uid="' + b.uid + '" style="display:' + (colInfo.ready > 0 ? 'block' : 'none') + ';" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation(); window.klaimFotonKolektor(\'' + safeColUid + '\');">' + (colInfo.full ? ('☀️ PENUH (' + colInfo.ready + ')') : ('☀️ +' + colInfo.ready)) + '</button>';
+            }
+
+            let campTroopsHtml = "";
+            if (b.type === "army_camp" && troopIconsPool.length > 0) {
+                let campIdx = campsList.findIndex(function(c) { return c.uid === b.uid; });
+                let myIcons = troopIconsPool.filter(function(_, idx) { return (idx % Math.max(1, campsList.length)) === campIdx; }).slice(0, 6);
+                if (myIcons.length > 0) {
+                    campTroopsHtml = '<div class="mc2-camp-troops">' + myIcons.map(function(uId) { return window.bangunSVGPasukanCastle(uId, 22); }).join('') + '</div>';
+                }
+            }
+
+            let safeUid = String(b.uid).replace(/'/g, "\\'");
+            let svgSize = sz.w >= 4 ? 90 : (sz.w >= 3 ? 70 : (sz.w >= 2 ? 48 : 26));
+            bldgsHtml +=
+                '<div id="mc2-bldg-' + b.uid + '" class="mc2-bldg-node' + (isWall ? ' is-wall' : '') + '" ' +
+                    'style="left:' + ((b.gx / g.cols) * 100).toFixed(3) + '%; top:' + ((b.gy / g.rows) * 100).toFixed(3) + '%; width:' + ((sz.w / g.cols) * 100).toFixed(3) + '%; height:' + ((sz.h / g.rows) * 100).toFixed(3) + '%; z-index:' + (20 + b.gy * 3) + ';" ' +
+                    'onpointerdown="window.mulaiHoldDragBangunanCastle(event, \'' + safeUid + '\')" title="' + cfg.nama + ' Lv.' + b.level + '">' +
+                    '<div class="mc2-bldg-svg-box">' + window.bangunSVGBangunanCastle(b.type, b.level, svgSize, conn) + '</div>' +
+                    campTroopsHtml + upgOverlay +
+                    '<span class="mc2-bldg-lv">' + b.level + '</span>' +
+                '</div>';
+        });
+
+        boardEl.innerHTML = bldgsHtml;
+        boardEl.setAttribute("data-board-sig", boardSig);
+    }
+
+    // Sinkronkan highlight bangunan terpilih & cincin jangkauan TANPA rebuild board
+    window.sinkronkanSeleksiBoardCastle(cd);
+
+    // 3. Update HUD & Action Bar secara parsial (hanya jika berubah)
+    let setIfChanged = function(el, html) {
+        if (!el) return;
+        if (el.getAttribute("data-sig") !== html) {
+            el.setAttribute("data-sig", html);
+            el.innerHTML = html;
+        }
+    };
 
     let rowSet = new Set(window.selectedCastleWallRowUids || []);
-    let sortedBldgs = cd.buildings.slice().sort(function(a, b) { return (a.gy - b.gy) || (a.gx - b.gx); });
-    let bldgsHtml = "";
-
-    sortedBldgs.forEach(function(b) {
-        let cfg = window.MY_CASTLE_BUILDINGS[b.type];
-        if (!cfg) return;
-        let sz = window.ambilUkuranBangunanCastle(b.type);
-        let isSel = (window.selectedCastleBldgUid === b.uid);
-        let isRowSel = rowSet.has(b.uid);
-        let isWall = (b.type === "cell_wall");
-        let conn = isWall ? { n: wallMap[b.gx + "," + (b.gy - 1)], s: wallMap[b.gx + "," + (b.gy + 1)], w: wallMap[(b.gx - 1) + "," + b.gy], e: wallMap[(b.gx + 1) + "," + b.gy] } : null;
-
-        let rangeHtml = "";
-        if (isSel && cfg.range > 0) {
-            let rwPct = ((cfg.range * 2) / sz.w) * 100;
-            let rhPct = ((cfg.range * 2) / sz.h) * 100;
-            rangeHtml = '<div class="mc2-range-ring' + (cfg.targetMode === "air" ? ' is-air' : '') + '" style="width:' + rwPct.toFixed(1) + '%; height:' + rhPct.toFixed(1) + '%;"></div>';
-        }
-
-        let upgOverlay = "";
-        if (b.upgrading) {
-            let remMs = Math.max(0, Number(b.upgrading.endAt) - now);
-            upgOverlay = '<div class="mc2-upg-scaffold"></div><div class="mc2-upg-hammer">🔨</div><div class="mc2-upg-timer-pill" data-mc2-timer="' + b.uid + '">⏳ ' + window.formatTimerCastle(remMs) + '</div>';
-        } else if (b.type === "bio_lab" && cd.activeResearch) {
-            let remR = Math.max(0, Number(cd.activeResearch.endAt) - now);
-            upgOverlay = '<div class="mc2-upg-timer-pill" data-mc2-lab-timer="1" style="border-color:#c084fc; color:#e9d5ff;">🧪 ' + window.formatTimerCastle(remR) + '</div>';
-        } else if (b.type === "photon_collector") {
-            let colInfo = window.hitungFotonSiapKolektor(b);
-            let safeColUid = String(b.uid).replace(/'/g, "\\'");
-            upgOverlay = '<button type="button" class="mc2-col-bubble' + (colInfo.full ? ' is-full' : '') + '" data-mc2-col-uid="' + b.uid + '" style="display:' + (colInfo.ready > 0 ? 'block' : 'none') + ';" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation(); window.klaimFotonKolektor(\'' + safeColUid + '\');">' + (colInfo.full ? ('☀️ PENUH (' + colInfo.ready + ')') : ('☀️ +' + colInfo.ready)) + '</button>';
-        }
-
-        let campTroopsHtml = "";
-        if (b.type === "army_camp" && troopIconsPool.length > 0) {
-            let campIdx = campsList.findIndex(function(c) { return c.uid === b.uid; });
-            let myIcons = troopIconsPool.filter(function(_, idx) { return (idx % Math.max(1, campsList.length)) === campIdx; }).slice(0, 6);
-            if (myIcons.length > 0) {
-                campTroopsHtml = '<div class="mc2-camp-troops">' + myIcons.map(function(uId) { return window.bangunSVGPasukanCastle(uId, 22); }).join('') + '</div>';
-            }
-        }
-
-        let safeUid = String(b.uid).replace(/'/g, "\\'");
-        let svgSize = sz.w >= 4 ? 90 : (sz.w >= 3 ? 70 : (sz.w >= 2 ? 48 : 26));
-        bldgsHtml +=
-            '<div id="mc2-bldg-' + b.uid + '" class="mc2-bldg-node' + (isSel ? ' is-selected' : '') + (isRowSel ? ' is-row-selected' : '') + (isWall ? ' is-wall' : '') + '" ' +
-                'style="left:' + ((b.gx / g.cols) * 100).toFixed(3) + '%; top:' + ((b.gy / g.rows) * 100).toFixed(3) + '%; width:' + ((sz.w / g.cols) * 100).toFixed(3) + '%; height:' + ((sz.h / g.rows) * 100).toFixed(3) + '%; z-index:' + (20 + b.gy * 3) + ';" ' +
-                'onpointerdown="window.mulaiHoldDragBangunanCastle(event, \'' + safeUid + '\')" title="' + cfg.nama + ' Lv.' + b.level + '">' +
-                rangeHtml +
-                '<div class="mc2-bldg-svg-box">' + window.bangunSVGBangunanCastle(b.type, b.level, svgSize, conn) + '</div>' +
-                campTroopsHtml + upgOverlay +
-                '<span class="mc2-bldg-lv">' + b.level + '</span>' +
-            '</div>';
-    });
-
-    // Context Action Bar
     let actionBarHtml = "";
     if (window.selectedCastleWallRowUids && window.selectedCastleWallRowUids.length > 1) {
         let wallCfg = window.MY_CASTLE_BUILDINGS.cell_wall;
@@ -2331,66 +2469,48 @@ window.renderMyCastleUI = function(preserveCam) {
         }
     }
 
-    let drawerHtml = window.castleDrawerMode ? window.bangunDrawerOverlayCastle(lb, wd, cd) : "";
-
-    root.innerHTML =
-        '<div id="mc2-village-viewport" class="mc2-village-viewport" style="background:' + theme.bg3 + ';" onpointerdown="window.mulaiPointerViewportCastle(event)">' +
-            '<div id="mc2-toast-box" class="mc2-toast"></div>' +
-            '<div id="mc2-camera-stage" class="mc2-camera-stage">' +
-                window.bangunSVGSceneryTemaCastle(theme.id) +
-                '<div id="mc2-board-50x40" class="mc2-board-50x40" style="--mc-bdr:' + theme.border + '; --mc-grid:' + theme.gridLine + ';">' + bldgsHtml + '</div>' +
-            '</div>' +
-
-            '<div class="mc2-hud-top-left" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();">' +
-                '<div class="mc2-pill is-th">🏰 TH ' + cd.thLevel + ' • ' + lg.ikon + ' ' + lg.nama + ' <span style="color:#fde047;">🏆' + (cd.trophies || 0) + '</span></div>' +
-                '<div style="display:flex; gap:3px; flex-wrap:wrap;">' +
-                    '<button type="button" class="mc2-pill is-btn" onclick="window.beliTukangTambahanCastle()" title="Rekrut Tukang tambahan (ATP)">🔨<b>' + (maxBuilders - busyBuilders) + '/' + maxBuilders + '</b>' + (maxBuilders < 5 ? '<span style="color:#4ade80;">+</span>' : '') + '</button>' +
-                    '<div class="mc2-pill">⛺<b>' + usedCap + '/' + maxCap + '</b></div>' +
-                    '<div class="mc2-pill">⚡<b>' + Math.round(wd.stamina) + '/' + maxSt + '</b></div>' +
-                    '<button type="button" class="mc2-pill is-btn" style="border-color:' + (remShield > 0 ? '#4ade80' : '#94a3b8') + ';" onclick="window.bukaDrawerCastle(\'build\', \'shield\')" title="Perisai Kastil">🛡️<b>' + (remShield > 0 ? window.formatTimerCastle(remShield) : 'Off') + '</b></button>' +
-                    (typeof window.ambilStatusMisiCastleTh3 === "function" && !window.ambilStatusMisiCastleTh3().claimed
-                        ? (window.ambilStatusMisiCastleTh3().ready
-                            ? '<button type="button" class="mc2-pill is-btn" style="background:linear-gradient(135deg,#16a34a,#22c55e); border-color:#fef08a; color:#ffffff;" onclick="window.klaimMisiCastleTh3()" title="Misi TH 3 Tercapai! Klik untuk klaim 500.000 Coin">🎁<b>Klaim 500rb 🪙!</b></button>'
-                            : '<button type="button" class="mc2-pill is-btn" style="background:linear-gradient(135deg,#6d28d9,#4c1d95); border-color:#facc15;" onclick="window.tampilkanToastCastle(\'🎯 Misi: Upgrade Town Hall ke Lv.3 untuk klaim 🪙 500.000 Coin! (Saat ini TH \' + ' + cd.thLevel + ' + \'/3)\')" title="Misi Capai TH 3 = 500.000 Coin">🎯<b>TH ' + Math.min(cd.thLevel, 3) + '/3 ➔ 500rb🪙</b></button>')
-                        : '') +
-                '</div>' +
-                window.bangunHTMLBadgePerformaCastle() +
-            '</div>' +
-
-            '<div class="mc2-hud-top-right" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();">' +
-                '<button type="button" class="mc2-admin-btn" style="background:linear-gradient(180deg,#7c3aed,#4c1d95); border-color:#fde047;" onclick="window.bukaModalLeaderboardCastle(false)" title="Leaderboard My Castle">🏆 Rank</button>' +
-                '<button type="button" class="mc2-admin-btn" style="background:linear-gradient(180deg,#d97706,#92400e); border-color:#fde68a;" onclick="window.bukaLogAktivitasCastle()" title="Log Aktivitas Menyerang &amp; Bertahan">📜 Log</button>' +
-                '<button type="button" class="mc2-info-btn" onclick="window.bukaDrawerCastle(\'guide\')" title="Panduan Cara Bermain My Castle">i</button>' +
-                '<button type="button" class="mc2-pill is-photon" onclick="window.bukaDrawerCastle(\'photon_shop\')" title="Foton: ' + curFoton.toLocaleString("id-ID") + ' / ' + maxFoton.toLocaleString("id-ID") + '">' +
-                    '<span>☀️<b>' + window.formatRingkasHUDCastle(curFoton) + '</b>/' + window.formatRingkasHUDCastle(maxFoton) + '</span><span class="mc2-atp-plus">+</span>' +
-                '</button>' +
-                '<button type="button" class="mc2-pill is-atp" onclick="window.bukaDrawerCastle(\'topup\')" title="ATP: ' + (Number(cd.atp) || 0).toLocaleString("id-ID") + '">' +
-                    '<span>🧬<b>' + window.formatRingkasHUDCastle(Number(cd.atp) || 0) + '</b></span><span class="mc2-atp-plus">+</span>' +
-                '</button>' +
-                (isAdmin ? '<button type="button" class="mc2-admin-btn" onclick="window.bukaPanelAdminTopupATP()" title="Kelola & Tambah ATP">💳 ATP</button>' : '') +
-                '<button type="button" class="mc2-close-btn" onclick="window.tutupModalMyCastle()" title="Kembali ke My World">✕</button>' +
-            '</div>' +
-
-            actionBarHtml +
-
-            '<div class="mc2-hud-bot-left" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();">' +
-                '<button type="button" class="mc2-attack-fab" onclick="window.bukaDrawerCastle(\'attack\')"><span style="font-size:26px; line-height:1;">⚔️</span><span>SERANG!</span></button>' +
-            '</div>' +
-
-            '<div class="mc2-hud-bot-right" onpointerdown="event.stopPropagation();" onclick="event.stopPropagation();">' +
-                (labLv > 0 ? '<button type="button" class="mc2-tool-fab is-lab" onclick="window.bukaDrawerCastle(\'lab\')">' + (cd.activeResearch ? '<span class="mc2-fab-badge" style="background:#16a34a;">⏳</span>' : '') + '<span style="font-size:22px; line-height:1;">🧪</span><span>Riset</span></button>' : '') +
-                '<button type="button" class="mc2-tool-fab" onclick="window.bukaDrawerCastle(\'army\')"><span class="mc2-fab-badge">' + totalTroops + '</span><span style="font-size:22px; line-height:1;">⛺</span><span>Barak</span></button>' +
-                '<button type="button" class="mc2-tool-fab is-build" onclick="window.bukaDrawerCastle(\'build\')"><span style="font-size:22px; line-height:1;">🔨</span><span>Bangun</span></button>' +
-            '</div>' +
-
-            drawerHtml +
+    let hudTLHtml =
+        '<div class="mc2-pill is-th">🏰 TH ' + cd.thLevel + ' • ' + lg.ikon + ' ' + lg.nama + ' <span style="color:#fde047;">🏆' + (cd.trophies || 0) + '</span></div>' +
+        '<div style="display:flex; gap:3px; flex-wrap:wrap;">' +
+            '<button type="button" class="mc2-pill is-btn" onclick="window.beliTukangTambahanCastle()" title="Rekrut Tukang tambahan (ATP)">🔨<b>' + (maxBuilders - busyBuilders) + '/' + maxBuilders + '</b>' + (maxBuilders < 5 ? '<span style="color:#4ade80;">+</span>' : '') + '</button>' +
+            '<div class="mc2-pill">⛺<b>' + usedCap + '/' + maxCap + '</b></div>' +
+            '<div class="mc2-pill">⚡<b>' + Math.round(wd.stamina) + '/' + maxSt + '</b></div>' +
+            '<button type="button" class="mc2-pill is-btn" style="border-color:' + (remShield > 0 ? '#4ade80' : '#94a3b8') + ';" onclick="window.bukaDrawerCastle(\'build\', \'shield\')" title="Perisai Kastil">🛡️<b>' + (remShield > 0 ? window.formatTimerCastle(remShield) : 'Off') + '</b></button>' +
+            (typeof window.ambilStatusMisiCastleTh3 === "function" && !window.ambilStatusMisiCastleTh3().claimed
+                ? (window.ambilStatusMisiCastleTh3().ready
+                    ? '<button type="button" class="mc2-pill is-btn" style="background:linear-gradient(135deg,#16a34a,#22c55e); border-color:#fef08a; color:#ffffff;" onclick="window.klaimMisiCastleTh3()" title="Misi TH 3 Tercapai! Klik untuk klaim 500.000 Coin">🎁<b>Klaim 500rb 🪙!</b></button>'
+                    : '<button type="button" class="mc2-pill is-btn" style="background:linear-gradient(135deg,#6d28d9,#4c1d95); border-color:#facc15;" onclick="window.tampilkanToastCastle(\'🎯 Misi: Upgrade Town Hall ke Lv.3 untuk klaim 🪙 500.000 Coin! (Saat ini TH \' + ' + cd.thLevel + ' + \'/3)\')" title="Misi Capai TH 3 = 500.000 Coin">🎯<b>TH ' + Math.min(cd.thLevel, 3) + '/3 ➔ 500rb🪙</b></button>')
+                : '') +
         '</div>';
 
-    window.terapkanTransformKameraCastle(!preserveCam);
-    window.ikatWheelPinchCastleViewport();
-    if (window.castleDrawerMode && prevDrawerScroll > 0) {
-        let curBody = document.getElementById("mc2-drawer-scroll-body");
-        if (curBody) curBody.scrollTop = prevDrawerScroll;
+    let hudTRHtml =
+        '<button type="button" class="mc2-admin-btn" style="background:linear-gradient(180deg,#7c3aed,#4c1d95); border-color:#fde047;" onclick="window.bukaModalLeaderboardCastle(false)" title="Leaderboard My Castle">🏆 Rank</button>' +
+        '<button type="button" class="mc2-admin-btn" style="background:linear-gradient(180deg,#d97706,#92400e); border-color:#fde68a;" onclick="window.bukaLogAktivitasCastle()" title="Log Aktivitas Menyerang &amp; Bertahan">📜 Log</button>' +
+        '<button type="button" class="mc2-info-btn" onclick="window.bukaDrawerCastle(\'guide\')" title="Panduan Cara Bermain My Castle">i</button>' +
+        '<button type="button" class="mc2-pill is-photon" onclick="window.bukaDrawerCastle(\'photon_shop\')" title="Foton: ' + curFoton.toLocaleString("id-ID") + ' / ' + maxFoton.toLocaleString("id-ID") + '">' +
+            '<span>☀️<b>' + window.formatRingkasHUDCastle(curFoton) + '</b>/' + window.formatRingkasHUDCastle(maxFoton) + '</span><span class="mc2-atp-plus">+</span>' +
+        '</button>' +
+        '<button type="button" class="mc2-pill is-atp" onclick="window.bukaDrawerCastle(\'topup\')" title="ATP: ' + (Number(cd.atp) || 0).toLocaleString("id-ID") + '">' +
+            '<span>🧬<b>' + window.formatRingkasHUDCastle(Number(cd.atp) || 0) + '</b></span><span class="mc2-atp-plus">+</span>' +
+        '</button>' +
+        (isAdmin ? '<button type="button" class="mc2-admin-btn" onclick="window.bukaPanelAdminTopupATP()" title="Kelola & Tambah ATP">💳 ATP</button>' : '') +
+        '<button type="button" class="mc2-close-btn" onclick="window.tutupModalMyCastle()" title="Kembali ke My World">✕</button>';
+
+    let hudBRHtml =
+        (labLv > 0 ? '<button type="button" class="mc2-tool-fab is-lab" onclick="window.bukaDrawerCastle(\'lab\')">' + (cd.activeResearch ? '<span class="mc2-fab-badge" style="background:#16a34a;">⏳</span>' : '') + '<span style="font-size:22px; line-height:1;">🧪</span><span>Riset</span></button>' : '') +
+        '<button type="button" class="mc2-tool-fab" onclick="window.bukaDrawerCastle(\'army\')"><span class="mc2-fab-badge">' + totalTroops + '</span><span style="font-size:22px; line-height:1;">⛺</span><span>Barak</span></button>' +
+        '<button type="button" class="mc2-tool-fab is-build" onclick="window.bukaDrawerCastle(\'build\')"><span style="font-size:22px; line-height:1;">🔨</span><span>Bangun</span></button>';
+
+    setIfChanged(document.getElementById("mc2-hud-tl-info"), hudTLHtml);
+    setIfChanged(document.getElementById("mc2-hud-top-right"), hudTRHtml);
+    setIfChanged(document.getElementById("mc2-hud-bot-right"), hudBRHtml);
+    setIfChanged(document.getElementById("mc2-action-bar-host"), actionBarHtml);
+
+    // 4. Update Drawer secara parsial (backdrop tidak pernah berkedip)
+    window.perbaruiDrawerCastleTanpaKedip(document.getElementById("mc2-drawer-host"), lb, wd, cd);
+
+    if (!isSameShell || !preserveCam) {
+        window.terapkanTransformKameraCastle(!preserveCam);
     }
 };
 
@@ -4988,7 +5108,7 @@ window.gambarKanvasPerangCastleV10 = function(bt) {
         setTimeout(window.pastikanTombolCastleDiHeaderMyWorld, 900);
         setTimeout(window.sisipkanTombolATPDiModalPengaturanSiswa, 1000);
     });
-    document.addEventListener("click", function() { setTimeout(window.sisipkanTombolATPDiModalPengaturanSiswa, 120); });
+    document.addEventListener("click", function() { if (window.isMyCastleModalOpen) return; setTimeout(window.sisipkanTombolATPDiModalPengaturanSiswa, 120); });
 })();
 
 // =========================================================================
@@ -5296,6 +5416,7 @@ window.sisipkanBannerEventKeRuangLatihan = function() {
         setTimeout(window.sisipkanBannerEventKeRuangLatihan, 800);
     });
     document.addEventListener("click", function() {
+        if (window.isMyCastleModalOpen) return;
         setTimeout(window.sisipkanBannerEventKeRuangLatihan, 160);
     });
     setInterval(function() {

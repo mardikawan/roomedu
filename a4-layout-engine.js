@@ -314,13 +314,8 @@
             if (typeof window.inisialisasiSemuaCanvas === 'function') {
                 window.inisialisasiSemuaCanvas();
             }
-            if (activeWrap && window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
-                let belumRender = Array.from(activeWrap.querySelectorAll('.latex-inline, .math-latex-block')).filter(function(node) {
-                    return !node.querySelector('mjx-container');
-                });
-                if (belumRender.length > 0) {
-                    window.MathJax.typesetPromise(belumRender).catch(function() {});
-                }
+            if (activeWrap && typeof window.renderMathJax === 'function') {
+                window.renderMathJax(activeWrap);
             }
         }, 120);
     };
@@ -1511,17 +1506,21 @@
         setTimeout(window.a4PasangTombolPrintAdmin, 900);
         window.a4JadwalkanRefresh(180);
 
+        let _a4ResizeRaf = null;
         window.addEventListener('resize', function() {
-            window.a4HitungSkalaLayar();
+            if (_a4ResizeRaf) return;
+            _a4ResizeRaf = requestAnimationFrame(function() {
+                _a4ResizeRaf = null;
+                window.a4HitungSkalaLayar();
+            });
+        });
+
+        window.addEventListener('mrd:blocks-updated', function() {
+            if (!_a4Updating) window.a4JadwalkanRefresh(100);
         });
 
         let container = document.getElementById('blocks-container');
         if (container) {
-            let obs = new MutationObserver(function() {
-                if (!_a4Updating) window.a4JadwalkanRefresh(150);
-            });
-            obs.observe(container, { childList: true });
-
             container.addEventListener('input', function(e) {
                 if (e.target && e.target.closest && e.target.closest('.sheet-is-a4')) {
                     window.a4JadwalkanRefresh(260);
@@ -1536,8 +1535,22 @@
             }).observe(threeCol, { attributes: true, attributeFilter: ['class'] });
         }
 
+        let lastBodySig = '';
+        let bacaBodySig = function() {
+            let cl = document.body.classList;
+            return (cl.contains('mode-edit-aktif') ? '1' : '0') +
+                   (cl.contains('force-edit-mode') ? '1' : '0') +
+                   (cl.contains('drawing-mode-active') ? '1' : '0') +
+                   (cl.contains('a4-present-mode-active') ? '1' : '0') +
+                   (cl.contains('dark-mode-active') ? '1' : '0');
+        };
+        lastBodySig = bacaBodySig();
         new MutationObserver(function() {
-            window.a4JadwalkanRefresh(120);
+            let curSig = bacaBodySig();
+            if (curSig !== lastBodySig) {
+                lastBodySig = curSig;
+                window.a4JadwalkanRefresh(120);
+            }
         }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     });
 })();

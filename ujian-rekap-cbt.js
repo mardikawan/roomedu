@@ -29,23 +29,37 @@ window.sanitasiKeyRekapFirebase = window.sanitasiKeyRekapFirebase || function(st
 
 window.ambilObjekRekapKelas = function(kls) {
     if (!kls || !window.adminRekapNilaiData) return {};
-    let safeKls = window.sanitasiKeyRekapFirebase(kls);
+    if (String(kls).indexOf("::SUB::") !== -1) kls = String(kls).split("::SUB::")[0].trim();
+    let daftarCari = [kls];
+    if (typeof window.ambilKonfigKelasGabungan === "function") {
+        let cfg = window.ambilKonfigKelasGabungan(kls);
+        (cfg.subKelas || []).forEach(function(sk) {
+            if (sk && daftarCari.indexOf(sk) === -1) daftarCari.push(sk);
+        });
+    }
+
     let hasil = {};
+    daftarCari.forEach(function(targetK) {
+        let safeTarget = window.sanitasiKeyRekapFirebase(targetK);
+        let sumber = [];
+        if (window.adminRekapNilaiData[targetK]) sumber.push(window.adminRekapNilaiData[targetK]);
+        if (safeTarget !== targetK && window.adminRekapNilaiData[safeTarget]) sumber.push(window.adminRekapNilaiData[safeTarget]);
 
-    let sumber = [];
-    if (window.adminRekapNilaiData[kls]) sumber.push(window.adminRekapNilaiData[kls]);
-    if (safeKls !== kls && window.adminRekapNilaiData[safeKls]) sumber.push(window.adminRekapNilaiData[safeKls]);
+        Object.keys(window.adminRekapNilaiData).forEach(function(kKey) {
+            if (kKey !== targetK && kKey !== safeTarget && window.sanitasiKeyRekapFirebase(kKey).toLowerCase() === safeTarget.toLowerCase()) {
+                sumber.push(window.adminRekapNilaiData[kKey]);
+            }
+        });
 
-    Object.keys(window.adminRekapNilaiData).forEach(function(kKey) {
-        if (kKey !== kls && kKey !== safeKls && window.sanitasiKeyRekapFirebase(kKey).toLowerCase() === safeKls.toLowerCase()) {
-            sumber.push(window.adminRekapNilaiData[kKey]);
-        }
-    });
-
-    sumber.forEach(function(objKls) {
-        Object.keys(objKls || {}).forEach(function(pktKey) {
-            if (!hasil[pktKey]) hasil[pktKey] = {};
-            Object.assign(hasil[pktKey], objKls[pktKey] || {});
+        sumber.forEach(function(objKls) {
+            Object.keys(objKls || {}).forEach(function(pktKey) {
+                let safePkt = window.sanitasiKeyRekapFirebase(pktKey).toLowerCase();
+                let existingKey = Object.keys(hasil).find(function(hk) {
+                    return window.sanitasiKeyRekapFirebase(hk).toLowerCase() === safePkt;
+                }) || pktKey;
+                if (!hasil[existingKey]) hasil[existingKey] = {};
+                Object.assign(hasil[existingKey], objKls[pktKey] || {});
+            });
         });
     });
     return hasil;
@@ -2220,87 +2234,8 @@ document.addEventListener("DOMContentLoaded", function() {
 
 
 /* =========================================================================
-   10. SISTEM FORCE REFRESH GLOBAL & INTEGRITAS DATA ISOLASI
+   10. SISTEM FORCE REFRESH GLOBAL (DIPINDAHKAN KE main.js AGAR AKTIF UNTUK SEMUA SISWA)
    ========================================================================= */
-window.pantauDanEksekusiForceRefresh = function() {
-    let statLogin = sessionStorage.getItem("statusLogin");
-    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
-    
-    // 1. Tombol Khusus Admin (Muncul di Menu Bar Atas)
-    if (statLogin === "admin") {
-        let adminBar = document.getElementById('admin-menu-bar');
-        if (adminBar && !document.getElementById('btn-force-refresh-global')) {
-            let btn = document.createElement('span');
-            btn.id = 'btn-force-refresh-global';
-            btn.innerHTML = '🔄 Refresh Paksa Siswa';
-            btn.title = 'Paksa seluruh HP siswa memuat ulang versi web terbaru saat ini juga.';
-            btn.style.color = '#e74c3c';
-            btn.onclick = function() {
-                if (confirm("🚨 Yakin ingin MEMAKSA seluruh HP siswa me-refresh web ke versi terbaru saat ini juga?\n\nSiswa yang sedang di dalam ruang ujian ketat tidak akan terganggu, namun siswa yang berada di Lobi/Materi akan langsung dimuat ulang.")) {
-                    let newVersion = Date.now();
-                    if (typeof window.tulisDataRestFirebase === "function") {
-                        window.tulisDataRestFirebase("data_guru/" + guru + "/global_app_version", newVersion, "PUT", function() {
-                            localStorage.setItem("local_app_version", newVersion);
-                            alert("✅ Sinyal Force Refresh berhasil dikirim! HP siswa yang sedang aktif akan otomatis termuat ulang dalam maksimal 10 detik.");
-                        });
-                    }
-                }
-            };
-            adminBar.appendChild(btn);
-        }
-    }
-
-    // 2. Listener Khusus Siswa (Cek Sinyal Update) & Pengaman Integritas Akun
-    if (statLogin === "siswa") {
-        // A. Pengaman Integritas Data (Anti Data Tertukar/Saling Menimpa di HP yang sama)
-        let loggedInUser = sessionStorage.getItem("username");
-        let localCacheUser = localStorage.getItem("last_active_user");
-        
-        if (loggedInUser && localCacheUser && loggedInUser !== localCacheUser) {
-            // Ada pergantian akun (login siswa lain), bersihkan cache data sensitif yang rawan tertukar
-            Object.keys(localStorage).forEach(function(k) {
-                if (k.indexOf("cadangan_ujian") > -1 || k.indexOf("pg_personal_growth") > -1) {
-                    localStorage.removeItem(k);
-                }
-            });
-        }
-        if (loggedInUser) localStorage.setItem("last_active_user", loggedInUser);
-
-        // B. Pemantau Sinyal Refresh Paksa dari Guru (Cek Tiap 10 Detik)
-        if (typeof window.bacaDataRestFirebase === "function") {
-            setInterval(function() {
-                // JANGAN paksa refresh jika siswa sedang di tengah ujian ketat agar data ujiannya tidak hilang!
-                if (window.isStrictUjianActive) return;
-                
-                window.bacaDataRestFirebase("data_guru/" + guru + "/global_app_version", function(val) {
-                    let cloudVersion = Number(val) || 0;
-                    let localVersion = Number(localStorage.getItem("local_app_version")) || 0;
-                    
-                    if (cloudVersion > localVersion) {
-                        localStorage.setItem("local_app_version", cloudVersion);
-                        
-                        // Eksekusi Pembersihan Cache Service Worker
-                        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-                            navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
-                        }
-                        if ('caches' in window) {
-                            caches.keys().then(function(names) {
-                                names.forEach(function(name) { caches.delete(name); });
-                            });
-                        }
-                        
-                        // Reload Halaman Paksa (Hard Reload)
-                        setTimeout(function() {
-                            window.location.reload(true);
-                        }, 800);
-                    }
-                }, null, { forceRefresh: true, ttlMs: 0 });
-            }, 10000); 
-        }
-    }
-};
-
-// Pancing jalannya sistem 2.5 detik setelah web termuat sempurna
-document.addEventListener("DOMContentLoaded", function() {
-    setTimeout(window.pantauDanEksekusiForceRefresh, 2500);
-});
+if (typeof window.pantauDanEksekusiForceRefresh !== "function") {
+    window.pantauDanEksekusiForceRefresh = function() {};
+}

@@ -428,6 +428,196 @@
     };
 
     // =========================================================================
+    // 3B. DETEKSI KELAS AKUN SISWA & PEMISAHAN PROGRES WAJIB VS EKSPLORASI
+    // =========================================================================
+    function pbEkstrakTingkatKelas(rawStr) {
+        let u = String(rawStr || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+        if (!u) return '';
+        if (/\b(XII|12)\b/.test(u) || /^XII(?=[A-Z0-9]|$)/.test(u)) return 'XII';
+        if (/\b(XI|11)\b/.test(u) || /^XI(?=[A-Z0-9]|$)/.test(u)) return 'XI';
+        if (/\b(X|10)\b/.test(u) || /^X(?=[A-Z0-9]|$)/.test(u)) return 'X';
+        return '';
+    }
+
+    function pbAmbilKelasSiswaAktif() {
+        let stat = sessionStorage.getItem('statusLogin') || '';
+        if (stat !== 'siswa') return { isSiswa: false, rawKelas: '', tingkat: '' };
+
+        let rawU = String(sessionStorage.getItem('username') || '').trim().toLowerCase();
+        let cleanU = (typeof window.sanitasiKeyRekapFirebase === 'function')
+            ? window.sanitasiKeyRekapFirebase(rawU).toLowerCase()
+            : rawU;
+
+        let cekSumber = function(obj) {
+            if (!obj || typeof obj !== 'object') return '';
+            let rec = obj[rawU] || obj[cleanU];
+            if (!rec) {
+                let k = Object.keys(obj).find(function(key) {
+                    return key.toLowerCase() === rawU || key.toLowerCase() === cleanU;
+                });
+                if (k) rec = obj[k];
+            }
+            return (rec && rec.kelas) ? String(rec.kelas).trim() : '';
+        };
+
+        let rawKelas = cekSumber(window.akunSiswaData)
+            || cekSumber(window.leaderboardSiswaData)
+            || String(sessionStorage.getItem('kelasSiswa') || '').trim();
+
+        if (!rawKelas && window.adminData && typeof window.adminData === 'object') {
+            let recAkun = (window.akunSiswaData && (window.akunSiswaData[rawU] || window.akunSiswaData[cleanU])) || null;
+            let namaCari = (recAkun && recAkun.namaLengkap) ? String(recAkun.namaLengkap).trim().toLowerCase() : '';
+            if (namaCari) {
+                Object.keys(window.adminData).some(function(klsName) {
+                    let arr = window.adminData[klsName];
+                    if (Array.isArray(arr) && arr.some(function(nm) { return String(nm || '').trim().toLowerCase() === namaCari; })) {
+                        rawKelas = String(klsName).trim();
+                        return true;
+                    }
+                    return false;
+                });
+            }
+        }
+
+        let cacheKlsKey = 'pb_kelas_cache_' + pbGetGuru() + '_' + (cleanU || rawU);
+        if (rawKelas) {
+            try { sessionStorage.setItem(cacheKlsKey, rawKelas); } catch (e) {}
+        } else {
+            try { rawKelas = sessionStorage.getItem(cacheKlsKey) || ''; } catch (e) {}
+        }
+
+        if (!rawKelas || /^umum$/i.test(rawKelas)) {
+            return { isSiswa: true, rawKelas: rawKelas, tingkat: '' };
+        }
+
+        return {
+            isSiswa: true,
+            rawKelas: rawKelas,
+            tingkat: pbEkstrakTingkatKelas(rawKelas)
+        };
+    }
+
+    function pbApakahRootPengayaan(judul) {
+        return /\b(OLIMPIADE|OSN|TKA|UTBK|SNBT|EKSKUL|EKSTRAKURIKULER)\b/i.test(String(judul || ''));
+    }
+
+    function pbAnalisisKewajibanKelas(tree) {
+        let infoSiswa = pbAmbilKelasSiswaAktif();
+        let allEntries = (tree || []).map(function(node, idx) {
+            return { node: node, idx: idx };
+        });
+
+        let totalSemua = 0, doneSemua = 0;
+        allEntries.forEach(function(it) {
+            let st = pbHitungStatNode(it.node);
+            totalSemua += st.total;
+            doneSemua += st.done;
+        });
+
+        if (!infoSiswa.isSiswa || !infoSiswa.tingkat) {
+            return {
+                hasFilter: false,
+                infoSiswa: infoSiswa,
+                label: 'Semua Kelas',
+                wajibEntries: allEntries,
+                opsionalEntries: [],
+                wajibSlugs: new Set(allEntries.map(function(it) { return it.node.slug; })),
+                total: totalSemua,
+                done: doneSemua,
+                pct: totalSemua > 0 ? Math.round((doneSemua / totalSemua) * 100) : 0,
+                extraDone: 0,
+                extraTotal: 0
+            };
+        }
+
+        let targetTingkat = infoSiswa.tingkat;
+        let defaultMapel = pbDeteksiMapelDefault().toLowerCase();
+
+        let cocokTingkat = allEntries.filter(function(it) {
+            let t = it.node.title || '';
+            if (pbApakahRootPengayaan(t)) return false;
+            return pbEkstrakTingkatKelas(t) === targetTingkat;
+        });
+
+        let wajibEntries = cocokTingkat;
+        if (cocokTingkat.length > 1) {
+            let spesifikUtama = cocokTingkat.filter(function(it) {
+                let bersih = String(it.node.title || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+                let hanyaKelas = (bersih === ('KELAS ' + targetTingkat) || bersih === targetTingkat);
+                let adaMapelUtama = defaultMapel && String(it.node.title || '').toLowerCase().indexOf(defaultMapel) !== -1;
+                return hanyaKelas || adaMapelUtama;
+            });
+            if (spesifikUtama.length > 0) wajibEntries = spesifikUtama;
+        }
+
+        if (wajibEntries.length === 0) {
+            return {
+                hasFilter: false,
+                infoSiswa: infoSiswa,
+                label: 'Semua Kelas',
+                wajibEntries: allEntries,
+                opsionalEntries: [],
+                wajibSlugs: new Set(allEntries.map(function(it) { return it.node.slug; })),
+                total: totalSemua,
+                done: doneSemua,
+                pct: totalSemua > 0 ? Math.round((doneSemua / totalSemua) * 100) : 0,
+                extraDone: 0,
+                extraTotal: 0
+            };
+        }
+
+        let wajibIdxSet = new Set(wajibEntries.map(function(it) { return it.idx; }));
+        let opsionalEntries = allEntries.filter(function(it) { return !wajibIdxSet.has(it.idx); });
+
+        let wajibTotal = 0, wajibDone = 0, extraTotal = 0, extraDone = 0;
+
+        wajibEntries.forEach(function(it) {
+            let kids = it.node.children || [];
+            if (kids.length > 1 && defaultMapel) {
+                let mapelUtama = kids.filter(function(m) {
+                    return String(m.title || '').toLowerCase().indexOf(defaultMapel) !== -1;
+                });
+                if (mapelUtama.length > 0 && mapelUtama.length < kids.length) {
+                    kids.forEach(function(m) {
+                        let stM = pbHitungStatNode(m);
+                        if (mapelUtama.indexOf(m) !== -1) {
+                            wajibTotal += stM.total;
+                            wajibDone += stM.done;
+                        } else {
+                            extraTotal += stM.total;
+                            extraDone += stM.done;
+                        }
+                    });
+                    return;
+                }
+            }
+            let st = pbHitungStatNode(it.node);
+            wajibTotal += st.total;
+            wajibDone += st.done;
+        });
+
+        opsionalEntries.forEach(function(it) {
+            let st = pbHitungStatNode(it.node);
+            extraTotal += st.total;
+            extraDone += st.done;
+        });
+
+        return {
+            hasFilter: true,
+            infoSiswa: infoSiswa,
+            label: 'Kelas ' + targetTingkat,
+            wajibEntries: wajibEntries,
+            opsionalEntries: opsionalEntries,
+            wajibSlugs: new Set(wajibEntries.map(function(it) { return it.node.slug; })),
+            total: wajibTotal,
+            done: wajibDone,
+            pct: wajibTotal > 0 ? Math.round((wajibDone / wajibTotal) * 100) : 0,
+            extraDone: extraDone,
+            extraTotal: extraTotal
+        };
+    }
+
+    // =========================================================================
     // 4. HAPUS KOLOM KIRI & KANAN HOME + PASANG BANNER DI ATAS BLOK UTAMA HOME
     // =========================================================================
     window.pbBersihkanKolomSampingHome = function() {
@@ -505,15 +695,29 @@
         if (!pill && !sub) return;
 
         let tree = window.pbBangunPohonKurikulum();
-        let total = 0, done = 0;
-        tree.forEach(function(k) {
-            let st = pbHitungStatNode(k);
-            total += st.total;
-            done += st.done;
-        });
+        let wajib = pbAnalisisKewajibanKelas(tree);
+        let total = wajib.total;
+        let done = wajib.done;
+        let pct = wajib.pct;
+
+        if (wajib.hasFilter) {
+            if (total > 0 && done > 0) {
+                if (pill) pill.innerText = '✅ ' + done + '/' + total + ' TP ' + wajib.label + ' (' + pct + '%)';
+                if (sub) {
+                    sub.innerText = 'Target wajib ' + wajib.label + ' — sudah ' + done + ' dari ' + total + ' TP selesai!'
+                        + (wajib.extraDone > 0 ? (' (+' + wajib.extraDone + ' TP eksplorasi)') : '');
+                }
+            } else if (total > 0) {
+                if (pill) pill.innerText = 'Mulai ' + wajib.label + ' (' + total + ' TP) ➔';
+                if (sub) {
+                    sub.innerText = 'Target wajib ' + wajib.label + ': selesaikan ' + total + ' TP!'
+                        + (wajib.extraDone > 0 ? (' (Eksplorasi: ' + wajib.extraDone + ' TP selesai)') : ' Kelas & mapel lain tetap bebas dikerjakan.');
+                }
+            }
+            return;
+        }
 
         if (total > 0 && done > 0) {
-            let pct = Math.round((done / total) * 100);
             if (pill) pill.innerText = '✅ ' + done + '/' + total + ' TP (' + pct + '%)';
             if (sub) sub.innerText = 'Lanjutkan petualangan belajarmu — sudah ' + done + ' dari ' + total + ' TP selesai!';
         } else if (total > 0) {
@@ -863,23 +1067,43 @@
         if (!ov) return;
 
         let tree = window.pbBangunPohonKurikulum();
+        let wajib = pbAnalisisKewajibanKelas(tree);
         let activeNode = pbAmbilNodeAktifDariStack(tree);
         let depth = window.PB_STATE.pathStack.length;
 
+        let rootStep = window.PB_STATE.pathStack[0] || null;
+        let sedangDiLuarWajib = Boolean(
+            wajib.hasFilter &&
+            depth >= 1 &&
+            rootStep &&
+            !wajib.wajibSlugs.has(rootStep.slug)
+        );
+
         let statAktif = { total: 0, done: 0, pct: 0 };
+        let labelProgres = 'Progres Tuntas';
+        let catatanEkstra = '';
+
         if (activeNode) {
             statAktif = pbHitungStatNode(activeNode);
+            if (sedangDiLuarWajib) {
+                labelProgres = '✨ Eksplorasi (Di Luar Target Wajib)';
+            } else if (wajib.hasFilter) {
+                labelProgres = '🎯 Progres Wajib (' + wajib.label + ')';
+            }
+        } else if (wajib.hasFilter) {
+            statAktif = { total: wajib.total, done: wajib.done, pct: wajib.pct };
+            labelProgres = '🎯 Progres Wajib (' + wajib.label + ')';
+            if (wajib.extraDone > 0) {
+                catatanEkstra = '<div class="pb-stat-extra">✨ Eksplorasi kelas/mapel lain: +' + wajib.extraDone + ' TP selesai (di luar target wajib)</div>';
+            }
         } else {
-            tree.forEach(function(k) {
-                let s = pbHitungStatNode(k);
-                statAktif.total += s.total;
-                statAktif.done += s.done;
-            });
-            statAktif.pct = statAktif.total > 0 ? Math.round((statAktif.done / statAktif.total) * 100) : 0;
+            statAktif = { total: wajib.total, done: wajib.done, pct: wajib.pct };
         }
 
-        let judulTahap = 'Pilih Kelas Belajarmu';
-        let subTahap = 'Mulai dari pilih kelas, lanjut ke mapel, bab, sub bab, hingga kartu TP terkecil.';
+        let judulTahap = wajib.hasFilter ? ('Petualangan Belajar ' + wajib.label) : 'Pilih Kelas Belajarmu';
+        let subTahap = wajib.hasFilter
+            ? ('Target wajibmu adalah ' + wajib.total + ' TP di ' + wajib.label + '. Kartu kelas & mapel lain tetap tersedia sebagai eksplorasi tambahan.')
+            : 'Mulai dari pilih kelas, lanjut ke mapel, bab, sub bab, hingga kartu TP terkecil.';
         if (depth === 1) {
             judulTahap = 'Pilih Mata Pelajaran';
             subTahap = 'Pilih mata pelajaran di ' + (activeNode ? activeNode.title : '') + ' untuk membuka daftar Bab.';
@@ -909,7 +1133,7 @@
         });
 
         let userInfo = sessionStorage.getItem('statusLogin') === 'siswa'
-            ? ('👤 ' + pbEsc(sessionStorage.getItem('username') || 'Siswa'))
+            ? ('👤 ' + pbEsc(sessionStorage.getItem('username') || 'Siswa') + (wajib.infoSiswa.rawKelas ? (' • ' + pbEsc(wajib.infoSiswa.rawKelas)) : ''))
             : (sessionStorage.getItem('statusLogin') === 'admin' ? '👨‍🏫 Mode Guru' : '👤 Mode Tamu (Progres lokal)');
 
         ov.innerHTML =
@@ -933,12 +1157,13 @@
                         '<p class="pb-hero-sub">' + pbEsc(subTahap) + '</p>' +
                     '</div>' +
                     '<div class="pb-hero-right">' +
-                        '<div class="pb-stat-card">' +
+                        '<div class="pb-stat-card' + (sedangDiLuarWajib ? ' is-optional' : '') + '">' +
                             '<div class="pb-stat-row">' +
-                                '<span>Progres Tuntas</span>' +
+                                '<span>' + pbEsc(labelProgres) + '</span>' +
                                 '<strong>' + statAktif.done + ' / ' + statAktif.total + ' TP (' + statAktif.pct + '%)</strong>' +
                             '</div>' +
                             '<div class="pb-prog-track"><div class="pb-prog-fill" style="width:' + statAktif.pct + '%;"></div></div>' +
+                            catatanEkstra +
                         '</div>' +
                         '<input type="search" id="pb-search-input" class="pb-search-inp" value="' + pbEsc(window.PB_STATE.searchQuery) + '" placeholder="🔍 Cari bab, sub bab, atau kode TP (mis. 4.1)..." oninput="window.pbCariKartu(this.value)">' +
                     '</div>' +
@@ -986,16 +1211,31 @@
                 body.innerHTML = '<div class="pb-empty">⏳ Memuat struktur Kelas &amp; Materi dari Pages...</div>';
                 return;
             }
-            let cards = tree.map(function(kNode, idx) {
+
+            let wajib = pbAnalisisKewajibanKelas(tree);
+            let bangunKartuKelas = function(entry, statusBadge) {
+                let kNode = entry.node;
+                let idx = entry.idx;
                 let st = pbHitungStatNode(kNode);
                 let jmlMapel = kNode.children.length;
                 let jmlBab = kNode.children.reduce(function(sum, m) { return sum + (m.children ? m.children.length : 0); }, 0);
                 let isDone = (st.total > 0 && st.done === st.total);
+                let isOpsional = (statusBadge === 'opsional');
 
-                return '<button type="button" class="pb-card pb-card-kelas' + (isDone ? ' is-complete' : '') + '" onclick="window.pbPilihNodeByPath(\'kelas\', ' + idx + ')">' +
+                let badgeHtml = '';
+                if (statusBadge === 'wajib') {
+                    badgeHtml = '<span class="pb-scope-pill is-wajib">🎯 Wajib</span>';
+                } else if (isOpsional) {
+                    badgeHtml = '<span class="pb-scope-pill is-opsional">✨ Eksplorasi</span>';
+                }
+
+                return '<button type="button" class="pb-card pb-card-kelas' + (isDone ? ' is-complete' : '') + (statusBadge === 'wajib' ? ' is-wajib-card' : '') + (isOpsional ? ' is-opsional-card' : '') + '" onclick="window.pbPilihNodeByPath(\'kelas\', ' + idx + ')">' +
                     '<div class="pb-card-banner" style="background:' + kNode.visual.grad + ';">' +
                         '<span class="pb-card-ico">' + kNode.visual.ico + '</span>' +
-                        (isDone ? '<span class="pb-done-ribbon">✅ Tuntas</span>' : '<span class="pb-pct-ribbon">' + st.pct + '%</span>') +
+                        '<div class="pb-banner-ribbons">' +
+                            badgeHtml +
+                            (isDone ? '<span class="pb-done-ribbon">✅ Tuntas</span>' : '<span class="pb-pct-ribbon">' + st.pct + '%</span>') +
+                        '</div>' +
                     '</div>' +
                     '<div class="pb-card-body">' +
                         '<div class="pb-card-title">' + pbEsc(kNode.title) + '</div>' +
@@ -1007,8 +1247,33 @@
                         '</div>' +
                     '</div>' +
                 '</button>';
-            }).join('');
+            };
 
+            if (wajib.hasFilter) {
+                let htmlKelas =
+                    '<div class="pb-section-hdr">' +
+                        '<span>🎯 Kewajiban Belajarmu — ' + pbEsc(wajib.label) + ' (' + wajib.done + '/' + wajib.total + ' TP • ' + wajib.pct + '%)</span>' +
+                    '</div>' +
+                    '<div class="pb-grid pb-grid-kelas">' +
+                        wajib.wajibEntries.map(function(e) { return bangunKartuKelas(e, 'wajib'); }).join('') +
+                    '</div>';
+
+                if (wajib.opsionalEntries.length > 0) {
+                    htmlKelas +=
+                        '<div class="pb-section-hdr" style="margin-top:24px;">' +
+                            '<span>✨ Kelas &amp; Mapel Lain (Opsional — Di Luar Target Wajib)</span>' +
+                            (wajib.extraDone > 0 ? '<span class="pb-pct-badge">Eksplorasi: ' + wajib.extraDone + ' TP selesai</span>' : '') +
+                        '</div>' +
+                        '<div class="pb-grid pb-grid-kelas">' +
+                            wajib.opsionalEntries.map(function(e) { return bangunKartuKelas(e, 'opsional'); }).join('') +
+                        '</div>';
+                }
+
+                body.innerHTML = htmlKelas;
+                return;
+            }
+
+            let cards = wajib.wajibEntries.map(function(e) { return bangunKartuKelas(e, ''); }).join('');
             body.innerHTML = '<div class="pb-grid pb-grid-kelas">' + cards + '</div>';
             return;
         }
@@ -1462,7 +1727,7 @@
                 window.pbPasangStripKembaliMateri();
                 if (!wasCompleted && nowCompleted) {
                     let lbl = tp.isFallback ? tp.subTitle : ('TP ' + tp.kode);
-                    pbToast('🎉 ' + lbl + ' Selesai! (Baca tuntas' + (quizEval.hasQuiz ? ' & Kuis ' + bestQuizScore : '') + ')', '#15803d');
+                    // pbToast('🎉 ' + lbl + ' Selesai! (Baca tuntas' + (quizEval.hasQuiz ? ' & Kuis ' + bestQuizScore : '') + ')', '#15803d');
                     if (sessionStorage.getItem('statusLogin') === 'siswa' && typeof window.catatRiwayatAktivitasSiswa === 'function') {
                         try {
                             window.catatRiwayatAktivitasSiswa('materi', 'Petualangan ' + lbl, tp.teks || 'Selesai dipelajari');
@@ -1621,7 +1886,19 @@
             '.pb-admin-toggle-chk:hover { background: #0b3954; color: #ffffff; }' +
             '.pb-empty { text-align: center; padding: 40px 18px; color: #64748b; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 14px; font-size: 13.5px; font-weight: 600; }' +
 
+            '.pb-stat-extra { font-size: 10.5px; font-weight: 700; color: #0369a1; margin-top: 5px; }' +
+            '.pb-stat-card.is-optional { border-color: #c4b5fd; background: #faf5ff; }' +
+            '.pb-banner-ribbons { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }' +
+            '.pb-scope-pill { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }' +
+            '.pb-scope-pill.is-wajib { background: #facc15; color: #0b3954; box-shadow: 0 2px 6px rgba(0,0,0,0.18); }' +
+            '.pb-scope-pill.is-opsional { background: rgba(15,23,42,0.45); color: #f8fafc; border: 1px solid rgba(255,255,255,0.35); }' +
+            '.pb-card.is-wajib-card { border-color: #0284c7; box-shadow: 0 6px 20px rgba(2,132,199,0.16); }' +
+            '.pb-card.is-opsional-card { opacity: 0.94; }' +
+            '.pb-card.is-opsional-card:hover { opacity: 1; }' +
+
             'body.dark-mode-active .pb-overlay { background: #0f172a; }' +
+            'body.dark-mode-active .pb-stat-extra { color: #7dd3fc; }' +
+            'body.dark-mode-active .pb-stat-card.is-optional { background: #1e1b4b; border-color: #6d28d9; }' +
             'body.dark-mode-active .pb-hero { background: linear-gradient(135deg, #0f172a, #1e293b); border-bottom-color: #334155; }' +
             'body.dark-mode-active .pb-hero-title, body.dark-mode-active .pb-section-hdr, body.dark-mode-active .pb-card-title, body.dark-mode-active .pb-tp-text { color: #f8fafc; }' +
             'body.dark-mode-active .pb-hero-sub, body.dark-mode-active .pb-card-meta, body.dark-mode-active .pb-card-foot { color: #94a3b8; }' +
@@ -1703,6 +1980,16 @@
                 return res;
             };
             window.renderBlocks._pbHomeHooked = true;
+        }
+        if (typeof window.perbaruiUIHeaderProfilSiswa === 'function' && !window.perbaruiUIHeaderProfilSiswa._pbProfileHooked) {
+            let origProfilUI = window.perbaruiUIHeaderProfilSiswa;
+            window.perbaruiUIHeaderProfilSiswa = function() {
+                let res = origProfilUI.apply(this, arguments);
+                window.pbPerbaruiRingkasanTombolHome();
+                if (window.PB_STATE.open) window.pbRenderKontenOverlay();
+                return res;
+            };
+            window.perbaruiUIHeaderProfilSiswa._pbProfileHooked = true;
         }
 
         window.addEventListener('popstate', function() {

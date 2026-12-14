@@ -516,7 +516,7 @@ window.bacaDataRestFirebase('sistem_utama/daftar_akun_guru', function(data) {
     if (typeof window.renderDaftarAkunGuru === "function") {
         window.renderDaftarAkunGuru();
     }
-});
+}, null, { ttlMs: 1800000 });
 
 window.simpanDaftarAkunGuruKeDB = function() {
     if (sessionStorage.getItem("statusLogin") !== "admin" || sessionStorage.getItem("username") !== "mahardika") return;
@@ -537,20 +537,22 @@ window.simpanDaftarAkunGuruKeDB = function() {
    PENGAMBILAN DATA (READ) VIA REST API (0 KUOTA KONEKSI)
    ========================================= */
 
-// 1. Tarik Pengaturan Tema via REST API (Cache 15 Menit)
+// 1. Tarik Pengaturan Tema via REST API (Cache 30 Menit + Sinkron Logo & localStorage)
 window.bacaDataRestFirebase(basePath + '/theme_settings', function(t) {
     let webTitleEl = document.getElementById('web-title');
-    let headerWrap = document.querySelector('.header-wrapper');
     if (t) {
-        document.documentElement.style.setProperty('--primary-bg', t.bgColor || '#0b3954'); 
-        document.documentElement.style.setProperty('--main-font', t.fontFamily || "'Quicksand', sans-serif"); 
-        if(webTitleEl) webTitleEl.innerText = t.webTitle || (guruAktif === "mahardika" ? "Mahardika" : "Ruang Belajar " + guruAktif.toUpperCase()); 
-        let pad = t.headerPad || '20';
-        if(headerWrap) headerWrap.style.padding = pad + 'px 20px';
-    } else {
-        if(webTitleEl) webTitleEl.innerText = (guruAktif === "mahardika" ? "Mahardika" : "Ruang Belajar " + guruAktif.toUpperCase());
+        if (webTitleEl) webTitleEl.innerText = t.webTitle || (guruAktif === "mahardika" ? "Mardikawan" : "Ruang Belajar " + guruAktif.toUpperCase());
+        if (typeof window.terapkanTemaGlobal === 'function') {
+            window.terapkanTemaGlobal(t);
+        } else {
+            document.documentElement.style.setProperty('--primary-bg', t.bgColor || '#060608');
+            document.documentElement.style.setProperty('--main-font', t.fontFamily || "'Quicksand', sans-serif");
+        }
+        try { localStorage.setItem('pref_theme_mahardika', JSON.stringify(t)); } catch (e) {}
+    } else if (webTitleEl) {
+        webTitleEl.innerText = (guruAktif === "mahardika" ? "Mardikawan" : "Ruang Belajar " + guruAktif.toUpperCase());
     }
-}, null, { ttlMs: 900000 });
+}, null, { ttlMs: 1800000 });
 
 /* =========================================
    TARIK & SIMPAN DATA CATATAN GURU & KELAS (KHUSUS ADMIN)
@@ -1085,12 +1087,14 @@ window.simpanJadwalKalenderKeDB = function() {
     });
 };
 
-window.bacaDataRestFirebase(basePath + '/admin_ledger_meta', function(val) {
-    window.adminLedgerMetaData = val || {};
-    if (typeof window.renderLedgerSiswa === "function" && document.getElementById('modal-administrasi') && document.getElementById('modal-administrasi').style.display === 'flex') {
-        window.renderLedgerSiswa();
-    }
-});
+if (sessionStorage.getItem("statusLogin") === "admin") {
+    window.bacaDataRestFirebase(basePath + '/admin_ledger_meta', function(val) {
+        window.adminLedgerMetaData = val || {};
+        if (typeof window.renderLedgerSiswa === "function" && document.getElementById('modal-administrasi') && document.getElementById('modal-administrasi').style.display === 'flex') {
+            window.renderLedgerSiswa();
+        }
+    });
+}
 
 window.simpanLedgerMetaKeDB = function() {
     if (sessionStorage.getItem("statusLogin") !== "admin") return;
@@ -1103,6 +1107,33 @@ window.simpanLedgerMetaKeDB = function() {
     });
 };
 
+window.adminKelasGabunganData = window.adminKelasGabunganData || {};
+let cacheKelasGabunganKey = 'cache_kelas_gabungan_' + guruAktif;
+try {
+    let rawKG = localStorage.getItem(cacheKelasGabunganKey);
+    if (rawKG) window.adminKelasGabunganData = JSON.parse(rawKG) || {};
+} catch (e) {}
+
+if (sessionStorage.getItem("statusLogin") === "admin") {
+    window.bacaDataRestFirebase(basePath + '/admin_kelas_gabungan', function(val) {
+        window.adminKelasGabunganData = (val && typeof val === "object") ? val : {};
+        try { localStorage.setItem(cacheKelasGabunganKey, JSON.stringify(window.adminKelasGabunganData)); } catch (e) {}
+        if (document.getElementById('modal-administrasi') && document.getElementById('modal-administrasi').style.display === 'flex') {
+            if (typeof window.renderAdminData === "function") window.renderAdminData();
+            if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
+        }
+    }, null, { ttlMs: 30000 });
+}
+
+window.simpanKelasGabunganKeDB = function() {
+    if (sessionStorage.getItem("statusLogin") !== "admin") return;
+    let payload = window.adminKelasGabunganData || {};
+    try { localStorage.setItem(cacheKelasGabunganKey, JSON.stringify(payload)); } catch (e) {}
+    window.tulisDataRestFirebase(basePath + '/admin_kelas_gabungan', payload, "PUT", function() {
+        if (typeof window.showSaveToast === "function") window.showSaveToast();
+    });
+};
+
 // FUNGSI SANITASI & PENCOCOKAN KUNCI REKAP NILAI / LEDGER SATU PINTU
 window.sanitasiKeyRekapFirebase = function(teks) {
     return String(teks || "").replace(/[\.\#\x24\[\]\/]/g, "").trim();
@@ -1110,9 +1141,39 @@ window.sanitasiKeyRekapFirebase = function(teks) {
 
 window.ambilObjekRekapKelas = function(namaKelas) {
     if (!window.adminRekapNilaiData || !namaKelas) return {};
-    if (window.adminRekapNilaiData[namaKelas]) return window.adminRekapNilaiData[namaKelas];
-    let safeKls = window.sanitasiKeyRekapFirebase(namaKelas);
-    return window.adminRekapNilaiData[safeKls] || {};
+    if (String(namaKelas).indexOf("::SUB::") !== -1) namaKelas = String(namaKelas).split("::SUB::")[0].trim();
+    let daftarCari = [namaKelas];
+    if (typeof window.ambilKonfigKelasGabungan === "function") {
+        let cfg = window.ambilKonfigKelasGabungan(namaKelas);
+        (cfg.subKelas || []).forEach(function(sk) {
+            if (sk && daftarCari.indexOf(sk) === -1) daftarCari.push(sk);
+        });
+    }
+
+    let hasil = {};
+    daftarCari.forEach(function(targetK) {
+        let safeTarget = window.sanitasiKeyRekapFirebase(targetK);
+        let kandidat = [];
+        if (window.adminRekapNilaiData[targetK]) kandidat.push(window.adminRekapNilaiData[targetK]);
+        if (safeTarget !== targetK && window.adminRekapNilaiData[safeTarget]) kandidat.push(window.adminRekapNilaiData[safeTarget]);
+        Object.keys(window.adminRekapNilaiData).forEach(function(kKey) {
+            if (kKey !== targetK && kKey !== safeTarget && window.sanitasiKeyRekapFirebase(kKey).toLowerCase() === safeTarget.toLowerCase()) {
+                kandidat.push(window.adminRekapNilaiData[kKey]);
+            }
+        });
+
+        kandidat.forEach(function(objKls) {
+            Object.keys(objKls || {}).forEach(function(pktKey) {
+                let safePkt = window.sanitasiKeyRekapFirebase(pktKey).toLowerCase();
+                let existingKey = Object.keys(hasil).find(function(hk) {
+                    return window.sanitasiKeyRekapFirebase(hk).toLowerCase() === safePkt;
+                }) || pktKey;
+                if (!hasil[existingKey]) hasil[existingKey] = {};
+                Object.assign(hasil[existingKey], objKls[pktKey] || {});
+            });
+        });
+    });
+    return hasil;
 };
 
 window.ambilObjekRekapPaket = function(namaKelas, namaPaket) {
@@ -1141,58 +1202,93 @@ window.ambilDataSiswaDiObjekRekap = function(objRekapPaket, namaSiswa) {
     return null;
 };
 
-window.simpanRekapNilaiPenuhKeDB = function() {
+window.simpanRekapNilaiPenuhKeDB = function(onSuccess, onError) {
     if (sessionStorage.getItem("statusLogin") !== "admin") return;
     let rawRekap = window.adminRekapNilaiData || {};
-    let updates = {};
+    let cleanPayload = {};
 
     Object.keys(rawRekap).forEach(function(kls) {
         let safeKls = window.sanitasiKeyRekapFirebase(kls);
         if (!safeKls) return;
-        
         let paketMap = rawRekap[kls] || {};
         Object.keys(paketMap).forEach(function(pkt) {
             let safePkt = window.sanitasiKeyRekapFirebase(pkt);
             if (!safePkt) return;
-            
             let siswaMap = paketMap[pkt] || {};
             Object.keys(siswaMap).forEach(function(nama) {
                 let safeNama = window.sanitasiKeyRekapFirebase(nama);
-                if (!safeNama) return;
+                if (!safeNama || !siswaMap[nama]) return;
                 let item = Object.assign({}, siswaMap[nama]);
                 if (!item.namaAsli) item.namaAsli = nama;
                 if (!item.kelasAsli) item.kelasAsli = kls;
                 if (!item.paketAsli) item.paketAsli = pkt;
-                
-                updates[safeKls + '/' + safePkt + '/' + safeNama] = item;
+                if (!cleanPayload[safeKls]) cleanPayload[safeKls] = {};
+                if (!cleanPayload[safeKls][safePkt]) cleanPayload[safeKls][safePkt] = {};
+                cleanPayload[safeKls][safePkt][safeNama] = item;
             });
         });
     });
 
-    window.mulaiOperasiTulisDB();
-    update(ref(db, basePath + '/admin_rekap_nilai'), updates).then(function() {
-        window.selesaiOperasiTulisDB();
+    if (Object.keys(cleanPayload).length === 0) {
+        if (onSuccess) onSuccess();
+        return;
+    }
+
+    window.tulisDataRestFirebase(basePath + '/admin_rekap_nilai', cleanPayload, "PATCH", function() {
+        if (typeof window.hapusCachePathDB === "function") window.hapusCachePathDB(basePath + '/admin_rekap_nilai');
         if (typeof window.showSaveToast === "function") window.showSaveToast();
-    }).catch(function(err) {
-        window.selesaiOperasiTulisDB();
+        if (onSuccess) onSuccess();
+    }, function(err) {
         console.error("Gagal memperbarui Rekap Nilai ke DB:", err);
+        if (onError) onError(err);
     });
 };
 
-// 4B. Tarik Data Kelas & Siswa (Cache 10 Menit untuk Non-Admin)
+// 4B. Tarik Data Kelas & Siswa (Cache localStorage 1 Jam untuk Non-Admin -> Hemat Kuota Startup)
 window.adminDataLoaded = false;
+let adminDataCacheKey = 'cache_admin_data_' + guruAktif;
+let adminDataTimeKey = adminDataCacheKey + '_time';
+
 window.muatAdminDataRest = function(forceRefresh) {
     let isAdm = (sessionStorage.getItem("statusLogin") === "admin");
+
+    if (!isAdm && !forceRefresh) {
+        try {
+            let rawAdm = localStorage.getItem(adminDataCacheKey);
+            let tsAdm = parseInt(localStorage.getItem(adminDataTimeKey) || "0", 10);
+            if (rawAdm && (Date.now() - tsAdm < 3600000)) {
+                window.adminData = JSON.parse(rawAdm);
+                window.adminDataLoaded = true;
+                return;
+            }
+        } catch (e) {}
+    }
+
     window.bacaDataRestFirebase(basePath + '/admin_data', function(val) {
         window.adminDataLoaded = true;
         window.adminData = val || {};
+        try {
+            localStorage.setItem(adminDataCacheKey, JSON.stringify(window.adminData));
+            localStorage.setItem(adminDataTimeKey, String(Date.now()));
+        } catch (e) {}
         if (isAdm && typeof window.sinkronkanAkunSiswaDariAdminData === "function") window.sinkronkanAkunSiswaDariAdminData();
         if (typeof window.renderAdminData === "function" && document.getElementById('modal-administrasi') && document.getElementById('modal-administrasi').style.display === 'flex') {
             window.renderAdminData();
         }
-    }, null, { ttlMs: isAdm ? 0 : 600000, forceRefresh: Boolean(forceRefresh) });
+    }, null, { ttlMs: isAdm ? 0 : 1800000, forceRefresh: Boolean(forceRefresh) });
 };
-window.muatAdminDataRest(false);
+
+if (sessionStorage.getItem("statusLogin") === "admin") {
+    window.muatAdminDataRest(false);
+} else {
+    try {
+        let rawAdmInit = localStorage.getItem(adminDataCacheKey);
+        if (rawAdmInit) {
+            window.adminData = JSON.parse(rawAdmInit);
+            window.adminDataLoaded = true;
+        }
+    } catch (e) {}
+}
 
 // ISOLASI AKUN SISWA: Siswa yang sudah login cukup tarik 1 datanya sendiri (< 1 KB)!
 window.akunSiswaLoaded = false;
@@ -1325,13 +1421,18 @@ window.tarikDataRinganBerkalaRest(null, false);
 
 document.addEventListener('click', function(e) {
     if (e.target.closest('#btn-header-leaderboard, [onclick*="bukaModalLeaderboard"], [onclick*="bukaModalPerkembanganSiswa"]')) {
+        if (!window.adminDataLoaded) window.muatAdminDataRest(false);
         window.muatLeaderboardPenuhSekali(null, false);
+    }
+    if (e.target.closest('#tab-auth-register, #btn-login-utama')) {
+        window.muatAdminDataRest(false);
     }
     if (e.target.closest('#tab-auth-register')) {
         window.muatDataAkunSiswaSekali(true);
     }
     // HANYA force refresh Ujian Aktif saat siswa mengklik tombol Gerbang Ujian (Tidak membebani notifikasi & leaderboard)
     if (e.target.closest('[onclick*="bukaModalMasukUjianSiswa"], [onclick*="modal-enter-ujian"]')) {
+        window.muatAdminDataRest(false);
         window.tarikDataRinganBerkalaRest(null, true);
     }
 }, true);
@@ -1806,7 +1907,14 @@ window.simpanKeDB = function(slugTujuan) {
             rightBlocksObj: payloadRight
         }));
     } catch (cacheError) {
-        sessionStorage.clear();
+        // Hapus HANYA cache room & rest lama (JANGAN sessionStorage.clear() agar sesi login Admin tidak terhapus!)
+        try {
+            Object.keys(sessionStorage).forEach(function(k) {
+                if (k.indexOf('cache_room_') === 0 || k.indexOf('rest_ttl_') === 0 || k.indexOf('rest_shallow_') === 0) {
+                    sessionStorage.removeItem(k);
+                }
+            });
+        } catch (e2) {}
     }
 
     let st = document.getElementById('save-status-bar');
@@ -1903,16 +2011,12 @@ window.simpanDataAfektifKeDB = function() {
         });
         window.adminAfektifData = Object.values(mapGabung);
 
-        window.pastikanAuthFirebaseSiswaAktif(function() {
-            set(ref(db, basePath + '/admin_afektif_siswa'), window.adminAfektifData).then(function() {
-                window.selesaiOperasiTulisDB(2000);
-                if (typeof window.showSaveToast === "function") window.showSaveToast();
-            }).catch(function(err) {
-                window.selesaiOperasiTulisDB(2000);
-                console.error("Gagal menyimpan data afektif:", err);
-            });
+        window.tulisDataRestFirebase(basePath + '/admin_afektif_siswa', window.adminAfektifData, "PUT", function() {
+            if (typeof window.showSaveToast === "function") window.showSaveToast();
+        }, function(err) {
+            console.error("Gagal menyimpan data afektif:", err);
         });
-    });
+    }, null, { forceRefresh: true, ttlMs: 0 });
 };
 
 // =========================================================================

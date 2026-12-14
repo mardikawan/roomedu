@@ -102,7 +102,6 @@ window.pastikanUIMyWorldAda = function() {
 
                 '<div class="myworld-map-wrap">' +
                     '<div id="myworld-stage" class="myworld-stage" onclick="window.klikPetaMyWorld(event)">' +
-                        window.bangunSVGPetaLahanUtama() +
 
                         '<button type="button" id="world-zone-pet" class="world-zone-btn zone-pet" onclick="event.stopPropagation(); window.arahkanAvatarKeZona(\'pet\')" title="Arahkan avatar ke Rumah (My Pet)">' +
                             '<span id="world-badge-pet" class="world-zone-alert" style="display:none;">!</span>' +
@@ -3997,7 +3996,11 @@ window.perbaruiKameraOpenWorld = function() {
 
     window.myWorldCamera.x = camX;
     window.myWorldCamera.y = camY;
-    worldEl.style.transform = "translate3d(" + (-camX.toFixed(1)) + "px, " + (-camY.toFixed(1)) + "px, 0)";
+    let tfStr = "translate3d(" + (-camX.toFixed(1)) + "px, " + (-camY.toFixed(1)) + "px, 0)";
+    if (worldEl._lastCamTransform !== tfStr) {
+        worldEl._lastCamTransform = tfStr;
+        worldEl.style.transform = tfStr;
+    }
 };
 
 window.sesuaikanRasioPetaMyWorld = function() {
@@ -4250,8 +4253,6 @@ window.apakahOverlayDalamWorldTerbuka = function() {
             }
             window.pastikanDataOpenWorldSiswa(sessionStorage.getItem("username"));
             window.spawnSeranggaLiarWorld();
-            window.renderEntitasOpenWorld();
-            window.renderHotbarAlatWorld();
             window.renderPosisiAvatarMyWorld(false);
             setTimeout(window.perbaruiKameraOpenWorld, 60);
         };
@@ -4614,39 +4615,59 @@ window.ikatEventAnalogJoystick = function(joyEl) {
     joyEl.addEventListener("lostpointercapture", resetKnob);
 };
 
-window.perbaruiMinimapDanJamStardew = function() {
+window.perbaruiMinimapDanJamStardew = function(throttleClock) {
     let ws = window.myWorldState;
     let pDot = document.getElementById("ow-ml-player-dot");
     if (pDot) {
-        pDot.style.left = ws.x.toFixed(1) + "%";
-        pDot.style.top = ws.y.toFixed(1) + "%";
+        let lx = ws.x.toFixed(1) + "%";
+        let ty = ws.y.toFixed(1) + "%";
+        if (pDot._lx !== lx) { pDot._lx = lx; pDot.style.left = lx; }
+        if (pDot._ty !== ty) { pDot._ty = ty; pDot.style.top = ty; }
     }
 
     let vpRect = document.getElementById("ow-ml-viewport-rect");
     let stage = document.getElementById("myworld-stage");
     if (vpRect && stage) {
-        let wPct = Math.min(100, (stage.clientWidth / window.MY_WORLD_OPEN_DIM.w) * 100);
-        let hPct = Math.min(100, (stage.clientHeight / window.MY_WORLD_OPEN_DIM.h) * 100);
-        let lPct = (window.myWorldCamera.x / window.MY_WORLD_OPEN_DIM.w) * 100;
-        let tPct = (window.myWorldCamera.y / window.MY_WORLD_OPEN_DIM.h) * 100;
-        vpRect.style.left = lPct.toFixed(1) + "%";
-        vpRect.style.top = tPct.toFixed(1) + "%";
-        vpRect.style.width = wPct.toFixed(1) + "%";
-        vpRect.style.height = hPct.toFixed(1) + "%";
+        let wPct = Math.min(100, (stage.clientWidth / window.MY_WORLD_OPEN_DIM.w) * 100).toFixed(1) + "%";
+        let hPct = Math.min(100, (stage.clientHeight / window.MY_WORLD_OPEN_DIM.h) * 100).toFixed(1) + "%";
+        let lPct = ((window.myWorldCamera.x / window.MY_WORLD_OPEN_DIM.w) * 100).toFixed(1) + "%";
+        let tPct = ((window.myWorldCamera.y / window.MY_WORLD_OPEN_DIM.h) * 100).toFixed(1) + "%";
+        let sig = lPct + "|" + tPct + "|" + wPct + "|" + hPct;
+        if (vpRect._lastSig !== sig) {
+            vpRect._lastSig = sig;
+            vpRect.style.left = lPct;
+            vpRect.style.top = tPct;
+            vpRect.style.width = wPct;
+            vpRect.style.height = hPct;
+        }
     }
 
     let clk = document.getElementById("myworld-sdv-clock");
-    if (clk) {
-        let now = new Date();
-        let hari = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][now.getDay()];
-        let jamStr = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
-        let wkt = window.dapatkanFaseWaktuLokalWorld();
-        let cuc = window.dapatkanCuacaLokalMyWorld();
-        let lb = window.pastikanDataV8MyWorld(sessionStorage.getItem("username"));
-        let wd = (lb && lb.myWorldData) ? lb.myWorldData : {};
-        clk.innerHTML =
-            '<div class="sdv-clk-top"><span>' + hari + ', ' + jamStr + '</span><span>' + wkt.ikon + ' ' + cuc.ikon + '</span></div>' +
-            '<div class="sdv-clk-water">🛢️ Tandon: <b>' + (Number(wd.waterTank) || 0) + '/60L</b> • 🪣 <b>' + (Number(wd.wellBucket) || 0) + 'L</b></div>';
+    if (!clk) return;
+
+    let nowMs = Date.now();
+    if (throttleClock && clk._lastCheckMs && (nowMs - clk._lastCheckMs < 1000)) return;
+    clk._lastCheckMs = nowMs;
+
+    let now = new Date();
+    let hari = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][now.getDay()];
+    let jamStr = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    let wkt = window.dapatkanFaseWaktuLokalWorld();
+    let cuc = window.dapatkanCuacaLokalMyWorld();
+    let uRaw = (sessionStorage.getItem("username") || "").trim();
+    let uClean = (typeof window.normalisasiKeySiswaPet === "function") ? window.normalisasiKeySiswaPet(uRaw) : uRaw.toLowerCase();
+    let lbMap = window.leaderboardSiswaData;
+    let lb = lbMap ? (lbMap[uRaw] || lbMap[uClean]) : null;
+    let wd = (lb && lb.myWorldData) ? lb.myWorldData : {};
+    let maxTank = (wd.upgrades && wd.upgrades.bigWater) ? 120 : 60;
+
+    let html =
+        '<div class="sdv-clk-top"><span>' + hari + ', ' + jamStr + '</span><span>' + wkt.ikon + ' ' + cuc.ikon + '</span></div>' +
+        '<div class="sdv-clk-water">🛢️ Tandon: <b>' + (Number(wd.waterTank) || 0) + '/' + maxTank + 'L</b> • 🪣 <b>' + (Number(wd.wellBucket) || 0) + 'L</b></div>';
+
+    if (clk._lastHtml !== html) {
+        clk._lastHtml = html;
+        clk.innerHTML = html;
     }
 };
 

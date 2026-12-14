@@ -9,6 +9,357 @@ window.adminAbsensiData = window.adminAbsensiData || {};
 window.adminAgendaData = window.adminAgendaData || {};
 window.targetCatatanSiswa = { kls: "", nama: "" };
 
+window.adminKelasGabunganData = window.adminKelasGabunganData || {};
+window.subKelasAktifAdmin = window.subKelasAktifAdmin || "";
+window._filterSubKelasInputAdmin = "SEMUA";
+window._filterSubKelasLedger = "SEMUA";
+
+window.parsePilihanKelasAdmin = function(rawVal) {
+    let raw = String(rawVal || "").trim();
+    let idx = raw.indexOf("::SUB::");
+    if (idx !== -1) {
+        let parentKls = raw.slice(0, idx).trim();
+        let subKls = raw.slice(idx + 7).trim();
+        return { raw: raw, parentKls: parentKls, subKls: subKls, isSub: true, label: subKls + " (Kelompok " + parentKls + ")" };
+    }
+    return { raw: raw, parentKls: raw, subKls: "", isSub: false, label: raw };
+};
+
+window.ambilValueDropdownKelasAdmin = function() {
+    let kls = window.kelasAktifAdmin || "";
+    let sub = window.subKelasAktifAdmin || "";
+    if (!kls) return "";
+    if (sub) {
+        let cfg = window.ambilKonfigKelasGabungan(kls);
+        if (cfg.subKelas.indexOf(sub) !== -1) return kls + "::SUB::" + sub;
+        window.subKelasAktifAdmin = "";
+    }
+    return kls;
+};
+
+window.ambilSiswaAktifAdmin = function(kls, subKls) {
+    let all = (window.adminData && window.adminData[kls]) ? window.adminData[kls].slice().sort() : [];
+    if (!subKls) return all;
+    return all.filter(function(nm) {
+        return window.ambilSubKelasSiswa(kls, nm) === subKls;
+    });
+};
+
+window.ambilKonfigKelasGabungan = function(kls) {
+    if (!kls) return { subKelas: [], siswaMap: {} };
+    if (!window.adminKelasGabunganData || typeof window.adminKelasGabunganData !== "object") {
+        window.adminKelasGabunganData = {};
+    }
+    let raw = window.adminKelasGabunganData[kls];
+    if (!raw || typeof raw !== "object") return { subKelas: [], siswaMap: {} };
+    let subArr = Array.isArray(raw.subKelas) ? raw.subKelas : Object.values(raw.subKelas || {});
+    subArr = subArr.map(function(x) { return String(x || "").trim(); }).filter(Boolean);
+    let sMap = (raw.siswaMap && typeof raw.siswaMap === "object") ? raw.siswaMap : {};
+    return { subKelas: subArr, siswaMap: sMap };
+};
+
+window.pastikanKonfigKelasGabungan = function(kls) {
+    if (!window.adminKelasGabunganData || typeof window.adminKelasGabunganData !== "object") {
+        window.adminKelasGabunganData = {};
+    }
+    let cur = window.ambilKonfigKelasGabungan(kls);
+    window.adminKelasGabunganData[kls] = { subKelas: cur.subKelas, siswaMap: cur.siswaMap };
+    return window.adminKelasGabunganData[kls];
+};
+
+window.ambilSubKelasSiswa = function(kls, namaSiswa) {
+    if (!kls || !namaSiswa) return "";
+    let cfg = window.ambilKonfigKelasGabungan(kls);
+    if (cfg.siswaMap[namaSiswa]) return cfg.siswaMap[namaSiswa];
+    let targetLow = String(namaSiswa).trim().toLowerCase();
+    let foundKey = Object.keys(cfg.siswaMap).find(function(k) {
+        return String(k).trim().toLowerCase() === targetLow;
+    });
+    return foundKey ? (cfg.siswaMap[foundKey] || "") : "";
+};
+
+window.setSubKelasSiswaAdmin = function(kls, namaSiswa, subKelasBaru, skipRender) {
+    if (!kls || !namaSiswa) return;
+    let cfg = window.pastikanKonfigKelasGabungan(kls);
+    let targetLow = String(namaSiswa).trim().toLowerCase();
+    Object.keys(cfg.siswaMap).forEach(function(k) {
+        if (String(k).trim().toLowerCase() === targetLow) delete cfg.siswaMap[k];
+    });
+    let bersih = String(subKelasBaru || "").trim();
+    if (bersih) cfg.siswaMap[namaSiswa] = bersih;
+
+    if (!skipRender) {
+        window.renderListSiswaAdmin();
+        if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
+        if (typeof window.simpanKelasGabunganKeDB === "function") window.simpanKelasGabunganKeDB();
+    }
+};
+
+window.tambahSubKelasGabungan = function() {
+    let kls = window.kelasAktifAdmin;
+    if (!kls) return alert("Pilih kelas utama di sebelah kiri terlebih dahulu!");
+    let inp = document.getElementById('input-subkelas-baru-admin');
+    let namaSub = inp ? inp.value.trim() : "";
+    if (!namaSub) return alert("⚠️ Ketik nama sub-kelas asal terlebih dahulu (misal: XI Adhitthana)!");
+
+    let cfg = window.pastikanKonfigKelasGabungan(kls);
+    let sudahAda = cfg.subKelas.some(function(x) { return x.toLowerCase() === namaSub.toLowerCase(); });
+    if (sudahAda) return alert("⚠️ Sub-kelas \"" + namaSub + "\" sudah ada di kelas " + kls + "!");
+
+    cfg.subKelas.push(namaSub);
+    if (inp) inp.value = "";
+    if (typeof window.simpanKelasGabunganKeDB === "function") window.simpanKelasGabunganKeDB();
+    window.renderAdminData();
+    if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
+};
+
+window.ubahNamaSubKelasGabungan = function(idx) {
+    let kls = window.kelasAktifAdmin;
+    if (!kls) return;
+    let cfg = window.pastikanKonfigKelasGabungan(kls);
+    let lama = cfg.subKelas[idx];
+    if (!lama) return;
+
+    let baru = prompt('Ubah nama sub-kelas "' + lama + '" di dalam ' + kls + ':', lama);
+    if (!baru || !baru.trim() || baru.trim() === lama) return;
+    baru = baru.trim();
+    if (cfg.subKelas.some(function(x, i) { return i !== idx && x.toLowerCase() === baru.toLowerCase(); })) {
+        return alert("⚠️ Nama sub-kelas \"" + baru + "\" sudah ada!");
+    }
+
+    cfg.subKelas[idx] = baru;
+    Object.keys(cfg.siswaMap).forEach(function(nm) {
+        if (cfg.siswaMap[nm] === lama) cfg.siswaMap[nm] = baru;
+    });
+    if (window._filterSubKelasInputAdmin === lama) window._filterSubKelasInputAdmin = baru;
+    if (window._filterSubKelasLedger === lama) window._filterSubKelasLedger = baru;
+
+    if (typeof window.simpanKelasGabunganKeDB === "function") window.simpanKelasGabunganKeDB();
+    window.renderAdminData();
+    if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
+};
+
+window.hapusSubKelasGabungan = function(idx) {
+    let kls = window.kelasAktifAdmin;
+    if (!kls) return;
+    let cfg = window.pastikanKonfigKelasGabungan(kls);
+    let lama = cfg.subKelas[idx];
+    if (!lama) return;
+
+    if (!confirm('Hapus label sub-kelas "' + lama + '" dari ' + kls + '?\n\n(Data siswa & nilainya TIDAK terhapus, hanya status sub-kelasnya kembali menjadi Belum Diatur.)')) return;
+
+    cfg.subKelas.splice(idx, 1);
+    Object.keys(cfg.siswaMap).forEach(function(nm) {
+        if (cfg.siswaMap[nm] === lama) delete cfg.siswaMap[nm];
+    });
+    if (window._filterSubKelasInputAdmin === lama) window._filterSubKelasInputAdmin = "SEMUA";
+    if (window._filterSubKelasLedger === lama) window._filterSubKelasLedger = "SEMUA";
+
+    if (typeof window.simpanKelasGabunganKeDB === "function") window.simpanKelasGabunganKeDB();
+    window.renderAdminData();
+    if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
+};
+
+window.gabungkanKelasLainKeAktif = function() {
+    let targetKls = window.kelasAktifAdmin;
+    let selSrc = document.getElementById('select-gabung-kelas-lama');
+    let srcKls = selSrc ? selSrc.value : "";
+    if (!targetKls || !srcKls || srcKls === targetKls) {
+        return alert("⚠️ Pilih kelas lain yang ingin digabungkan ke dalam " + (targetKls || "kelas aktif") + "!");
+    }
+
+    let srcSiswa = (window.adminData[srcKls] || []).slice();
+    let msg = 'Gabungkan seluruh ' + srcSiswa.length + ' siswa dari kelas "' + srcKls + '" ke dalam kelompok "' + targetKls + '"?\n\n' +
+        '• "' + srcKls + '" otomatis menjadi Sub-Kelas Asal di dalam "' + targetKls + '".\n' +
+        '• Akun siswa, XP, & rekap nilai dari "' + srcKls + '" otomatis dipindahkan ke "' + targetKls + '".\n' +
+        '• Saat ujian CBT, seluruhnya terkumpul dalam 1 kelas "' + targetKls + '".';
+    if (!confirm(msg)) return;
+
+    let cfg = window.pastikanKonfigKelasGabungan(targetKls);
+    if (!cfg.subKelas.some(function(x) { return x.toLowerCase() === srcKls.toLowerCase(); })) {
+        cfg.subKelas.push(srcKls);
+    }
+
+    if (!Array.isArray(window.adminData[targetKls])) window.adminData[targetKls] = [];
+    let existingMap = {};
+    window.adminData[targetKls].forEach(function(n) { existingMap[String(n).trim().toLowerCase()] = n; });
+
+    srcSiswa.forEach(function(nama) {
+        let low = String(nama || "").trim().toLowerCase();
+        if (!low) return;
+        let namaFinal = existingMap[low] || nama.trim();
+        if (!existingMap[low]) {
+            window.adminData[targetKls].push(namaFinal);
+            existingMap[low] = namaFinal;
+        }
+        cfg.siswaMap[namaFinal] = srcKls;
+    });
+
+    // Pindahkan kelas pada akun siswa & leaderboard agar ujian terkumpul di targetKls
+    let akunChanged = false;
+    Object.keys(window.akunSiswaData || {}).forEach(function(u) {
+        let ak = window.akunSiswaData[u];
+        if (ak && ak.kelas === srcKls) {
+            ak.kelas = targetKls;
+            akunChanged = true;
+        }
+    });
+    Object.keys(window.leaderboardSiswaData || {}).forEach(function(u) {
+        let lb = window.leaderboardSiswaData[u];
+        if (lb && lb.kelas === srcKls) {
+            lb.kelas = targetKls;
+            if (typeof window.simpanLeaderboardSiswaKeDB === "function") window.simpanLeaderboardSiswaKeDB(u, lb);
+        }
+    });
+
+    // Pindahkan rekap nilai yang ada dari kelas lama ke kelas gabungan
+    let rekapSrc = (typeof window.ambilObjekRekapKelas === "function") ? window.ambilObjekRekapKelas(srcKls) : {};
+    let safeTargetKls = (typeof window.sanitasiKeyRekapFirebase === "function") ? window.sanitasiKeyRekapFirebase(targetKls) : targetKls;
+    let rekapMoved = false;
+    if (rekapSrc && Object.keys(rekapSrc).length > 0) {
+        if (!window.adminRekapNilaiData) window.adminRekapNilaiData = {};
+        if (!window.adminRekapNilaiData[safeTargetKls]) window.adminRekapNilaiData[safeTargetKls] = {};
+        Object.keys(rekapSrc).forEach(function(pktKey) {
+            let safePkt = (typeof window.sanitasiKeyRekapFirebase === "function") ? window.sanitasiKeyRekapFirebase(pktKey) : pktKey;
+            if (!window.adminRekapNilaiData[safeTargetKls][safePkt]) window.adminRekapNilaiData[safeTargetKls][safePkt] = {};
+            let siswaMapPkt = rekapSrc[pktKey] || {};
+            Object.keys(siswaMapPkt).forEach(function(sKey) {
+                if (!window.adminRekapNilaiData[safeTargetKls][safePkt][sKey]) {
+                    let salinan = Object.assign({}, siswaMapPkt[sKey], { kelasAsli: targetKls });
+                    window.adminRekapNilaiData[safeTargetKls][safePkt][sKey] = salinan;
+                    rekapMoved = true;
+                }
+            });
+        });
+    }
+
+    if (confirm('Hapus kelas lama "' + srcKls + '" dari daftar kelas utama agar tidak muncul ganda saat ujian? (Disarankan: OK)')) {
+        delete window.adminData[srcKls];
+        if (window.adminKelasGabunganData && window.adminKelasGabunganData[srcKls]) {
+            delete window.adminKelasGabunganData[srcKls];
+        }
+    }
+
+    if (typeof window.simpanAdminKeDB === "function") window.simpanAdminKeDB();
+    if (typeof window.simpanKelasGabunganKeDB === "function") window.simpanKelasGabunganKeDB();
+    if (akunChanged && typeof window.simpanSemuaAkunSiswaKeDB === "function") window.simpanSemuaAkunSiswaKeDB();
+    if (rekapMoved && typeof window.simpanRekapNilaiPenuhKeDB === "function") window.simpanRekapNilaiPenuhKeDB();
+
+    window.renderAdminData();
+    if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
+    alert('✅ Berhasil menggabungkan "' + srcKls + '" (' + srcSiswa.length + ' siswa) ke dalam kelompok "' + targetKls + '"!');
+};
+
+window.renderPanelKelasGabunganAdmin = function(kls) {
+    let listSiswa = document.getElementById('list-admin-siswa');
+    if (!listSiswa || !listSiswa.parentElement) return;
+
+    let panel = document.getElementById('panel-kelas-gabungan-admin');
+    if (!panel) {
+        panel = document.createElement('div');
+        panel.id = 'panel-kelas-gabungan-admin';
+        panel.style.cssText = 'background:#f0f9ff; border:1.5px solid #7dd3fc; border-radius:10px; padding:10px 12px; margin:10px 0 12px 0; display:flex; flex-direction:column; gap:8px;';
+        listSiswa.parentElement.insertBefore(panel, listSiswa);
+    }
+
+    let inpMassal = document.getElementById('input-nama-siswa-massal');
+    let wrapInputSub = document.getElementById('wrap-pilih-subkelas-input');
+    if (inpMassal && inpMassal.parentElement && !wrapInputSub) {
+        wrapInputSub = document.createElement('div');
+        wrapInputSub.id = 'wrap-pilih-subkelas-input';
+        wrapInputSub.style.cssText = 'display:none; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:6px 10px;';
+        inpMassal.parentElement.insertBefore(wrapInputSub, inpMassal);
+    }
+
+    if (!kls || !window.adminData[kls]) {
+        panel.style.display = 'none';
+        if (wrapInputSub) wrapInputSub.style.display = 'none';
+        return;
+    }
+
+    panel.style.display = 'flex';
+    let cfg = window.ambilKonfigKelasGabungan(kls);
+    let siswaArr = window.adminData[kls] || [];
+
+    let countMap = {};
+    let belumCount = 0;
+    cfg.subKelas.forEach(function(sk) { countMap[sk] = 0; });
+    siswaArr.forEach(function(nm) {
+        let sk = window.ambilSubKelasSiswa(kls, nm);
+        if (sk && countMap[sk] !== undefined) countMap[sk]++;
+        else belumCount++;
+    });
+
+    if (wrapInputSub) {
+        if (cfg.subKelas.length > 0) {
+            let prevSel = document.getElementById('select-subkelas-input-massal') ? document.getElementById('select-subkelas-input-massal').value : '';
+            let optSub = '<option value="">-- Tanpa Sub-Kelas / Atur Nanti --</option>' + cfg.subKelas.map(function(sk) {
+                let s = (sk === prevSel) ? ' selected' : '';
+                return '<option value="' + sk.replace(/"/g, '&quot;') + '"' + s + '>🏫 ' + sk + '</option>';
+            }).join('');
+            wrapInputSub.style.display = 'flex';
+            wrapInputSub.innerHTML =
+                '<span style="font-size:11.5px; font-weight:800; color:#1e3a8a;">🏷️ Masukkan siswa ke Sub-Kelas Asal:</span>' +
+                '<select id="select-subkelas-input-massal" class="input-box" style="margin:0; width:auto; min-width:190px; padding:5px 8px; font-size:12px; font-weight:700;">' + optSub + '</select>' +
+                '<span style="font-size:10.5px; color:#475569;">(Nama yang sudah ada di ' + kls + ' otomatis dipetakan ke sub-kelas ini)</span>';
+        } else {
+            wrapInputSub.style.display = 'none';
+        }
+    }
+
+    let chipsHtml = cfg.subKelas.length === 0
+        ? '<span style="font-size:11.5px; color:#64748b;">Kelas reguler (belum memiliki sub-kelas gabungan). Tambahkan sub-kelas asal jika <b>' + kls + '</b> adalah kelas gabungan.</span>'
+        : cfg.subKelas.map(function(sk, idx) {
+            return '<span style="display:inline-flex; align-items:center; gap:5px; background:#ffffff; border:1px solid #38bdf8; color:#0c4a6e; border-radius:999px; padding:3px 9px; font-size:11px; font-weight:800;">' +
+                '🏫 ' + sk + ' <small style="color:#0284c7;">(' + (countMap[sk] || 0) + ')</small>' +
+                '<button type="button" onclick="window.ubahNamaSubKelasGabungan(' + idx + ')" style="background:none; border:none; cursor:pointer; font-size:11px; padding:0;" title="Ubah nama">✏️</button>' +
+                '<button type="button" onclick="window.hapusSubKelasGabungan(' + idx + ')" style="background:none; border:none; color:#dc2626; cursor:pointer; font-size:11px; font-weight:900; padding:0;" title="Hapus sub-kelas">✕</button>' +
+            '</span>';
+        }).join('');
+
+    let kelasLain = Object.keys(window.adminData || {}).sort().filter(function(x) { return x !== kls; });
+    let gabungBarHtml = kelasLain.length > 0
+        ? '<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding-top:6px; border-top:1px dashed #bae6fd;">' +
+              '<span style="font-size:11px; font-weight:800; color:#0369a1;">📥 Gabungkan kelas yang sudah terlanjur terpisah:</span>' +
+              '<select id="select-gabung-kelas-lama" class="input-box" style="margin:0; width:auto; min-width:155px; padding:4px 8px; font-size:11.5px; font-weight:700;">' +
+                  '<option value="">-- Pilih Kelas Lama --</option>' +
+                  kelasLain.map(function(kl) {
+                      return '<option value="' + kl.replace(/"/g, '&quot;') + '">' + kl + ' (' + (window.adminData[kl] || []).length + ' siswa)</option>';
+                  }).join('') +
+              '</select>' +
+              '<button type="button" onclick="window.gabungkanKelasLainKeAktif()" style="background:#0284c7; color:#ffffff; border:none; border-radius:6px; padding:5px 10px; font-size:11px; font-weight:800; cursor:pointer;">🔗 Gabungkan ke ' + kls + '</button>' +
+          '</div>'
+        : '';
+
+    let filterHtml = '';
+    if (cfg.subKelas.length > 0) {
+        let curF = window._filterSubKelasInputAdmin || "SEMUA";
+        let mkBtn = function(val, lbl) {
+            let act = (curF === val);
+            let safeV = val.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return '<button type="button" onclick="window._filterSubKelasInputAdmin=\'' + safeV + '\'; window.renderListSiswaAdmin();" style="border:1px solid ' + (act ? '#0b3954' : '#cbd5e1') + '; background:' + (act ? '#0b3954' : '#ffffff') + '; color:' + (act ? '#ffffff' : '#334155') + '; border-radius:999px; padding:3px 10px; font-size:10.5px; font-weight:800; cursor:pointer;">' + lbl + '</button>';
+        };
+        filterHtml = '<div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center; padding-top:6px; border-top:1px dashed #bae6fd;">' +
+            '<span style="font-size:11px; font-weight:800; color:#334155;">🔍 Filter:</span>' +
+            mkBtn("SEMUA", "Semua (" + siswaArr.length + ")") +
+            cfg.subKelas.map(function(sk) { return mkBtn(sk, sk + " (" + (countMap[sk] || 0) + ")"); }).join('') +
+            (belumCount > 0 ? mkBtn("__BELUM__", "Belum Diatur (" + belumCount + ")") : '') +
+        '</div>';
+    }
+
+    panel.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">' +
+            '<div style="font-size:12px; font-weight:900; color:#0b3954;">🔗 Sistem Kelas Gabungan untuk <span style="color:#0284c7;">' + kls + '</span> <small style="font-weight:600; color:#475569;">(Ujian tetap 1 kelas, Ledger bisa diekspor per sub-kelas)</small></div>' +
+        '</div>' +
+        '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' +
+            '<input type="text" id="input-subkelas-baru-admin" class="input-box" style="margin:0; flex:1; min-width:180px; padding:6px 10px; font-size:12px;" placeholder="Nama sub-kelas asal (misal: XI Adhitthana, XI Udaya)..." onkeydown="if(event.key===\'Enter\'){event.preventDefault(); window.tambahSubKelasGabungan();}">' +
+            '<button type="button" onclick="window.tambahSubKelasGabungan()" style="background:#0b3954; color:#ffffff; border:none; border-radius:6px; padding:7px 12px; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap;">+ Tambah Sub-Kelas</button>' +
+        '</div>' +
+        '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' + chipsHtml + '</div>' +
+        gabungBarHtml +
+        filterHtml;
+};
+
 // =========================================================================
 // 1. RUANG ADMINISTRASI GURU & KELOLA AKUN MULTI-GURU (SUPER ADMIN)
 // =========================================================================
@@ -261,21 +612,37 @@ window.renderAdminData = function() {
     kelasArray.forEach(function(k) {
         let jml = (window.adminData[k] || []).length;
         totalSiswaSemua += jml;
-        htmlDropdown += '<option value="' + k + '">' + k + '</option>';
+        let cfgGab = window.ambilKonfigKelasGabungan(k);
+        let subList = cfgGab.subKelas || [];
+        let jmlSub = subList.length;
+        let subBadge = jmlSub > 0
+            ? ' <span style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; padding:1px 6px; border-radius:999px; font-size:10px; font-weight:800; margin-left:4px;">🔗 ' + jmlSub + ' Sub-Kelas</span>'
+            : '';
+
+        let safeKAttr = k.replace(/"/g, '&quot;');
+        htmlDropdown += '<option value="' + safeKAttr + '">' + k + (jmlSub > 0 ? (' (Gabungan ' + jmlSub + ' Kelas)') : '') + '</option>';
+        subList.forEach(function(sk) {
+            let valSub = (k + '::SUB::' + sk).replace(/"/g, '&quot;');
+            htmlDropdown += '<option value="' + valSub + '">&nbsp;&nbsp;&nbsp;↳ ' + sk + ' (' + k + ')</option>';
+        });
 
         let isAktif = (k === window.kelasAktifAdmin) ? 'background:#e8f4f8; border-color:#3498db; border-left:4px solid #2980b9;' : 'background:#f8f9fa; border-color:#eee;';
-        let safeK = k.replace(/'/g, "\\'");
+        let safeK = k.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         htmlListKelas +=
-            '<li style="display:flex; justify-content:space-between; align-items:center; padding:10px 15px; border:1px solid transparent; border-radius:6px; cursor:pointer; transition:0.2s; ' + isAktif + '" onclick="pilihKelasAdmin(\'' + safeK + '\')">' +
-                '<span style="font-weight:bold; color:#2c3e50;">🏫 ' + k + ' <span style="font-size:11px; color:#7f8c8d; font-weight:normal;">(' + jml + ' Siswa)</span></span>' +
-                '<button style="background:#fadbd8; border:none; color:#c0392b; border-radius:4px; padding:4px 8px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="hapusKelasAdmin(\'' + safeK + '\', event)">🗑️ Hapus</button>' +
+            '<li style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:10px 12px; border:1px solid transparent; border-radius:6px; cursor:pointer; transition:0.2s; ' + isAktif + '" onclick="pilihKelasAdmin(\'' + safeK + '\')">' +
+                '<span style="font-weight:bold; color:#2c3e50; flex:1; min-width:0;">🏫 ' + k + ' <span style="font-size:11px; color:#7f8c8d; font-weight:normal;">(' + jml + ' Siswa)</span>' + subBadge + '</span>' +
+                '<div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">' +
+                    '<button type="button" style="background:#fef3c7; border:1px solid #fcd34d; color:#b45309; border-radius:4px; padding:4px 7px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="window.editNamaKelasAdmin(\'' + safeK + '\', event)" title="Ubah Nama Kelas">✏️</button>' +
+                    '<button type="button" style="background:#fadbd8; border:none; color:#c0392b; border-radius:4px; padding:4px 8px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="hapusKelasAdmin(\'' + safeK + '\', event)" title="Hapus Kelas">🗑️</button>' +
+                '</div>' +
             '</li>';
     });
 
     let selKls = document.getElementById('admin-select-kelas');
     if (selKls) {
         selKls.innerHTML = htmlDropdown;
-        if (window.kelasAktifAdmin) selKls.value = window.kelasAktifAdmin;
+        let valAktif = window.ambilValueDropdownKelasAdmin();
+        if (valAktif) selKls.value = valAktif;
     }
 
     let listKls = document.getElementById('list-admin-kelas');
@@ -287,11 +654,211 @@ window.renderAdminData = function() {
     window.renderListSiswaAdmin();
 };
 
+window.editNamaKelasAdmin = function(namaLama, e) {
+    if (e) e.stopPropagation();
+    if (!namaLama || !window.adminData || !window.adminData[namaLama]) return;
+
+    let jalankanRename = function(inputBaru) {
+        if (inputBaru === null) return;
+        let namaBaru = String(inputBaru || "").trim();
+        if (!namaBaru || namaBaru === namaLama) return;
+
+        let sudahAda = Object.keys(window.adminData || {}).some(function(k) {
+            return k.toLowerCase() === namaBaru.toLowerCase() && k !== namaLama;
+        });
+        if (sudahAda) {
+            return alert('⚠️ Nama kelas "' + namaBaru + '" sudah ada! Gunakan nama lain.');
+        }
+
+        // 1. Pindahkan daftar siswa utama
+        window.adminData[namaBaru] = window.adminData[namaLama];
+        delete window.adminData[namaLama];
+        if (window.kelasAktifAdmin === namaLama) {
+            window.kelasAktifAdmin = namaBaru;
+        }
+
+        // 2. Pindahkan konfigurasi Kelas Gabungan (jika ada)
+        let adaKG = false;
+        if (window.adminKelasGabunganData && window.adminKelasGabunganData[namaLama]) {
+            window.adminKelasGabunganData[namaBaru] = window.adminKelasGabunganData[namaLama];
+            delete window.adminKelasGabunganData[namaLama];
+            adaKG = true;
+        }
+
+        // 3. Pindahkan data Absensi
+        let adaAbs = false;
+        if (window.adminAbsensiData && window.adminAbsensiData[namaLama]) {
+            window.adminAbsensiData[namaBaru] = window.adminAbsensiData[namaLama];
+            delete window.adminAbsensiData[namaLama];
+            adaAbs = true;
+        }
+
+        // 4. Pindahkan data Agenda Mengajar
+        let adaAgd = false;
+        if (window.adminAgendaData && window.adminAgendaData[namaLama]) {
+            window.adminAgendaData[namaBaru] = window.adminAgendaData[namaLama];
+            delete window.adminAgendaData[namaLama];
+            adaAgd = true;
+        }
+
+        // 5. Pindahkan metadata kolom Ledger
+        let adaMeta = false;
+        if (window.adminLedgerMetaData && window.adminLedgerMetaData[namaLama]) {
+            window.adminLedgerMetaData[namaBaru] = window.adminLedgerMetaData[namaLama];
+            delete window.adminLedgerMetaData[namaLama];
+            adaMeta = true;
+        }
+
+        // 6. Pindahkan Rekap Nilai & perbarui kelasAsli pada setiap entri siswa
+        let safeLama = (typeof window.sanitasiKeyRekapFirebase === "function") ? window.sanitasiKeyRekapFirebase(namaLama) : namaLama;
+        let safeBaru = (typeof window.sanitasiKeyRekapFirebase === "function") ? window.sanitasiKeyRekapFirebase(namaBaru) : namaBaru;
+        let rekapLama = (typeof window.ambilObjekRekapKelas === "function") ? window.ambilObjekRekapKelas(namaLama) : null;
+        let adaRekap = false;
+        if (rekapLama && Object.keys(rekapLama).length > 0) {
+            let rekapBaruObj = {};
+            Object.keys(rekapLama).forEach(function(pktKey) {
+                let pktMap = rekapLama[pktKey] || {};
+                let pktBaruMap = {};
+                Object.keys(pktMap).forEach(function(sKey) {
+                    pktBaruMap[sKey] = Object.assign({}, pktMap[sKey], { kelasAsli: namaBaru });
+                });
+                rekapBaruObj[pktKey] = pktBaruMap;
+            });
+            if (!window.adminRekapNilaiData) window.adminRekapNilaiData = {};
+            window.adminRekapNilaiData[safeBaru] = rekapBaruObj;
+            if (safeLama !== safeBaru) delete window.adminRekapNilaiData[safeLama];
+            if (namaLama !== safeBaru) delete window.adminRekapNilaiData[namaLama];
+            adaRekap = true;
+        }
+
+        // 7. Perbarui kelas pada Akun Siswa & Leaderboard
+        let adaAkun = false;
+        Object.keys(window.akunSiswaData || {}).forEach(function(u) {
+            let ak = window.akunSiswaData[u];
+            if (ak && ak.kelas === namaLama) {
+                ak.kelas = namaBaru;
+                adaAkun = true;
+            }
+        });
+        Object.keys(window.leaderboardSiswaData || {}).forEach(function(u) {
+            let lb = window.leaderboardSiswaData[u];
+            if (lb && lb.kelas === namaLama) {
+                lb.kelas = namaBaru;
+                if (typeof window.simpanLeaderboardSiswaKeDB === "function") {
+                    window.simpanLeaderboardSiswaKeDB(u, lb);
+                }
+            }
+        });
+
+        // 8. Perbarui Ujian Aktif, Catatan Kelas, & Ekstrakurikuler bila terkait kelas ini
+        let adaUjian = false;
+        Object.keys(window.adminUjianAktifData || {}).forEach(function(kode) {
+            let u = window.adminUjianAktifData[kode];
+            if (u && u.kelas === namaLama) {
+                u.kelas = namaBaru;
+                adaUjian = true;
+            }
+        });
+
+        let adaCatKls = false;
+        if (window.adminCatatanKelasData && window.adminCatatanKelasData[namaLama]) {
+            window.adminCatatanKelasData[namaBaru] = window.adminCatatanKelasData[namaLama];
+            delete window.adminCatatanKelasData[namaLama];
+            adaCatKls = true;
+        }
+
+        let adaEkskul = false;
+        Object.keys(window.adminEkskulData || {}).forEach(function(ekId) {
+            let ek = window.adminEkskulData[ekId];
+            if (ek && Array.isArray(ek.anggota)) {
+                ek.anggota.forEach(function(ang) {
+                    if (ang && ang.kelas === namaLama) {
+                        ang.kelas = namaBaru;
+                        if (typeof window.buatKeyAnggotaEkskul === "function") {
+                            ang.key = window.buatKeyAnggotaEkskul(namaBaru, ang.nama);
+                        }
+                        adaEkskul = true;
+                    }
+                });
+            }
+        });
+
+        // 9. Sinkronkan seluruh perubahan ke Firebase secara aman (tunggu simpan baru sukses sebelum hapus key lama)
+        if (typeof window.simpanAdminKeDB === "function") window.simpanAdminKeDB();
+        if (adaKG && typeof window.simpanKelasGabunganKeDB === "function") window.simpanKelasGabunganKeDB();
+        if (adaAbs && typeof window.tulisAtauHapusNodeAdminRest === "function") {
+            window.tulisAtauHapusNodeAdminRest('admin_absensi/' + namaBaru, window.adminAbsensiData[namaBaru]).then(function() {
+                window.tulisAtauHapusNodeAdminRest('admin_absensi/' + namaLama, null);
+            }).catch(function(err) { console.error("Gagal pindah absensi:", err); });
+        } else if (adaAbs && typeof window.simpanAbsensiKeDB === "function") {
+            window.simpanAbsensiKeDB();
+        }
+        if (adaAgd && typeof window.tulisAtauHapusNodeAdminRest === "function") {
+            window.tulisAtauHapusNodeAdminRest('admin_agenda/' + namaBaru, window.adminAgendaData[namaBaru]).then(function() {
+                window.tulisAtauHapusNodeAdminRest('admin_agenda/' + namaLama, null);
+            }).catch(function(err) { console.error("Gagal pindah agenda:", err); });
+        } else if (adaAgd && typeof window.simpanAgendaKeDB === "function") {
+            window.simpanAgendaKeDB();
+        }
+        if (adaMeta && typeof window.simpanLedgerMetaKeDB === "function") window.simpanLedgerMetaKeDB();
+        if (adaRekap) {
+            let payloadRekapBaru = (window.adminRekapNilaiData && window.adminRekapNilaiData[safeBaru]) ? window.adminRekapNilaiData[safeBaru] : null;
+            if (payloadRekapBaru && typeof window.kirimNilaiUjianAmanKeDB === "function") {
+                window.kirimNilaiUjianAmanKeDB('admin_rekap_nilai/' + safeBaru, payloadRekapBaru, function() {
+                    if (safeLama !== safeBaru) {
+                        window.kirimNilaiUjianAmanKeDB('admin_rekap_nilai/' + safeLama, null);
+                    }
+                }, function(err) {
+                    console.error("Gagal memindahkan rekap nilai (data lama tetap aman):", err);
+                });
+            } else if (typeof window.simpanRekapNilaiPenuhKeDB === "function") {
+                window.simpanRekapNilaiPenuhKeDB();
+            }
+        }
+        if (adaAkun && typeof window.simpanSemuaAkunSiswaKeDB === "function") window.simpanSemuaAkunSiswaKeDB();
+        if (adaUjian && typeof window.simpanUjianAktifKeDB === "function") window.simpanUjianAktifKeDB();
+        if (adaCatKls && typeof window.simpanCatatanKelasKeDB === "function") window.simpanCatatanKelasKeDB();
+        if (adaEkskul && typeof window.simpanDataEkskulKeServer === "function") window.simpanDataEkskulKeServer(true);
+
+        window.renderAdminData();
+        if (typeof window.renderAbsensiAdmin === "function") window.renderAbsensiAdmin();
+        if (typeof window.renderAgendaAdmin === "function") window.renderAgendaAdmin();
+        if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
+        if (typeof window.renderRemedialTabAdmin === "function") window.renderRemedialTabAdmin();
+        if (typeof window.perbaruiPillStatusKelasWS === "function") window.perbaruiPillStatusKelasWS();
+
+        alert('✅ Nama kelas berhasil diubah dari "' + namaLama + '" menjadi "' + namaBaru + '" beserta seluruh data siswa, nilai, absensi, & agenda di dalamnya!');
+    };
+
+    if (typeof window.tampilkanCustomDialog === "function") {
+        window.tampilkanCustomDialog("prompt", 'Ubah nama kelas "' + namaLama + '" menjadi:', namaLama, jalankanRename);
+    } else {
+        jalankanRename(prompt('Ubah nama kelas "' + namaLama + '" menjadi:', namaLama));
+    }
+};
+
 window.pilihKelasAdmin = function(namaKelas) {
-    if (!namaKelas) return;
-    window.kelasAktifAdmin = namaKelas;
+    if (!namaKelas) {
+        window.kelasAktifAdmin = "";
+        window.subKelasAktifAdmin = "";
+        window._filterSubKelasInputAdmin = "SEMUA";
+        window._filterSubKelasLedger = "SEMUA";
+        window.renderAdminData();
+        if (typeof window.renderAbsensiAdmin === "function") window.renderAbsensiAdmin();
+        if (typeof window.renderAgendaAdmin === "function") window.renderAgendaAdmin();
+        if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
+        if (typeof window.renderRemedialTabAdmin === "function") window.renderRemedialTabAdmin();
+        return;
+    }
+
+    let info = window.parsePilihanKelasAdmin(namaKelas);
+    window.kelasAktifAdmin = info.parentKls;
+    window.subKelasAktifAdmin = info.subKls;
+    window._filterSubKelasInputAdmin = info.subKls || "SEMUA";
+    window._filterSubKelasLedger = info.subKls || "SEMUA";
+
     let inpKkmTab = document.getElementById('input-kkm-remedial-admin');
-    if (inpKkmTab) inpKkmTab.value = window.dapatkanKKMKelas(namaKelas);
+    if (inpKkmTab) inpKkmTab.value = window.dapatkanKKMKelas(info.parentKls);
 
     window.renderAdminData();
     if (typeof window.renderAbsensiAdmin === "function") window.renderAbsensiAdmin();
@@ -360,6 +927,8 @@ window.renderListSiswaAdmin = function() {
     let listSiswa = document.getElementById('list-admin-siswa');
     if (!labelKelas || !labelTotal || !listSiswa) return;
 
+    window.renderPanelKelasGabunganAdmin(window.kelasAktifAdmin);
+
     if (!window.kelasAktifAdmin || !window.adminData[window.kelasAktifAdmin]) {
         labelKelas.innerText = "Belum Dipilih"; labelKelas.style.color = "#e74c3c";
         labelTotal.innerText = "0";
@@ -367,14 +936,30 @@ window.renderListSiswaAdmin = function() {
         return;
     }
 
-    labelKelas.innerText = window.kelasAktifAdmin; labelKelas.style.color = "#2980b9";
-    let siswaArr = window.adminData[window.kelasAktifAdmin];
+    let kls = window.kelasAktifAdmin;
+    labelKelas.innerText = kls; labelKelas.style.color = "#2980b9";
+    let siswaArr = window.adminData[kls];
     labelTotal.innerText = siswaArr.length;
 
-    let akunTerdaftar = Object.values(window.akunSiswaData || {}).filter(function(ak) { return ak.kelas === window.kelasAktifAdmin; });
+    let cfgGab = window.ambilKonfigKelasGabungan(kls);
+    let adaSub = cfgGab.subKelas.length > 0;
+    let curFilter = adaSub ? (window._filterSubKelasInputAdmin || "SEMUA") : "SEMUA";
+    if (curFilter !== "SEMUA" && curFilter !== "__BELUM__" && cfgGab.subKelas.indexOf(curFilter) === -1) {
+        curFilter = "SEMUA";
+        window._filterSubKelasInputAdmin = "SEMUA";
+    }
 
+    let akunTerdaftar = Object.values(window.akunSiswaData || {}).filter(function(ak) { return ak.kelas === kls; });
+    let daftarTampil = siswaArr.slice().sort().filter(function(s) {
+        if (!adaSub || curFilter === "SEMUA") return true;
+        let sk = window.ambilSubKelasSiswa(kls, s);
+        if (curFilter === "__BELUM__") return !sk || cfgGab.subKelas.indexOf(sk) === -1;
+        return sk === curFilter;
+    });
+
+    let safeKlsJS = kls.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     let htmlSiswa = '';
-    siswaArr.slice().sort().forEach(function(s, idx) {
+    daftarTampil.forEach(function(s, idx) {
         let cariAkun = akunTerdaftar.filter(function(ak) { return ak.namaLengkap.toLowerCase() === s.toLowerCase(); });
         let infoAkun = '';
         if (cariAkun.length > 1) {
@@ -385,9 +970,16 @@ window.renderListSiswaAdmin = function() {
             infoAkun = '<span style="background:#f1c40f; color:#0b3954; padding:2px 6px; border-radius:4px; font-size:9px; margin-left:6px;">⏳ Belum Registrasi</span>';
         }
 
-        let safeS = s.replace(/'/g, "\\'");
-        let userAktifSiswa = cariAkun.length > 0 ? cariAkun[0].username : '';
-        let passSaatIni = cariAkun.length > 0 ? (cariAkun[0].password || '123456') : '123456';
+        let safeS = s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        let subSelectorHtml = '';
+        if (adaSub) {
+            let curSk = window.ambilSubKelasSiswa(kls, s);
+            let optHtml = '<option value="">-- Sub-Kelas --</option>' + cfgGab.subKelas.map(function(sk) {
+                let sel = (sk === curSk) ? ' selected' : '';
+                return '<option value="' + sk.replace(/"/g, '&quot;') + '"' + sel + '>' + sk + '</option>';
+            }).join('');
+            subSelectorHtml = '<select onchange="window.setSubKelasSiswaAdmin(\'' + safeKlsJS + '\', \'' + safeS + '\', this.value)" style="padding:3px 6px; font-size:10.5px; font-weight:700; border-radius:5px; border:1px solid ' + (curSk ? '#38bdf8' : '#f59e0b') + '; background:' + (curSk ? '#e0f2fe' : '#fffbeb') + '; color:' + (curSk ? '#0c4a6e' : '#92400e') + '; cursor:pointer;">' + optHtml + '</select>';
+        }
 
         htmlSiswa +=
             '<li style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; border-bottom:1px dashed #eee; background:#fcfcfc; gap:8px; flex-wrap:wrap;">' +
@@ -395,7 +987,8 @@ window.renderListSiswaAdmin = function() {
                     '<span style="display:inline-block; width:20px; height:20px; background:#2c3e50; color:white; text-align:center; border-radius:50%; line-height:20px; font-size:10px; margin-right:10px;">' + (idx + 1) + '</span>' +
                     s + ' ' + infoAkun +
                 '</div>' +
-                '<div style="display:flex; gap:6px; align-items:center;">' +
+                '<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">' +
+                    subSelectorHtml +
                     (cariAkun.length > 1 ? '<button style="background:#e67e22; color:white; border:none; padding:4px 8px; font-size:10px; border-radius:4px; cursor:pointer; font-weight:bold;" onclick="window.bersihkanAkunGandaSiswa(\'' + safeS + '\')">🧹 Sortir Akun</button>' : '') +
                     '<button style="background:#2980b9; color:white; border:none; padding:4px 8px; font-size:10px; border-radius:4px; cursor:pointer; font-weight:bold;" title="Lihat Username & Reset Password Siswa (XP/Coin Tetap Aman)" onclick="window.resetPasswordSiswaAdmin(\'' + safeS + '\')">🔑 Reset Pass</button>' +
                     '<button style="background:none; color:#c0392b; border:none; font-size:11px; cursor:pointer; font-weight:bold;" onclick="hapusSiswaAdmin(\'' + safeS + '\')">🗑️ Hapus</button>' +
@@ -403,7 +996,7 @@ window.renderListSiswaAdmin = function() {
             '</li>';
     });
 
-    listSiswa.innerHTML = htmlSiswa || '<p style="color:#7f8c8d; font-size:12px; text-align:center;">Kelas ini masih kosong. Silakan input nama siswa di atas.</p>';
+    listSiswa.innerHTML = htmlSiswa || '<p style="color:#7f8c8d; font-size:12px; text-align:center; padding:16px;">Tidak ada siswa untuk tampilan/filter ini.</p>';
 };
 
 window.resetPasswordSiswaAdmin = function(namaLengkap) {
@@ -524,6 +1117,10 @@ window.hapusKelasAdmin = function(namaKelas, e) {
     if (e) e.stopPropagation();
     if (confirm('Yakin ingin menghapus kelas ' + namaKelas + ' beserta seluruh siswanya?')) {
         delete window.adminData[namaKelas];
+        if (window.adminKelasGabunganData && window.adminKelasGabunganData[namaKelas]) {
+            delete window.adminKelasGabunganData[namaKelas];
+            if (typeof window.simpanKelasGabunganKeDB === "function") window.simpanKelasGabunganKeDB();
+        }
         if (window.kelasAktifAdmin === namaKelas) window.kelasAktifAdmin = "";
         window.renderAdminData();
         if (typeof window.simpanAdminKeDB === "function") window.simpanAdminKeDB();
@@ -536,20 +1133,46 @@ window.tambahSiswaAdmin = function() {
     let val = input.value.trim();
     if (!val) return;
 
+    let kls = window.kelasAktifAdmin;
+    let selSub = document.getElementById('select-subkelas-input-massal');
+    let subTerpilih = selSub ? selSub.value.trim() : "";
+
+    let existingMap = {};
+    (window.adminData[kls] || []).forEach(function(nm) {
+        existingMap[String(nm).trim().toLowerCase()] = nm;
+    });
+
     let baris = val.split('\n');
-    let adaSiswaBaru = false;
+    let jmlBaru = 0;
+    let jmlDipetakan = 0;
+
     baris.forEach(function(b) {
         let nama = b.trim();
-        if (nama && !window.adminData[window.kelasAktifAdmin].includes(nama)) {
-            window.adminData[window.kelasAktifAdmin].push(nama);
-            adaSiswaBaru = true;
+        if (!nama) return;
+        let low = nama.toLowerCase();
+        if (!existingMap[low]) {
+            window.adminData[kls].push(nama);
+            existingMap[low] = nama;
+            jmlBaru++;
+            if (subTerpilih) {
+                window.setSubKelasSiswaAdmin(kls, nama, subTerpilih, true);
+                jmlDipetakan++;
+            }
+        } else if (subTerpilih) {
+            window.setSubKelasSiswaAdmin(kls, existingMap[low], subTerpilih, true);
+            jmlDipetakan++;
         }
     });
 
-    if (adaSiswaBaru) {
+    if (jmlBaru > 0 || jmlDipetakan > 0) {
         input.value = "";
         window.renderAdminData();
-        if (typeof window.simpanAdminKeDB === "function") window.simpanAdminKeDB();
+        if (jmlBaru > 0 && typeof window.simpanAdminKeDB === "function") window.simpanAdminKeDB();
+        if (jmlDipetakan > 0 && typeof window.simpanKelasGabunganKeDB === "function") window.simpanKelasGabunganKeDB();
+        if (typeof window.renderLedgerSiswa === "function") window.renderLedgerSiswa();
+        if (subTerpilih && jmlBaru === 0 && jmlDipetakan > 0) {
+            alert("✅ " + jmlDipetakan + " siswa yang sudah ada di " + kls + " berhasil dikelompokkan ke sub-kelas " + subTerpilih + "!");
+        }
     } else {
         alert("Siswa tersebut sudah ada di kelas ini.");
     }
@@ -557,9 +1180,12 @@ window.tambahSiswaAdmin = function() {
 
 window.hapusSiswaAdmin = function(namaSiswa) {
     if (confirm('Hapus ' + namaSiswa + ' dari kelas ' + window.kelasAktifAdmin + '?')) {
-        window.adminData[window.kelasAktifAdmin] = window.adminData[window.kelasAktifAdmin].filter(function(s) { return s !== namaSiswa; });
+        let kls = window.kelasAktifAdmin;
+        window.adminData[kls] = window.adminData[kls].filter(function(s) { return s !== namaSiswa; });
+        window.setSubKelasSiswaAdmin(kls, namaSiswa, "", true);
         window.renderAdminData();
         if (typeof window.simpanAdminKeDB === "function") window.simpanAdminKeDB();
+        if (typeof window.simpanKelasGabunganKeDB === "function") window.simpanKelasGabunganKeDB();
     }
 };
 
@@ -668,15 +1294,71 @@ window.renderLedgerSiswa = function() {
     if (!tbody || !label || !thead) return;
 
     let kls = window.kelasAktifAdmin;
+    let oldFilterBar = document.getElementById('bar-filter-subkelas-ledger');
+
     if (!kls) {
+        if (oldFilterBar) oldFilterBar.style.display = 'none';
         label.innerHTML = '<span style="color:#e74c3c;">Belum Dipilih</span>';
         tbody.innerHTML = '<tr><td colspan="10" style="padding:20px; color:#7f8c8d; font-weight:bold;">Pilih kelas di header atas terlebih dahulu.</td></tr>';
         return;
     }
 
-    label.innerHTML = '<span style="color:#2980b9;">' + kls + '</span> <span style="font-size:11px; color:#16a085; font-weight:normal;">(Rumus NA: Rata-rata Kuis 40% + Rata-rata PH 30% + SAS 30%)</span>';
+    let cfgGab = window.ambilKonfigKelasGabungan(kls);
+    let adaSub = cfgGab.subKelas.length > 0;
+    let allSiswa = (window.adminData[kls] || []).slice().sort();
+
+    if (!adaSub) {
+        window._filterSubKelasLedger = "SEMUA";
+        if (oldFilterBar) oldFilterBar.style.display = 'none';
+    } else {
+        if (window._filterSubKelasLedger !== "SEMUA" && window._filterSubKelasLedger !== "__BELUM__" && cfgGab.subKelas.indexOf(window._filterSubKelasLedger) === -1) {
+            window._filterSubKelasLedger = "SEMUA";
+        }
+        let tableWrap = thead.closest('table') ? thead.closest('table').parentElement : null;
+        if (tableWrap && tableWrap.parentElement) {
+            if (!oldFilterBar) {
+                oldFilterBar = document.createElement('div');
+                oldFilterBar.id = 'bar-filter-subkelas-ledger';
+                oldFilterBar.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; background:#f0f9ff; border:1px solid #7dd3fc; border-radius:8px; padding:7px 12px; margin-bottom:10px;';
+                tableWrap.parentElement.insertBefore(oldFilterBar, tableWrap);
+            }
+            let belumCnt = allSiswa.filter(function(nm) {
+                let sk = window.ambilSubKelasSiswa(kls, nm);
+                return !sk || cfgGab.subKelas.indexOf(sk) === -1;
+            }).length;
+
+            let optHtml = '<option value="SEMUA">📚 Semua Kelompok ' + kls + ' (' + allSiswa.length + ' Siswa)</option>' +
+                cfgGab.subKelas.map(function(sk) {
+                    let c = allSiswa.filter(function(nm) { return window.ambilSubKelasSiswa(kls, nm) === sk; }).length;
+                    let sel = (window._filterSubKelasLedger === sk) ? ' selected' : '';
+                    return '<option value="' + sk.replace(/"/g, '&quot;') + '"' + sel + '>🏫 Kelas Spesifik: ' + sk + ' (' + c + ' Siswa)</option>';
+                }).join('') +
+                (belumCnt > 0 ? ('<option value="__BELUM__"' + (window._filterSubKelasLedger === "__BELUM__" ? ' selected' : '') + '>❓ Belum Diatur Sub-Kelas (' + belumCnt + ' Siswa)</option>') : '');
+
+            oldFilterBar.style.display = 'flex';
+            oldFilterBar.innerHTML =
+                '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+                    '<span style="font-size:12px; font-weight:800; color:#0b3954;">🔗 Tampilan Kelas Gabungan:</span>' +
+                    '<select id="select-filter-subkelas-ledger" class="input-box" style="margin:0; width:auto; min-width:220px; padding:5px 9px; font-size:12px; font-weight:700;" onchange="window._filterSubKelasLedger=this.value; if(this.value!==\'__BELUM__\'){ window.subKelasAktifAdmin=(this.value===\'SEMUA\'?\'\':this.value); var sK=document.getElementById(\'admin-select-kelas\'); if(sK) sK.value=window.ambilValueDropdownKelasAdmin(); } window.renderLedgerSiswa();">' + optHtml + '</select>' +
+                '</div>' +
+                '<span style="font-size:11px; color:#0369a1; font-weight:700;">💡 Tombol Export Excel mendukung pilih Kelompok atau per Sub-Kelas spesifik</span>';
+        }
+    }
+
+    let filterSub = adaSub ? (window._filterSubKelasLedger || "SEMUA") : "SEMUA";
+    let siswaArr = allSiswa.filter(function(nama) {
+        if (!adaSub || filterSub === "SEMUA") return true;
+        let sk = window.ambilSubKelasSiswa(kls, nama);
+        if (filterSub === "__BELUM__") return !sk || cfgGab.subKelas.indexOf(sk) === -1;
+        return sk === filterSub;
+    });
+
+    let labelTampil = (adaSub && filterSub !== "SEMUA")
+        ? (filterSub === "__BELUM__" ? (kls + ' • Belum Diatur') : (filterSub + ' (Kelompok ' + kls + ')'))
+        : kls;
+
+    label.innerHTML = '<span style="color:#2980b9;">' + labelTampil + '</span> <span style="font-size:11px; color:#16a085; font-weight:normal;">(Rumus NA: Rata-rata Kuis 40% + Rata-rata PH 30% + SAS 30%)</span>';
     let kkm = window.dapatkanKKMKelas(kls);
-    let siswaArr = (window.adminData[kls] || []).slice().sort();
 
     let absData = (window.adminAbsensiData && window.adminAbsensiData[kls]) ? window.adminAbsensiData[kls] : { status: {} };
     let kolomUjian = window.ambilKolomLedgerKelas(kls);
@@ -684,7 +1366,8 @@ window.renderLedgerSiswa = function() {
     let theadHTML =
         '<tr>' +
             '<th rowspan="2" style="width:40px; background:#2c3e50; position:sticky; left:0; z-index:4;">No</th>' +
-            '<th rowspan="2" style="text-align:left; background:#2c3e50; min-width:180px; position:sticky; left:40px; z-index:4;">Nama Siswa</th>';
+            '<th rowspan="2" style="text-align:left; background:#2c3e50; min-width:180px; position:sticky; left:40px; z-index:4;">Nama Siswa</th>' +
+            (adaSub ? '<th rowspan="2" style="background:#1e3a5f; min-width:115px; color:#bae6fd;">Kelas Asal</th>' : '');
 
     kolomUjian.forEach(function(kol, i) {
         let kat = window.deteksiKategoriKolomLedger(kol);
@@ -713,7 +1396,7 @@ window.renderLedgerSiswa = function() {
     thead.innerHTML = theadHTML;
 
     if (siswaArr.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="' + (8 + kolomUjian.length) + '" style="padding:20px; color:#e67e22; font-weight:bold;">Kelas ini belum memiliki daftar siswa.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="' + ((adaSub ? 9 : 8) + kolomUjian.length) + '" style="padding:20px; color:#e67e22; font-weight:bold;">Belum ada siswa pada tampilan kelas ini.</td></tr>';
         return;
     }
 
@@ -759,11 +1442,16 @@ window.renderLedgerSiswa = function() {
         let isNA_KKM = hasilNA.adaNilai && nilaiAkhir < kkm;
         let safeKlsAttr = kls.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         let bgRow = isNA_KKM ? '#fdf2f2' : '#ffffff';
+        let skSiswa = adaSub ? window.ambilSubKelasSiswa(kls, nama) : '';
+        let tdSubKelas = adaSub
+            ? '<td style="font-size:11px; font-weight:700; color:' + (skSiswa ? '#0369a1' : '#94a3b8') + '; white-space:nowrap;">' + (skSiswa || '-') + '</td>'
+            : '';
 
         html +=
         '<tr style="border-bottom:1px solid #eee; background:' + bgRow + '">' +
             '<td style="color:#7f8c8d; font-weight:bold; position:sticky; left:0; background:' + bgRow + '; z-index:2;">' + (idx + 1) + '</td>' +
             '<td style="text-align:left; font-weight:bold; color:#2c3e50; position:sticky; left:40px; background:' + bgRow + '; z-index:2;">' + nama + '</td>' +
+            tdSubKelas +
             barisNilai +
             '<td style="font-size:15px; font-weight:900; color:' + (isNA_KKM ? '#c0392b' : '#16a085') + ';">' + (hasilNA.adaNilai ? nilaiAkhir.toFixed(1) : '-') + '</td>' +
             '<td style="font-weight:bold; color:#27ae60;">' + cH + '</td>' +
@@ -777,7 +1465,7 @@ window.renderLedgerSiswa = function() {
     });
 
     html += '<tr style="background:#ecf0f1; font-weight:bold; border-top:2px solid #bdc3c7;">' +
-        '<td colspan="2" style="text-align:right; color:#2c3e50; position:sticky; left:0; background:#ecf0f1; z-index:2; padding-right:12px;">Rata-rata Kelas :</td>';
+        '<td colspan="' + (adaSub ? 3 : 2) + '" style="text-align:right; color:#2c3e50; position:sticky; left:0; background:#ecf0f1; z-index:2; padding-right:12px;">' + (adaSub && filterSub === "SEMUA" ? 'Rata-rata Kelompok :' : 'Rata-rata Kelas :') + '</td>';
 
     kolomUjian.forEach(function(kol, i) {
         let rata = countSiswaPerKolom[i] > 0 ? (totalNilaiPerKolom[i] / countSiswaPerKolom[i]) : 0;
@@ -955,10 +1643,97 @@ window.exportExcelLedgerSiswa = function() {
     let siswaArr = (window.adminData[kls] || []).slice().sort();
     if (siswaArr.length === 0) return alert("Belum ada siswa di kelas ini!");
 
+    let cfg = window.ambilKonfigKelasGabungan(kls);
+    if (cfg.subKelas.length === 0) {
+        window.eksekusiExportLedgerSiswa(kls, "SEMUA");
+        return;
+    }
+
+    // Jika kelas gabungan -> buka modal pilih export (Kelompok Gabungan atau Per Kelas Spesifik)
+    let modal = document.getElementById('modal-pilih-export-ledger');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-pilih-export-ledger';
+        modal.className = 'modal-overlay';
+        modal.onclick = function(e) { if (e.target === modal) window.tutupModal('modal-pilih-export-ledger'); };
+        modal.innerHTML =
+            '<div class="modal-box" style="width:480px; max-width:94vw; border-radius:14px; overflow:hidden;">' +
+                '<div class="modal-header" style="background:linear-gradient(135deg,#0b3954,#0284c7); color:#ffffff;">' +
+                    '<div>' +
+                        '<h3 style="margin:0; font-size:15.5px;">📊 Pilih Cakupan Export Ledger</h3>' +
+                        '<div id="sub-pilih-export-ledger" style="font-size:11px; color:#bae6fd; margin-top:2px;"></div>' +
+                    '</div>' +
+                    '<button type="button" class="close-btn" style="color:#ffffff;" onclick="window.tutupModal(\'modal-pilih-export-ledger\')">✕</button>' +
+                '</div>' +
+                '<div id="body-pilih-export-ledger" class="modal-body" style="padding:16px; background:#f8fafc; display:flex; flex-direction:column; gap:10px;"></div>' +
+            '</div>';
+        document.body.appendChild(modal);
+    }
+
+    let safeKlsJS = kls.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    let belumCnt = siswaArr.filter(function(nm) {
+        let sk = window.ambilSubKelasSiswa(kls, nm);
+        return !sk || cfg.subKelas.indexOf(sk) === -1;
+    }).length;
+
+    let subBtns = cfg.subKelas.map(function(sk) {
+        let cnt = siswaArr.filter(function(nm) { return window.ambilSubKelasSiswa(kls, nm) === sk; }).length;
+        let safeSkJS = sk.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return '<button type="button" onclick="window.tutupModal(\'modal-pilih-export-ledger\'); window.eksekusiExportLedgerSiswa(\'' + safeKlsJS + '\', \'' + safeSkJS + '\')" ' +
+            'style="display:flex; justify-content:space-between; align-items:center; width:100%; background:#ffffff; border:1.5px solid #7dd3fc; border-radius:10px; padding:10px 13px; cursor:pointer; font-weight:800; color:#0c4a6e; font-size:13px;">' +
+            '<span>🏫 Kelas Spesifik: ' + sk + '</span>' +
+            '<span style="background:#e0f2fe; color:#0369a1; padding:2px 9px; border-radius:999px; font-size:11px;">' + cnt + ' Siswa ➔</span>' +
+        '</button>';
+    }).join('');
+
+    let subEl = document.getElementById('sub-pilih-export-ledger');
+    if (subEl) subEl.innerText = 'Kelompok ' + kls + ' (' + cfg.subKelas.length + ' Sub-Kelas • ' + siswaArr.length + ' Siswa)';
+
+    let bodyEl = document.getElementById('body-pilih-export-ledger');
+    if (bodyEl) {
+        bodyEl.innerHTML =
+            '<div style="font-size:11.5px; font-weight:800; color:#475569;">1. Export Gabungan (Semua Sub-Kelas dalam 1 Tabel):</div>' +
+            '<button type="button" onclick="window.tutupModal(\'modal-pilih-export-ledger\'); window.eksekusiExportLedgerSiswa(\'' + safeKlsJS + '\', \'SEMUA\')" ' +
+                'style="display:flex; justify-content:space-between; align-items:center; width:100%; background:linear-gradient(135deg,#0b3954,#145374); border:none; border-radius:10px; padding:12px 14px; cursor:pointer; font-weight:800; color:#ffffff; font-size:13px;">' +
+                '<span>📚 Kelompok Kelas: ' + kls + ' (Semua)</span>' +
+                '<span style="background:rgba(255,255,255,0.2); padding:2px 9px; border-radius:999px; font-size:11px;">' + siswaArr.length + ' Siswa ➔</span>' +
+            '</button>' +
+            '<div style="font-size:11.5px; font-weight:800; color:#475569; margin-top:4px;">2. Export Per Kelas Spesifik (Hanya Siswa Kelas Tersebut):</div>' +
+            subBtns +
+            (belumCnt > 0
+                ? '<button type="button" onclick="window.tutupModal(\'modal-pilih-export-ledger\'); window.eksekusiExportLedgerSiswa(\'' + safeKlsJS + '\', \'__BELUM__\')" ' +
+                      'style="display:flex; justify-content:space-between; align-items:center; width:100%; background:#fffbeb; border:1.5px dashed #f59e0b; border-radius:10px; padding:9px 13px; cursor:pointer; font-weight:800; color:#92400e; font-size:12px;">' +
+                      '<span>❓ Siswa Belum Diatur Sub-Kelas</span>' +
+                      '<span style="font-size:11px;">' + belumCnt + ' Siswa ➔</span>' +
+                  '</button>'
+                : '');
+    }
+
+    window.bukaModal('modal-pilih-export-ledger');
+};
+
+window.eksekusiExportLedgerSiswa = function(kls, modeSubKelas) {
+    let allSiswa = (window.adminData[kls] || []).slice().sort();
+    let cfg = window.ambilKonfigKelasGabungan(kls);
+    let adaSub = cfg.subKelas.length > 0;
+    let targetMode = modeSubKelas || "SEMUA";
+
+    let siswaArr = allSiswa.filter(function(nama) {
+        if (!adaSub || targetMode === "SEMUA") return true;
+        let sk = window.ambilSubKelasSiswa(kls, nama);
+        if (targetMode === "__BELUM__") return !sk || cfg.subKelas.indexOf(sk) === -1;
+        return sk === targetMode;
+    });
+
+    if (siswaArr.length === 0) {
+        return alert("⚠️ Tidak ada siswa pada pilihan kelas tersebut!");
+    }
+
     let absData = (window.adminAbsensiData && window.adminAbsensiData[kls]) ? window.adminAbsensiData[kls] : { status: {} };
     let kolomUjian = window.ambilKolomLedgerKelas(kls);
+    let sertakanKolomAsal = Boolean(adaSub && targetMode === "SEMUA");
 
-    let headers = ["No", "Nama Siswa"];
+    let headers = sertakanKolomAsal ? ["No", "Nama Siswa", "Kelas Asal"] : ["No", "Nama Siswa"];
     kolomUjian.forEach(function(k) { headers.push(k); });
     headers.push("Nilai Akhir", "H", "S", "I", "A");
 
@@ -973,7 +1748,10 @@ window.exportExcelLedgerSiswa = function() {
         let cH = 0, cS = 0, cI = 0, cA = 0;
         statArr.forEach(function(s) { if (s === 'H') cH++; else if (s === 'S') cS++; else if (s === 'I') cI++; else if (s === 'A') cA++; });
 
-        let row = [idx + 1, nama];
+        let row = sertakanKolomAsal
+            ? [idx + 1, nama, window.ambilSubKelasSiswa(kls, nama) || "-"]
+            : [idx + 1, nama];
+
         kolomUjian.forEach(function(kol, i) {
             let rekapPaket = window.ambilObjekRekapPaket(kls, kol);
             let dataSiswa = window.ambilDataSiswaDiObjekRekap(rekapPaket, nama);
@@ -995,16 +1773,23 @@ window.exportExcelLedgerSiswa = function() {
         rows.push(row);
     });
 
-    let footerRow = ["", "RATA-RATA KELAS"];
+    let footerRow = sertakanKolomAsal ? ["", "RATA-RATA KELOMPOK", ""] : ["", "RATA-RATA KELAS"];
     kolomUjian.forEach(function(kol, i) {
         footerRow.push(countSiswaPerKolom[i] > 0 ? (totalNilaiPerKolom[i] / countSiswaPerKolom[i]).toFixed(1) : "-");
     });
     footerRow.push(countSiswaAkhir > 0 ? (totalNilaiAkhir / countSiswaAkhir).toFixed(1) : "-", "", "", "", "");
 
+    let labelExport = (targetMode === "SEMUA")
+        ? kls
+        : (targetMode === "__BELUM__" ? (kls + " (Belum Diatur Sub-Kelas)") : targetMode);
+    let subLabel = (targetMode === "SEMUA")
+        ? ("Kelompok " + kls + " • Rumus NA (40% Kuis + 30% PH + 30% SAS)")
+        : ("Kelas " + labelExport + " (Kelompok " + kls + ") • Rumus NA (40% Kuis + 30% PH + 30% SAS)");
+
     window.bukaPreviewSpreadsheetUniversal({
-        title: "Ledger Akademik – " + kls,
-        subtitle: "Kelas " + kls + " • Rumus NA (40% Kuis + 30% PH + 30% SAS)",
-        filenameBase: "Ledger_" + kls.replace(/\s+/g, "_"),
+        title: "Ledger Akademik – " + labelExport,
+        subtitle: subLabel,
+        filenameBase: "Ledger_" + labelExport.replace(/\s+/g, "_"),
         headers: headers,
         rows: rows,
         footerRow: footerRow
@@ -1033,6 +1818,7 @@ window.renderRemedialTabAdmin = function() {
     }
 
     let kls = window.kelasAktifAdmin;
+    let subKls = window.subKelasAktifAdmin || "";
     if (!kls) {
         if (lblKls) lblKls.innerHTML = '<span style="color:#e74c3c;">Belum Dipilih</span>';
         if (badge) { badge.innerText = "0"; badge.style.background = "#95a5a6"; }
@@ -1040,12 +1826,13 @@ window.renderRemedialTabAdmin = function() {
         return;
     }
 
-    if (lblKls) lblKls.innerHTML = '<span style="color:#2980b9;">' + kls + '</span>';
+    let labelTampil = subKls ? (subKls + ' (Kelompok ' + kls + ')') : kls;
+    if (lblKls) lblKls.innerHTML = '<span style="color:#2980b9;">' + labelTampil + '</span>';
     let defaultKkm = window.dapatkanKKMKelas(kls);
     if (inpKkm && !inpKkm.value) inpKkm.value = defaultKkm;
     let kkm = (inpKkm && parseFloat(inpKkm.value)) ? parseFloat(inpKkm.value) : defaultKkm;
 
-    let siswaArr = (window.adminData[kls] || []).slice().sort();
+    let siswaArr = window.ambilSiswaAktifAdmin(kls, subKls);
     let kolomUjian = window.ambilKolomLedgerKelas(kls);
 
     // Pasang toolbar filter ujian & tombol preview spreadsheet tepat di samping KKM
@@ -1114,6 +1901,8 @@ window.renderRemedialTabAdmin = function() {
     grupSiswa.forEach(function(g, idx) {
         let safeKlsAttr = kls.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         let safeNamaAttr = g.nama.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        let skTag = !subKls ? window.ambilSubKelasSiswa(kls, g.nama) : "";
+        let badgeSk = skTag ? ' <span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:8px; font-size:9.5px; font-weight:700;">' + skTag + '</span>' : '';
 
         let chipsHtml = g.items.map(function(it) {
             let safeUjianAttr = it.ujian.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
@@ -1132,7 +1921,7 @@ window.renderRemedialTabAdmin = function() {
         '<tr class="remed-compact-row">' +
             '<td style="text-align:center; font-weight:800; color:#b91c1c;">' + (idx + 1) + '</td>' +
             '<td style="text-align:left; font-weight:800; color:#0f172a;">' +
-                '<div>' + g.nama + '</div>' +
+                '<div>' + g.nama + badgeSk + '</div>' +
                 '<span class="remed-count-sub">' + g.items.length + ' evaluasi di bawah KKM ' + kkm + '</span>' +
             '</td>' +
             '<td style="text-align:left; padding:6px 8px !important;">' +
@@ -1149,12 +1938,14 @@ window.renderRemedialTabAdmin = function() {
 
 window.exportExcelRemedialAdmin = function() {
     let kls = window.kelasAktifAdmin;
+    let subKls = window.subKelasAktifAdmin || "";
     if (!kls) return alert("Pilih kelas terlebih dahulu!");
     let inpKkm = document.getElementById('input-kkm-remedial-admin');
     let kkm = (inpKkm && parseFloat(inpKkm.value)) ? parseFloat(inpKkm.value) : window.dapatkanKKMKelas(kls);
-    let siswaArr = (window.adminData[kls] || []).slice().sort();
+    let siswaArr = window.ambilSiswaAktifAdmin(kls, subKls);
     let kolomUjian = window.ambilKolomLedgerKelas(kls);
     let filterUjian = window._filterUjianRemedialAdmin || "SEMUA";
+    let adaSub = !subKls && (window.ambilKonfigKelasGabungan(kls).subKelas.length > 0);
 
     let rows = [];
     let no = 1;
@@ -1166,18 +1957,20 @@ window.exportExcelRemedialAdmin = function() {
             if (dataSiswa && dataSiswa.nilaiAkhir !== undefined) {
                 let n = parseFloat(dataSiswa.nilaiAkhir);
                 if (!isNaN(n) && n < kkm) {
-                    rows.push([no++, nama, kol, n.toFixed(1), kkm, (kkm - n).toFixed(1)]);
+                    if (adaSub) rows.push([no++, nama, window.ambilSubKelasSiswa(kls, nama) || "-", kol, n.toFixed(1), kkm, (kkm - n).toFixed(1)]);
+                    else rows.push([no++, nama, kol, n.toFixed(1), kkm, (kkm - n).toFixed(1)]);
                 }
             }
         });
     });
 
     if (rows.length === 0) return alert("Tidak ada data remedial untuk ditampilkan.");
+    let labelExp = subKls || kls;
     window.bukaPreviewSpreadsheetUniversal({
-        title: "Daftar Remedial Siswa – " + kls,
-        subtitle: "Kelas " + kls + " • KKM " + kkm,
-        filenameBase: "Remedial_" + kls.replace(/\s+/g, "_"),
-        headers: ["No", "Nama Siswa", "Nama Evaluasi", "Nilai Awal", "KKM", "Kekurangan"],
+        title: "Daftar Remedial Siswa – " + labelExp,
+        subtitle: (subKls ? ("Kelas " + subKls + " (Kelompok " + kls + ")") : ("Kelas " + kls)) + " • KKM " + kkm,
+        filenameBase: "Remedial_" + labelExp.replace(/\s+/g, "_"),
+        headers: adaSub ? ["No", "Nama Siswa", "Kelas Asal", "Nama Evaluasi", "Nilai Awal", "KKM", "Kekurangan"] : ["No", "Nama Siswa", "Nama Evaluasi", "Nilai Awal", "KKM", "Kekurangan"],
         rows: rows
     });
 };
@@ -1188,7 +1981,8 @@ window.updateModalRemedial = function() {
     let kkmInput = document.getElementById('rem-input-kkm');
     if (!selKelas || !selPaket || !kkmInput) return;
 
-    let kls = selKelas.value;
+    let info = window.parsePilihanKelasAdmin(selKelas.value);
+    let kls = info.parentKls;
     if (!kls) {
         selPaket.innerHTML = '<option value="">-- Pilih Kelas Dahulu --</option>';
         window.renderDaftarRemedial();
@@ -1212,7 +2006,10 @@ window.renderDaftarRemedial = function() {
     let selPaket = document.getElementById('rem-select-paket');
     let inpKkm = document.getElementById('rem-input-kkm');
 
-    let kls = (selKelas && selKelas.value) ? selKelas.value : window.kelasAktifAdmin;
+    let rawSel = (selKelas && selKelas.value) ? selKelas.value : window.ambilValueDropdownKelasAdmin();
+    let info = window.parsePilihanKelasAdmin(rawSel);
+    let kls = info.parentKls;
+    let subKls = info.subKls;
     let pkt = (selPaket && selPaket.value) ? selPaket.value : "SEMUA";
     let kkm = (inpKkm && parseFloat(inpKkm.value)) ? parseFloat(inpKkm.value) : window.dapatkanKKMKelas(kls);
 
@@ -1221,7 +2018,7 @@ window.renderDaftarRemedial = function() {
         return;
     }
 
-    let siswaArr = (window.adminData[kls] || []).slice().sort();
+    let siswaArr = window.ambilSiswaAktifAdmin(kls, subKls);
     let kolomUjian = window.ambilKolomLedgerKelas(kls);
 
     let daftarRemed = [];
@@ -1247,11 +2044,13 @@ window.renderDaftarRemedial = function() {
         let safeKlsAttr = kls.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         let safeNamaAttr = item.nama.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         let safeUjianAttr = item.ujian.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        let skTag = !subKls ? window.ambilSubKelasSiswa(kls, item.nama) : "";
+        let badgeSk = skTag ? ' <span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:8px; font-size:10px; font-weight:700;">' + skTag + '</span>' : '';
 
         htmlCards +=
         '<div style="display:flex; justify-content:space-between; align-items:center; background:#fdf2f2; border:1px solid #fadbd8; border-left:4px solid #c0392b; padding:12px 15px; border-radius:8px;">' +
             '<div>' +
-                '<div style="font-size:11px; color:#7f8c8d; margin-bottom:2px;"><span style="background:#34495e; color:white; padding:1px 5px; border-radius:3px;">' + item.ujian + '</span></div>' +
+                '<div style="font-size:11px; color:#7f8c8d; margin-bottom:2px;"><span style="background:#34495e; color:white; padding:1px 5px; border-radius:3px;">' + item.ujian + '</span>' + badgeSk + '</div>' +
                 '<div style="font-size:14px; font-weight:bold; color:#c0392b; margin-bottom:2px;">' + item.nama + '</div>' +
                 '<div style="font-size:12px; color:#2c3e50;">Nilai Awal: <b style="color:#c0392b; font-size:14px;">' + item.nilai.toFixed(1) + '</b> &nbsp;|&nbsp; KKM: <b>' + kkm + '</b></div>' +
             '</div>' +
@@ -1425,13 +2224,19 @@ window.aktifkanUjianRemedial = function(kls, paketTarget, nama, maxKkm) {
 
 window.bukaModalRemedial = function() {
     let selRekapKls = document.getElementById("filter-rekap-kelas");
-    let kls = (selRekapKls && selRekapKls.value) ? selRekapKls.value : window.kelasAktifAdmin;
+    let targetVal = (selRekapKls && selRekapKls.value) ? selRekapKls.value : window.ambilValueDropdownKelasAdmin();
     let selKelas = document.getElementById("rem-select-kelas");
 
     let htmlOpt = '<option value="">-- Pilih Kelas --</option>';
     Object.keys(window.adminData || {}).sort().forEach(function(k) {
-        let sel = (k === kls) ? "selected" : "";
-        htmlOpt += '<option value="' + k + '" ' + sel + '>' + k + '</option>';
+        let cfgGab = window.ambilKonfigKelasGabungan(k);
+        let subList = cfgGab.subKelas || [];
+        let safeK = k.replace(/"/g, '&quot;');
+        htmlOpt += '<option value="' + safeK + '"' + (k === targetVal ? ' selected' : '') + '>' + k + (subList.length > 0 ? (' (Gabungan ' + subList.length + ' Kelas)') : '') + '</option>';
+        subList.forEach(function(sk) {
+            let valSub = k + '::SUB::' + sk;
+            htmlOpt += '<option value="' + valSub.replace(/"/g, '&quot;') + '"' + (valSub === targetVal ? ' selected' : '') + '>&nbsp;&nbsp;&nbsp;↳ ' + sk + ' (' + k + ')</option>';
+        });
     });
     if (selKelas) selKelas.innerHTML = htmlOpt;
 
@@ -1486,8 +2291,7 @@ window.pastikanDataAbsensiKelas = function(kls) {
 };
 
 window.tambahPertemuanAbsensi = function() {
-    let selKelas = document.getElementById('admin-select-kelas');
-    let kls = (selKelas && selKelas.value) || window.kelasAktifAdmin;
+    let kls = window.kelasAktifAdmin;
     if (!kls) return alert("Pilih kelas terlebih dahulu!");
 
     let absData = window.pastikanDataAbsensiKelas(kls);
@@ -1514,8 +2318,7 @@ window.tambahPertemuanAbsensi = function() {
 };
 
 window.editTanggalAbsensi = function(pIndex) {
-    let selKelas = document.getElementById('admin-select-kelas');
-    let kls = (selKelas && selKelas.value) || window.kelasAktifAdmin;
+    let kls = window.kelasAktifAdmin;
     if (!kls || !window.adminAbsensiData[kls] || !window.adminAbsensiData[kls].tgl) return;
 
     let oldTgl = window.adminAbsensiData[kls].tgl[pIndex];
@@ -1536,8 +2339,7 @@ window.editTanggalAbsensi = function(pIndex) {
 };
 
 window.hapusPertemuanAbsensi = function(pIndex) {
-    let selKelas = document.getElementById('admin-select-kelas');
-    let kls = (selKelas && selKelas.value) || window.kelasAktifAdmin;
+    let kls = window.kelasAktifAdmin;
     if (!kls || !window.adminAbsensiData[kls] || !window.adminAbsensiData[kls].tgl) return;
 
     window.tampilkanCustomDialog("confirm", "Hapus kolom Pertemuan " + (pIndex + 1) + " (" + window.adminAbsensiData[kls].tgl[pIndex] + ")?", null, function(isYes) {
@@ -1594,15 +2396,16 @@ window.toggleStatusAbsensi = function(kls, nama, pIndex, el) {
 };
 
 window.setSemuaHadirAbsensi = function(pIndex) {
-    let selKelas = document.getElementById("admin-select-kelas");
-    let kls = (selKelas && selKelas.value) || window.kelasAktifAdmin;
+    let kls = window.kelasAktifAdmin;
+    let subKls = window.subKelasAktifAdmin || "";
     if (!kls || !window.adminAbsensiData[kls] || !window.adminAbsensiData[kls].tgl) return;
 
     let tgl = window.adminAbsensiData[kls].tgl[pIndex];
-    let siswaArr = window.adminData[kls] || [];
+    let siswaArr = window.ambilSiswaAktifAdmin(kls, subKls);
     if (siswaArr.length === 0) return;
 
-    window.tampilkanCustomDialog("confirm", "Set status 'Hadir (H)' untuk SEMUA SISWA pada Pertemuan " + (pIndex + 1) + " (" + tgl + ")?", null, function(isYes) {
+    let labelTarget = subKls ? ("SEMUA SISWA " + subKls) : "SEMUA SISWA";
+    window.tampilkanCustomDialog("confirm", "Set status 'Hadir (H)' untuk " + labelTarget + " pada Pertemuan " + (pIndex + 1) + " (" + tgl + ")?", null, function(isYes) {
         if (!isYes) return;
         let absData = window.pastikanDataAbsensiKelas(kls);
         siswaArr.forEach(function(nama) {
@@ -1769,8 +2572,10 @@ window.renderAbsensiAdmin = function() {
         tableEl.style.borderSpacing = '0';
     }
 
-    let kls = selKelas.value || window.kelasAktifAdmin;
-    if (kls && selKelas.value !== kls) selKelas.value = kls;
+    let kls = window.kelasAktifAdmin;
+    let subKls = window.subKelasAktifAdmin || "";
+    let valDropdown = window.ambilValueDropdownKelasAdmin();
+    if (valDropdown && selKelas.value !== valDropdown) selKelas.value = valDropdown;
 
     let baseHeadHTML =
         '<th style="width:42px; min-width:42px; background:#2c3e50; color:white; text-align:center; position:sticky; left:0; z-index:6; border-right:1px solid #3e5871;">No</th>' +
@@ -1789,11 +2594,12 @@ window.renderAbsensiAdmin = function() {
         return;
     }
 
-    document.getElementById('label-absensi-kelas').innerHTML = '<span style="color:#2980b9;">' + kls + '</span>';
+    let labelTampil = subKls ? (subKls + ' (Kelompok ' + kls + ')') : kls;
+    document.getElementById('label-absensi-kelas').innerHTML = '<span style="color:#2980b9;">' + labelTampil + '</span>';
 
-    let siswaArr = (window.adminData[kls] || []).slice().sort();
+    let siswaArr = window.ambilSiswaAktifAdmin(kls, subKls);
     if (siswaArr.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:#e67e22;">Kelas ini belum memiliki siswa. Silakan input data siswa terlebih dahulu di tab Input Data Siswa & Kelas.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:#e67e22;">Belum ada siswa untuk tampilan kelas ini. Silakan atur di tab Input Data Siswa &amp; Kelas.</td></tr>';
         thead.innerHTML = baseHeadHTML + endHeadHTML;
         return;
     }
@@ -1805,7 +2611,7 @@ window.renderAbsensiAdmin = function() {
     let htmlHead = baseHeadHTML;
     arrTgl.forEach(function(t, pIndex) {
         let safeTglHead = String(t || '').replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-        let sudahAgenda = window.cariIndeksAgendaPadaTanggal(kls, t) >= 0;
+        let sudahAgenda = window.cariIndeksAgendaPadaTanggal(kls, t, subKls) >= 0;
         let clsAgenda = sudahAgenda ? 'is-agenda-done' : 'is-agenda-miss';
         let tipAgenda = sudahAgenda
             ? 'Agenda tanggal ' + t + ' sudah diisi — Klik untuk buka & edit'
@@ -1856,6 +2662,8 @@ window.renderAbsensiAdmin = function() {
             badgeCatatan = ' <span style="background:' + badgeBg + '; color:white; padding:1px 5px; border-radius:10px; font-size:9px; margin-left:3px;">' + badgeTxt + '</span>';
         }
 
+        let skTag = !subKls ? window.ambilSubKelasSiswa(kls, nama) : "";
+        let badgeSk = skTag ? ' <span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:8px; font-size:9.5px; font-weight:700; margin-left:4px;">' + skTag + '</span>' : '';
         let rowBg = (idx % 2 === 1) ? '#f8f9fa' : '#ffffff';
 
         htmlBody +=
@@ -1863,7 +2671,7 @@ window.renderAbsensiAdmin = function() {
                 '<td style="color:#7f8c8d; font-weight:bold; text-align:center; background:' + rowBg + '; position:sticky; left:0; z-index:4;">' + (idx + 1) + '</td>' +
                 '<td style="text-align:left; font-weight:bold; color:#2c3e50; background:' + rowBg + '; position:sticky; left:42px; z-index:4; border-right:2px solid #e1e8ed; min-width:260px;">' +
                     '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%;">' +
-                        '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + nama + '</span>' +
+                        '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + nama + badgeSk + '</span>' +
                         '<button type="button" style="background:#f1c40f; color:#2c3e50; border:none; padding:4px 10px; border-radius:5px; font-size:11px; font-weight:bold; cursor:pointer; flex-shrink:0; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 3px rgba(0,0,0,0.12);" onclick="window.catatanSiswaBuka(\'' + safeKlsAttr + '\', \'' + safeNamaAttr + '\')">📝 Catatan' + badgeCatatan + '</button>' +
                     '</div>' +
                 '</td>' +
@@ -1883,37 +2691,54 @@ window.renderAgendaAdmin = function() {
     let tbody = document.getElementById('body-agenda-mengajar');
     if (!label || !tbody) return;
 
-    if (!window.kelasAktifAdmin) {
+    let kls = window.kelasAktifAdmin;
+    let subKls = window.subKelasAktifAdmin || "";
+
+    if (!kls) {
         label.innerText = "Belum Dipilih"; label.style.color = "#e74c3c";
         tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; color:#7f8c8d; font-weight:bold; padding:20px;'>Pilih kelas terlebih dahulu.</td></tr>";
         return;
     }
 
-    label.innerText = window.kelasAktifAdmin; label.style.color = "#2980b9";
-    if (!window.adminAgendaData[window.kelasAktifAdmin]) window.adminAgendaData[window.kelasAktifAdmin] = [];
-
-    let agendaArr = window.adminAgendaData[window.kelasAktifAdmin];
+    label.innerText = subKls ? (subKls + " (Kelompok " + kls + ")") : kls;
+    label.style.color = "#2980b9";
+    if (!window.adminAgendaData[kls]) window.adminAgendaData[kls] = [];
 
     let totalAgendaSemua = 0;
-    Object.values(window.adminAgendaData).forEach(function(arr) { totalAgendaSemua += arr.length; });
+    Object.values(window.adminAgendaData).forEach(function(arr) { totalAgendaSemua += (arr || []).length; });
     let infoAgenda = document.getElementById('admin-info-total-agenda');
     if (infoAgenda) infoAgenda.innerText = totalAgendaSemua;
 
-    if (agendaArr.length === 0) {
-        tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; color:#7f8c8d; padding:20px;'>Belum ada catatan agenda untuk kelas ini.</td></tr>";
+    let agendaList = [];
+    window.adminAgendaData[kls].forEach(function(item, origIdx) {
+        if (!item) return;
+        let skItem = item.subKelas || "";
+        if (!subKls || !skItem || skItem === subKls) {
+            agendaList.push({ item: item, origIdx: origIdx });
+        }
+    });
+
+    if (agendaList.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='7' style='text-align:center; color:#7f8c8d; padding:20px;'>Belum ada catatan agenda untuk " + (subKls || "kelas ini") + ".</td></tr>";
         return;
     }
 
+    let adaSub = window.ambilKonfigKelasGabungan(kls).subKelas.length > 0;
     let bHTML = '';
-    agendaArr.forEach(function(item, idx) {
+    agendaList.forEach(function(entry, idx) {
+        let item = entry.item;
+        let badgeSub = (adaSub && !subKls)
+            ? ('<div style="margin-top:2px;"><span style="background:' + (item.subKelas ? '#e0f2fe' : '#f1f5f9') + '; color:' + (item.subKelas ? '#0369a1' : '#475569') + '; font-size:10px; font-weight:800; padding:1px 6px; border-radius:8px;">' + (item.subKelas ? ('🏫 ' + item.subKelas) : '📚 Gabungan') + '</span></div>')
+            : '';
+
         bHTML += '<tr>' +
             '<td style="text-align:center; font-weight:bold; color:#7f8c8d;">' + (idx + 1) + '</td>' +
-            '<td style="font-weight:600;">' + item.tgl + '</td>' +
+            '<td style="font-weight:600;">' + item.tgl + badgeSub + '</td>' +
             '<td style="text-align:center; font-weight:bold;">' + item.jp + '</td>' +
             '<td>' + item.materi + '</td>' +
             '<td>' + item.ket + '</td>' +
             '<td style="color:#16a085; font-weight:600;">' + item.rencana + '</td>' +
-            '<td style="text-align:center;"><button style="background:none; color:#c0392b; border:none; cursor:pointer; font-size:14px;" onclick="hapusAgendaAdmin(' + idx + ')" title="Hapus Jurnal">🗑️</button></td>' +
+            '<td style="text-align:center;"><button style="background:none; color:#c0392b; border:none; cursor:pointer; font-size:14px;" onclick="hapusAgendaAdmin(' + entry.origIdx + ')" title="Hapus Jurnal">🗑️</button></td>' +
         '</tr>';
     });
     tbody.innerHTML = bHTML;
@@ -1960,14 +2785,16 @@ window.formatTanggalRingkasAbsen = function(rawStr) {
     return String(rawStr || '-');
 };
 
-window.cariIndeksAgendaPadaTanggal = function(kls, rawTgl) {
+window.cariIndeksAgendaPadaTanggal = function(kls, rawTgl, subKlsOpt) {
     if (!kls || !rawTgl) return -1;
     let targetIso = window.normalisasiTanggalISOAbsen(rawTgl);
     if (!targetIso) return -1;
+    let subKls = (subKlsOpt !== undefined) ? subKlsOpt : (window.subKelasAktifAdmin || "");
     let arr = (window.adminAgendaData && Array.isArray(window.adminAgendaData[kls])) ? window.adminAgendaData[kls] : [];
     for (let i = 0; i < arr.length; i++) {
         let item = arr[i];
         if (!item) continue;
+        if (subKls && item.subKelas && item.subKelas !== subKls) continue;
         let itemIso = window.normalisasiTanggalISOAbsen(item.tgl || item.tanggal);
         if (itemIso === targetIso) return i;
     }
@@ -1977,18 +2804,29 @@ window.cariIndeksAgendaPadaTanggal = function(kls, rawTgl) {
 window.bukaAgendaDariTanggalAbsensi = function(kls, rawTgl) {
     if (!kls) return;
     window.kelasAktifAdmin = kls;
+    let subKls = window.subKelasAktifAdmin || "";
     let btnTabAgenda = document.querySelector('#aws-admin-subtabs .tab-admin-btn[onclick*="tab-agenda"]') ||
                        document.querySelector('.tab-admin-btn[onclick*="tab-agenda"]');
     window.bukaTabAdmin('tab-agenda', btnTabAgenda);
     window.renderAgendaAdmin();
 
     let isoTgl = window.normalisasiTanggalISOAbsen(rawTgl);
-    let idxAgenda = window.cariIndeksAgendaPadaTanggal(kls, rawTgl);
+    let idxAgenda = window.cariIndeksAgendaPadaTanggal(kls, rawTgl, subKls);
 
     setTimeout(function() {
         if (idxAgenda >= 0) {
             let tbodyAg = document.getElementById('body-agenda-mengajar');
-            let targetRow = tbodyAg && tbodyAg.rows ? tbodyAg.rows[idxAgenda] : null;
+            let targetRow = tbodyAg && tbodyAg.rows ? tbodyAg.rows[0] : null;
+            if (tbodyAg && tbodyAg.rows) {
+                let targetIso = window.normalisasiTanggalISOAbsen(rawTgl);
+                for (let r = 0; r < tbodyAg.rows.length; r++) {
+                    let rowTxt = (tbodyAg.rows[r].cells[1] && tbodyAg.rows[r].cells[1].innerText) ? tbodyAg.rows[r].cells[1].innerText.split('\n')[0].trim() : '';
+                    if (window.normalisasiTanggalISOAbsen(rowTxt) === targetIso) {
+                        targetRow = tbodyAg.rows[r];
+                        break;
+                    }
+                }
+            }
             if (targetRow) {
                 targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 targetRow.classList.add('agenda-row-flash');
@@ -2025,9 +2863,13 @@ window.tambahAgendaAdmin = function() {
 
     if (!window.adminAgendaData[window.kelasAktifAdmin]) window.adminAgendaData[window.kelasAktifAdmin] = [];
 
-    window.adminAgendaData[window.kelasAktifAdmin].push({
+    let itemBaru = {
         tgl: tgl, jp: jp, materi: materi, ket: ket, rencana: rencana
-    });
+    };
+    if (window.subKelasAktifAdmin) {
+        itemBaru.subKelas = window.subKelasAktifAdmin;
+    }
+    window.adminAgendaData[window.kelasAktifAdmin].push(itemBaru);
 
     document.getElementById('agenda-materi').value = "";
     document.getElementById('agenda-keterangan').value = "";
@@ -2048,21 +2890,24 @@ window.hapusAgendaAdmin = function(idx) {
 };
 
 window.exportExcelAbsensi = function() {
-    if (!window.kelasAktifAdmin || !window.adminData[window.kelasAktifAdmin] || window.adminData[window.kelasAktifAdmin].length === 0) {
+    let kls = window.kelasAktifAdmin;
+    let subKls = window.subKelasAktifAdmin || "";
+    let siswaArr = window.ambilSiswaAktifAdmin(kls, subKls);
+    if (!kls || siswaArr.length === 0) {
         return alert("Pilih kelas yang memiliki data absensi terlebih dahulu!");
     }
 
-    let absData = window.adminAbsensiData[window.kelasAktifAdmin] || { tgl: [], status: {} };
-    let siswaArr = window.adminData[window.kelasAktifAdmin].slice().sort();
+    let absData = window.adminAbsensiData[kls] || { tgl: [], status: {} };
+    let adaSub = !subKls && (window.ambilKonfigKelasGabungan(kls).subKelas.length > 0);
 
-    let headers = ["No", "Nama Siswa"];
-    absData.tgl.forEach(function(t) { headers.push(t); });
+    let headers = adaSub ? ["No", "Nama Siswa", "Kelas Asal"] : ["No", "Nama Siswa"];
+    (absData.tgl || []).forEach(function(t) { headers.push(t); });
     headers.push("H", "S", "I", "A");
 
     let rows = siswaArr.map(function(s, idx) {
-        let row = [idx + 1, s];
+        let row = adaSub ? [idx + 1, s, window.ambilSubKelasSiswa(kls, s) || "-"] : [idx + 1, s];
         let rekap = { 'H': 0, 'S': 0, 'I': 0, 'A': 0 };
-        absData.tgl.forEach(function(t, i) {
+        (absData.tgl || []).forEach(function(t, i) {
             let stat = (absData.status[s] && absData.status[s][i]) ? absData.status[s][i] : '-';
             if (rekap[stat] !== undefined) rekap[stat]++;
             row.push(stat);
@@ -2071,30 +2916,47 @@ window.exportExcelAbsensi = function() {
         return row;
     });
 
+    let labelExp = subKls || kls;
     window.bukaPreviewSpreadsheetUniversal({
-        title: "Absensi Kelas – " + window.kelasAktifAdmin,
-        subtitle: "Kelas " + window.kelasAktifAdmin + " • " + absData.tgl.length + " Pertemuan",
-        filenameBase: "Absensi_Kelas_" + window.kelasAktifAdmin.replace(/\s+/g, "_"),
+        title: "Absensi Kelas – " + labelExp,
+        subtitle: (subKls ? ("Kelas " + subKls + " (Kelompok " + kls + ")") : ("Kelas " + kls)) + " • " + (absData.tgl || []).length + " Pertemuan",
+        filenameBase: "Absensi_Kelas_" + labelExp.replace(/\s+/g, "_"),
         headers: headers,
         rows: rows
     });
 };
 
 window.exportExcelAgenda = function() {
-    if (!window.kelasAktifAdmin || !window.adminAgendaData[window.kelasAktifAdmin] || window.adminAgendaData[window.kelasAktifAdmin].length === 0) {
+    let kls = window.kelasAktifAdmin;
+    let subKls = window.subKelasAktifAdmin || "";
+    if (!kls || !window.adminAgendaData[kls] || window.adminAgendaData[kls].length === 0) {
         return alert("Pilih kelas yang memiliki catatan agenda terlebih dahulu!");
     }
 
-    let agendaArr = window.adminAgendaData[window.kelasAktifAdmin];
-    let headers = ["No", "Tanggal", "JP", "Materi Pembelajaran", "Keterangan", "Rencana Berikutnya"];
+    let agendaArr = window.adminAgendaData[kls].filter(function(item) {
+        if (!item) return false;
+        return !subKls || !item.subKelas || item.subKelas === subKls;
+    });
+    if (agendaArr.length === 0) {
+        return alert("Belum ada catatan agenda untuk " + (subKls || kls) + "!");
+    }
+
+    let adaSub = !subKls && (window.ambilKonfigKelasGabungan(kls).subKelas.length > 0);
+    let headers = adaSub
+        ? ["No", "Sub-Kelas", "Tanggal", "JP", "Materi Pembelajaran", "Keterangan", "Rencana Berikutnya"]
+        : ["No", "Tanggal", "JP", "Materi Pembelajaran", "Keterangan", "Rencana Berikutnya"];
+
     let rows = agendaArr.map(function(item, idx) {
-        return [idx + 1, item.tgl || "-", item.jp || "-", item.materi || "-", item.ket || "-", item.rencana || "-"];
+        return adaSub
+            ? [idx + 1, item.subKelas || "Gabungan", item.tgl || "-", item.jp || "-", item.materi || "-", item.ket || "-", item.rencana || "-"]
+            : [idx + 1, item.tgl || "-", item.jp || "-", item.materi || "-", item.ket || "-", item.rencana || "-"];
     });
 
+    let labelExp = subKls || kls;
     window.bukaPreviewSpreadsheetUniversal({
-        title: "Agenda Mengajar – " + window.kelasAktifAdmin,
-        subtitle: "Kelas " + window.kelasAktifAdmin,
-        filenameBase: "Agenda_Mengajar_" + window.kelasAktifAdmin.replace(/\s+/g, "_"),
+        title: "Agenda Mengajar – " + labelExp,
+        subtitle: subKls ? ("Kelas " + subKls + " (Kelompok " + kls + ")") : ("Kelas " + kls),
+        filenameBase: "Agenda_Mengajar_" + labelExp.replace(/\s+/g, "_"),
         headers: headers,
         rows: rows
     });
@@ -2135,7 +2997,8 @@ window.NODE_BACKUP_SEMESTER = [
     "admin_live_monitor",
     "admin_jadwal_kalender",
     "admin_catatan_guru",
-    "admin_catatan_kelas"
+    "admin_catatan_kelas",
+    "admin_kelas_gabungan"
 ];
 
 window.NODE_BACKUP_PENUH = window.NODE_BACKUP_SEMESTER.concat([
@@ -2216,6 +3079,7 @@ window.sinkronkanMemoriLokalDariNodeArsip = function(nodeName, val) {
     else if (nodeName === "admin_jadwal_kalender") window.adminJadwalKalenderData = val || { excelHtml: "", events: {} };
     else if (nodeName === "admin_catatan_guru") window.adminCatatanGuruData = Array.isArray(val) ? val : Object.values(val || {});
     else if (nodeName === "admin_catatan_kelas") window.adminCatatanKelasData = val || {};
+    else if (nodeName === "admin_kelas_gabungan") window.adminKelasGabunganData = val || {};
     else if (nodeName === "pages_struktur" && Array.isArray(val)) window.pagesData = val;
 };
 

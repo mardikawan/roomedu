@@ -1548,21 +1548,7 @@ window.jalankanSprinklerOtomatisKebun = function(uName) {
         }
     };
 
-    // 10. Hook Pending Action Foraging di Loop Gerak
-    let origTickSetup = window.mulaiLoopGerakMyWorld;
-    window.mulaiLoopGerakMyWorld = function() {
-        origTickSetup();
-        // Monitor pending action forage ringan tanpa menambah beban
-        clearInterval(window._foragePendingIv);
-        window._foragePendingIv = setInterval(function() {
-            if (!window.myWorldState || !window.myWorldState.isOpen) { clearInterval(window._foragePendingIv); return; }
-            let act = window._openWorldPendingAction;
-            if (act && act.type === "forage" && window.myWorldState.targetX === null) {
-                window._openWorldPendingAction = null;
-                window.bukaModalForagingWorld(act.id);
-            }
-        }, 180);
-    };
+    // Pending action foraging ditangani langsung di loop gerak V12 (tanpa setInterval tambahan)
 })();
 // =========================================================================
 // 10. EKSPANSI BESAR V10:
@@ -2888,12 +2874,20 @@ window.renderHotbarAlatWorld = function() {
         window.bukaModalForagingWorld(uid);
     };
 
-    // 5. Loop Gerak V12: Kecepatan Normal 158 px/s, Naik Sepeda 320 px/s (2x), & Dimensi 4200x2600
+    // 5. Loop Gerak V12 (Hemat CPU/Baterai: 0 DOM write saat diam + tanpa alloc berulang)
     window.mulaiLoopGerakMyWorld = function() {
         let ws = window.myWorldState;
         if (ws.rafId) cancelAnimationFrame(ws.rafId);
         ws.lastFrameMs = performance.now();
         let stuckTimer = 0;
+
+        let cachedUser = (sessionStorage.getItem("username") || "").trim();
+        let cleanUser = (typeof window.normalisasiKeySiswaPet === "function")
+            ? window.normalisasiKeySiswaPet(cachedUser)
+            : cachedUser.toLowerCase();
+
+        let lastX = -999, lastY = -999, lastFacing = null, wasMoving = false, lastOnBike = null;
+        let lastClockMs = 0, lastStaminaMs = performance.now();
 
         function tick(nowMs) {
             if (!ws.isOpen) return;
@@ -2904,13 +2898,17 @@ window.renderHotbarAlatWorld = function() {
                 ws.keys = { up: false, down: false, left: false, right: false };
                 if (window._owJoyState) { window._owJoyState.vx = 0; window._owJoyState.vy = 0; }
                 ws.targetX = null; ws.targetY = null; ws.autoEnterZone = "";
-                window.renderPosisiAvatarMyWorld(false);
+                if (wasMoving) {
+                    wasMoving = false;
+                    window.renderPosisiAvatarMyWorld(false);
+                }
                 ws.rafId = requestAnimationFrame(tick);
                 return;
             }
 
             let dim = window.MY_WORLD_OPEN_DIM;
-            let lbCur = window.pastikanDataV9Expansion(sessionStorage.getItem("username"));
+            let lbMap = window.leaderboardSiswaData;
+            let lbCur = lbMap ? (lbMap[cachedUser] || lbMap[cleanUser]) : null;
             let onBike = Boolean(lbCur && lbCur.myWorldData && lbCur.myWorldData.hasBike && lbCur.myWorldData.ridingBike);
             let speedPx = onBike ? 320 : 158;
 
@@ -2969,51 +2967,73 @@ window.renderHotbarAlatWorld = function() {
                 }
             }
 
-            window.renderPosisiAvatarMyWorld(moving);
-            window.perbaruiMinimapDanJamStardew();
+            let posChanged = (Math.abs(ws.x - lastX) > 0.005 || Math.abs(ws.y - lastY) > 0.005);
+            let needRender = posChanged || (moving !== wasMoving) || (ws.facingRight !== lastFacing);
 
-            let nowWall = Date.now();
-            let gDxPx = Math.max(0, 10.2 - ws.x, ws.x - 23.6) * (dim.w / 100);
-            let gDyPx = Math.max(0, 41.5 - ws.y, ws.y - 53.8) * (dim.h / 100);
-            let gardenEdgeDistPx = Math.hypot(gDxPx, gDyPx);
-
-            if (gardenEdgeDistPx < 24 && nowWall >= ws.exitCooldownUntil && moving) {
-                window.masukKeZonaMyWorld("garden");
-                if (ws.isOpen) ws.rafId = requestAnimationFrame(tick);
-                return;
+            if (needRender) {
+                lastX = ws.x;
+                lastY = ws.y;
+                lastFacing = ws.facingRight;
+                wasMoving = moving;
+                window.renderPosisiAvatarMyWorld(moving);
+                window.perbaruiMinimapDanJamStardew(true);
+            } else if (nowMs - lastClockMs >= 1000) {
+                lastClockMs = nowMs;
+                window.perbaruiMinimapDanJamStardew(false);
             }
 
-            let closestZone = null, closestPx = 9999;
-            window.MY_WORLD_ZONES.forEach(function(z) {
-                let dPx = (z.id === "garden")
-                    ? gardenEdgeDistPx
-                    : Math.hypot((ws.x - z.doorX) * (dim.w / 100), (ws.y - z.doorY) * (dim.h / 100));
-                if (dPx < closestPx) { closestPx = dPx; closestZone = z; }
-            });
-
-            if (closestZone && closestZone.id !== "garden" && closestPx < 56 && nowWall >= ws.exitCooldownUntil && moving) {
-                window.masukKeZonaMyWorld(closestZone.id);
-                if (ws.isOpen) ws.rafId = requestAnimationFrame(tick);
-                return;
+            if (nowMs - lastStaminaMs >= 18000) {
+                lastStaminaMs = nowMs;
+                if (typeof window.perbaruiBarStaminaHUD === "function") window.perbaruiBarStaminaHUD();
             }
 
-            let newNear = (closestZone && closestPx < 135) ? closestZone.id : "";
-            if (newNear !== ws.nearZoneId) {
-                ws.nearZoneId = newNear;
-                document.querySelectorAll(".world-zone-btn").forEach(function(b) { b.classList.remove("is-near"); });
-                let hintEl = document.getElementById("myworld-enter-hint");
-                let btnEnter = document.getElementById("btn-myworld-enter-now");
+            if (posChanged || moving || lastOnBike !== onBike) {
+                let bikeChanged = (lastOnBike !== onBike);
+                lastOnBike = onBike;
 
-                if (newNear && closestZone) {
-                    let zBtn = document.getElementById("world-zone-" + newNear);
-                    if (zBtn) zBtn.classList.add("is-near");
-                    if (hintEl) hintEl.innerHTML = "📍 Di dekat <b>" + closestZone.nama + "</b>";
-                    if (btnEnter) { btnEnter.style.display = "inline-flex"; btnEnter.innerText = "🚪 Buka " + closestZone.labelSingkat; }
-                } else {
-                    if (hintEl) hintEl.innerHTML = onBike
-                        ? "🚲 Sedang bersepeda (2× lebih cepat)! Tekan <b>B</b> atau 🚲 untuk turun."
-                        : "🕹️ Gunakan Analog / WASD untuk menjelajah, timba air di <b>Sumur</b>, &amp; tangkap ikan/serangga!";
-                    if (btnEnter) btnEnter.style.display = "none";
+                let nowWall = Date.now();
+                let gDxPx = Math.max(0, 10.2 - ws.x, ws.x - 23.6) * (dim.w / 100);
+                let gDyPx = Math.max(0, 41.5 - ws.y, ws.y - 53.8) * (dim.h / 100);
+                let gardenEdgeDistPx = Math.hypot(gDxPx, gDyPx);
+
+                if (gardenEdgeDistPx < 24 && nowWall >= ws.exitCooldownUntil && moving) {
+                    window.masukKeZonaMyWorld("garden");
+                    if (ws.isOpen) ws.rafId = requestAnimationFrame(tick);
+                    return;
+                }
+
+                let closestZone = null, closestPx = 9999;
+                window.MY_WORLD_ZONES.forEach(function(z) {
+                    let dPx = (z.id === "garden")
+                        ? gardenEdgeDistPx
+                        : Math.hypot((ws.x - z.doorX) * (dim.w / 100), (ws.y - z.doorY) * (dim.h / 100));
+                    if (dPx < closestPx) { closestPx = dPx; closestZone = z; }
+                });
+
+                if (closestZone && closestZone.id !== "garden" && closestPx < 56 && nowWall >= ws.exitCooldownUntil && moving) {
+                    window.masukKeZonaMyWorld(closestZone.id);
+                    if (ws.isOpen) ws.rafId = requestAnimationFrame(tick);
+                    return;
+                }
+
+                let newNear = (closestZone && closestPx < 135) ? closestZone.id : "";
+                if (newNear !== ws.nearZoneId || (bikeChanged && !newNear)) {
+                    ws.nearZoneId = newNear;
+                    document.querySelectorAll(".world-zone-btn.is-near").forEach(function(b) { b.classList.remove("is-near"); });
+                    let hintEl = document.getElementById("myworld-enter-hint");
+                    let btnEnter = document.getElementById("btn-myworld-enter-now");
+
+                    if (newNear && closestZone) {
+                        let zBtn = document.getElementById("world-zone-" + newNear);
+                        if (zBtn) zBtn.classList.add("is-near");
+                        if (hintEl) hintEl.innerHTML = "📍 Di dekat <b>" + closestZone.nama + "</b>";
+                        if (btnEnter) { btnEnter.style.display = "inline-flex"; btnEnter.innerText = "🚪 Buka " + closestZone.labelSingkat; }
+                    } else {
+                        if (hintEl) hintEl.innerHTML = onBike
+                            ? "🚲 Sedang bersepeda (2× lebih cepat)! Tekan <b>B</b> atau 🚲 untuk turun."
+                            : "🕹️ Gunakan Analog / WASD untuk menjelajah, timba air di <b>Sumur</b>, &amp; tangkap ikan/serangga!";
+                        if (btnEnter) btnEnter.style.display = "none";
+                    }
                 }
             }
 
@@ -3410,6 +3430,7 @@ window.mulaiLoopSubWorld = function() {
     if (window._subWorldRafId) cancelAnimationFrame(window._subWorldRafId);
     window._subWorldLastMs = performance.now();
     let stuckSec = 0;
+    let lastX = -999, lastY = -999, lastFacing = null, wasMoving = false, lastMode = "";
 
     function tick(nowMs) {
         let mode = window.modeSubWorldAktifSekarang();
@@ -3423,12 +3444,15 @@ window.mulaiLoopSubWorld = function() {
             st.keys = { up: false, down: false, left: false, right: false };
             st.targetX = null; st.targetY = null; st.pendingFn = null;
             window._subWorldJoy.vx = 0; window._subWorldJoy.vy = 0;
-            window.renderPosisiAvatarSubWorld(mode, false);
+            if (wasMoving) {
+                wasMoving = false;
+                window.renderPosisiAvatarSubWorld(mode, false);
+            }
             window._subWorldRafId = requestAnimationFrame(tick);
             return;
         }
 
-        // Kecepatan jalan halus & santai (lebih dari 2x lebih pelan dari sebelumnya)
+        // Kecepatan jalan halus & santai
         let speedX = 11.2;
         let speedY = 14.5;
         let vx = (window._subWorldJoy.mode === mode) ? (window._subWorldJoy.vx || 0) : 0;
@@ -3481,7 +3505,14 @@ window.mulaiLoopSubWorld = function() {
             }
         }
 
-        window.renderPosisiAvatarSubWorld(mode, moving);
+        if (mode !== lastMode || Math.abs(st.x - lastX) > 0.005 || Math.abs(st.y - lastY) > 0.005 || moving !== wasMoving || st.facingRight !== lastFacing) {
+            lastMode = mode;
+            lastX = st.x;
+            lastY = st.y;
+            lastFacing = st.facingRight;
+            wasMoving = moving;
+            window.renderPosisiAvatarSubWorld(mode, moving);
+        }
 
         // Deteksi otomatis menginjak Lingkaran Portal Keluar ke My World
         if (moving && Date.now() >= (st.exitReadyAt || 0)) {

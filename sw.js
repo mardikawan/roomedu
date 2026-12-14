@@ -1,144 +1,149 @@
-const CACHE_NAME = 'mahardika-pwa-v37';
+/* =========================================================================
+   SERVICE WORKER AUTO-UPDATE — MARDIKAWAN ROOM EDU
+   - Otomatis cek versi terbaru tanpa perlu menaikkan angka versi manual
+   - HTML, JS, CSS, JSON: Revalidasi ETag (no-cache) + fallback offline (3,2 detik)
+   - Gambar, Font, CDN: Stale-While-Revalidate (0 ms instan)
+   - Perintah darurat CLEAR_ALL_CACHES untuk tombol "Refresh Paksa Siswa"
+   ========================================================================= */
 
-// Daftar file inti aplikasi (sudah mencakup My World, My Castle, Dashboard, & My Growth)
-const CORE_ASSETS = [
+const CACHE_NAME = 'mahardika-pwa-auto';
+const STATIC_CACHE = 'mahardika-static-auto';
+const NETWORK_TIMEOUT_MS = 3200;
+
+const CORE_PRECACHE = [
     './',
     './index.html',
+    './manifest.json',
+    './icon-192.png',
     './style.css',
-    './personal-growth.css',
     './kumpul-tugas.css',
-    './kumpul-tugas-core.js',
-    './kumpul-tugas-ui.js',
     './main.js',
-    './modul-interaktif.js',
-    './canvas-draw.js',
-    './administrasi-guru.js',
-    './bank-soal-manajer.js',
-    './ujian-rekap-cbt.js',
-    './ekstrakurikuler.js',
-    './flashcards.js',
-    './ruang-latihan.js',
-    './fitur-afektif-games.js',
-    './my-pet-engine.js',
-    './my-garden-engine.js',
-    './my-farm-engine.js',
-    './my-lab-engine.js',
-    './my-arcade-engine.js',
-    './my-world-hub.js',
-    './my-world-expansion.js',
-    './my-castle-engine.js',
-    './a4-layout-engine.js',
-    './page-cakupan-engine.js',
-    './modul-ajar-engine.js',
-    './modul-ajar-export.js',
-    './workspace-dashboard.js',
-    './personal-growth-foods.js',
-    './personal-growth-core.js',
-    './my-bank-core.js',
-    './my-bank-ui.js',
-    './my-side-hustle-core.js',
-    './my-side-hustle-ui.js',
-    './personal-growth-ui.js',
-    './firebase-db.js'
-    
+    './app-lazy-loader.js'
 ];
 
-// 1. Saat versi baru diinstal: simpan aset inti lalu langsung aktifkan
-self.addEventListener('install', function(event) {
+self.addEventListener('install', (event) => {
     self.skipWaiting();
     event.waitUntil(
-        caches.open(CACHE_NAME).then(function(cache) {
+        caches.open(CACHE_NAME).then((cache) => {
             return Promise.allSettled(
-                CORE_ASSETS.map(function(url) {
-                    return cache.add(new Request(url, { cache: 'no-cache' }));
-                })
+                CORE_PRECACHE.map((url) =>
+                    fetch(new Request(url, { cache: 'no-cache' }))
+                        .then((res) => { if (res && res.ok) return cache.put(url, res); })
+                        .catch(() => {})
+                )
             );
         })
     );
 });
 
-// Dengarkan perintah dari tombol "Perbarui" (mendukung sinyal baru & lama)
-self.addEventListener('message', function(event) {
-    if (event.data && (event.data.type === 'APPLY_UPDATE_SAFE' || event.data.type === 'SKIP_WAITING')) {
-        self.skipWaiting();
-    }
-});
-
-// 2. Saat versi baru aktif: bersihkan semua cache versi lama secara otomatis
-self.addEventListener('activate', function(event) {
+self.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches.keys().then(function(keyList) {
-            return Promise.all(
-                keyList.map(function(key) {
-                    if (key !== CACHE_NAME) {
+        caches.keys().then((keys) =>
+            Promise.all(
+                keys.map((key) => {
+                    if (key !== CACHE_NAME && key !== STATIC_CACHE) {
                         return caches.delete(key);
                     }
                 })
-            );
-        }).then(function() {
-            return self.clients.claim();
-        })
+            )
+        ).then(() => self.clients.claim())
     );
 });
 
-// 3. Pengaturan Lalu Lintas Data (Bypass Domain Luar & Network-First Tanpa HTTP Cache Basi)
-self.addEventListener('fetch', function(event) {
-    let req = event.request;
+// Jalur darurat dari tombol "Refresh Paksa Siswa"
+self.addEventListener('message', (event) => {
+    const data = event.data || {};
+    if (data === 'SKIP_WAITING' || data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+        return;
+    }
+    if (data.type === 'CLEAR_ALL_CACHES') {
+        event.waitUntil(
+            caches.keys()
+                .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+                .then(() => {
+                    if (event.ports && event.ports[0]) {
+                        event.ports[0].postMessage({ ok: true });
+                    }
+                })
+        );
+    }
+});
+
+function fetchWithTimeout(request, ms) {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('timeout')), ms);
+        fetch(request).then(
+            (res) => { clearTimeout(timer); resolve(res); },
+            (err) => { clearTimeout(timer); reject(err); }
+        );
+    });
+}
+
+self.addEventListener('fetch', (event) => {
+    const req = event.request;
     if (req.method !== 'GET') return;
 
-    let urlObj;
-    try {
-        urlObj = new URL(req.url);
-    } catch (e) {
+    const url = new URL(req.url);
+
+    // Jangan pernah cache API/Database dinamis
+    if (
+        url.hostname.includes('firebaseio.com') ||
+        (url.hostname.includes('googleapis.com') && !url.hostname.includes('fonts.googleapis.com')) ||
+        url.hostname.includes('cloudinary.com') ||
+        url.hostname.includes('script.google.com') ||
+        (url.hostname.includes('gstatic.com') && url.pathname.includes('generate_204'))
+    ) {
         return;
     }
 
-    // WAJIB BYPASS: Semua koneksi ke luar domain sendiri (Firebase, Cloudinary, Google Drive Script, Ping, Font, CDN)
-    if (urlObj.origin !== self.location.origin) {
-        return;
-    }
-
-    // Strategi Network-First: Paksa cek file terbaru ke GitHub Pages (cache: 'no-cache'), offline baru ambil dari cache HP
-    event.respondWith(
-        fetch(new Request(req, { cache: 'no-cache' })).then(function(networkResponse) {
-            if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-                let responseClone = networkResponse.clone();
-                caches.open(CACHE_NAME).then(function(cache) {
-                    cache.put(req, responseClone);
-                });
-            }
-            return networkResponse;
-        }).catch(function() {
-            return caches.match(req).then(function(cachedResponse) {
-                if (cachedResponse) return cachedResponse;
-                if (req.mode === 'navigate') {
-                    return caches.match('./index.html');
-                }
-            });
-        })
+    const isSameOrigin = (url.origin === self.location.origin);
+    const isCodeAsset = isSameOrigin && (
+        req.mode === 'navigate' ||
+        /\.(?:html|js|css|json)$/i.test(url.pathname) ||
+        url.pathname === '/' ||
+        url.pathname.endsWith('/')
     );
-});
 
-// Menangani klik pada Notifikasi Sistem Operasi (PWA)
-self.addEventListener('notificationclick', function(event) {
-    event.notification.close();
-    const targetUrl = (event.notification.data && event.notification.data.url)
-        ? event.notification.data.url
-        : './index.html?openNotif=1';
+    // 1. File kode aplikasi -> selalu cek update otomatis (ETag/304), fallback cache jika offline
+    if (isCodeAsset) {
+        event.respondWith(
+            (async () => {
+                const cache = await caches.open(CACHE_NAME);
+                try {
+                    const netReq = new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' });
+                    const netRes = await fetchWithTimeout(netReq, NETWORK_TIMEOUT_MS);
+                    if (netRes && netRes.ok) {
+                        cache.put(req, netRes.clone()).catch(() => {});
+                        return netRes;
+                    }
+                } catch (e) {}
 
-    event.waitUntil(
-        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
-            for (let i = 0; i < clientList.length; i++) {
-                let client = clientList[i];
-                if ('focus' in client) {
-                    client.focus();
-                    client.postMessage({ type: 'OPEN_NOTIF_MODAL' });
-                    return;
+                const cached = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
+                if (cached) return cached;
+                if (req.mode === 'navigate') {
+                    const fallbackHtml = await cache.match('./index.html') || await cache.match('./');
+                    if (fallbackHtml) return fallbackHtml;
                 }
-            }
-            if (clients.openWindow) {
-                return clients.openWindow(targetUrl);
-            }
-        })
+                return fetch(req);
+            })()
+        );
+        return;
+    }
+
+    // 2. Gambar, Font, Ikon, & Library CDN -> Stale-While-Revalidate (0 ms instan)
+    event.respondWith(
+        (async () => {
+            const cache = await caches.open(STATIC_CACHE);
+            const cached = await cache.match(req);
+            const netPromise = fetch(req).then((res) => {
+                if (res && (res.ok || res.type === 'opaque')) {
+                    cache.put(req, res.clone()).catch(() => {});
+                }
+                return res;
+            }).catch(() => null);
+
+            return cached || (await netPromise) || new Response('', { status: 504 });
+        })()
     );
 });

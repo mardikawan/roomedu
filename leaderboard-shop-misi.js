@@ -1521,9 +1521,18 @@ window.hitungDanUpdateBadgeNotifikasi = function() {
     window.perbaruiSinarTombolNotifikasi();
 };
 
-setInterval(function() {
+let _notifGlowInterval = setInterval(function() {
+    if (document.hidden) return;
+    if (sessionStorage.getItem("statusLogin") === "admin") {
+        clearInterval(_notifGlowInterval);
+        return;
+    }
     window.perbaruiSinarTombolNotifikasi();
-}, 3000);
+}, 15000);
+
+document.addEventListener("visibilitychange", function() {
+    if (!document.hidden) window.perbaruiSinarTombolNotifikasi();
+});
 
 // =========================================================================
 // 4. MODUL STREAK FREEZE, MILESTONE STREAK, & MISI HARIAN (BELAJAR + MY WORLD)
@@ -2609,15 +2618,20 @@ window.pasangPelacakMisiMyWorld = function() {
 document.addEventListener("DOMContentLoaded", window.pasangPelacakMisiMyWorld);
 window.addEventListener("load", window.pasangPelacakMisiMyWorld);
 
+window._streakInitTries = 0;
 window._streakInitTimer = setInterval(function() {
+    window._streakInitTries++;
     window.pasangPelacakMisiMyWorld();
-    if (sessionStorage.getItem("statusLogin") === "siswa" && window.leaderboardLoaded) {
+    let stLogin = sessionStorage.getItem("statusLogin");
+    if (stLogin === "siswa" && window.leaderboardLoaded) {
         clearInterval(window._streakInitTimer);
         window.ambilAtauInisialisasiMisiSiswa(true);
         window.perbaruiBadgeTombolMisiHarian();
-    } else if (sessionStorage.getItem("statusLogin") === "admin") {
+    } else if (stLogin === "admin") {
         clearInterval(window._streakInitTimer);
         window.perbaruiBadgeTombolMisiHarian();
+    } else if (stLogin === "tamu" || window._streakInitTries >= 25) {
+        clearInterval(window._streakInitTimer);
     }
 }, 1200);
 

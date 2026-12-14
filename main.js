@@ -13,7 +13,7 @@ if (localStorage.getItem("statusLogin_mahardika")) {
 }
 
 // AUTO-SYNC UPDATE SYSTEM (Sinkronisasi Web & PWA + Bersihkan Cache SW Lama)
-let currentAppVersion = "2.1.0"; // Naikkan angka ini setiap kali push update besar ke GitHub
+let currentAppVersion = "2.2.0"; // Naikkan angka ini setiap kali push update besar ke GitHub
 (function sinkronisasiVersiWebDanPWA() {
     let prevVer = localStorage.getItem("app_version_mahardika");
     let isNewVer = (prevVer !== currentAppVersion);
@@ -1462,6 +1462,21 @@ window.renderBlocks = function() {
         window.renderHomeSideBlocks();
     }
 
+    // Bersihkan simbol 💡 lama & pulihkan video lokal sekali saja saat blok selesai dirender
+    if (container) {
+        container.querySelectorAll('.glossary-term').forEach(function(el) {
+            if (el.innerText.indexOf('💡') !== -1) {
+                el.innerText = el.innerText.replace(/💡/g, '').trim();
+            }
+        });
+    }
+    if (typeof window.pulihkanFileLokalIdb === 'function') {
+        window.pulihkanFileLokalIdb();
+    }
+
+    // Pancarkan Event Bus agar modul lain (TP header, mobile optimizer, dll.) sinkron tanpa observer berat
+    window.dispatchEvent(new Event('mrd:blocks-updated'));
+
     if (window.renderMathJax) window.renderMathJax();
     setTimeout(function() {
         if (typeof window.inisialisasiSemuaCanvas === 'function') window.inisialisasiSemuaCanvas();
@@ -1906,19 +1921,24 @@ window._openModalStack = [];
 window._lastModalOpenTime = 0;
 window._savedScrollContainersOverflow = null;
 
+window._hasOpenModalCached = false;
+
 window.apakahAdaModalOverlayTerbuka = function() {
-    let ada = false;
-    document.querySelectorAll('.modal-overlay').forEach(function(m) {
+    let modals = document.querySelectorAll('.modal-overlay');
+    for (let i = 0; i < modals.length; i++) {
+        let m = modals[i];
+        let inlineDisp = m.style.display;
+        if (inlineDisp === 'flex' || inlineDisp === 'block') return true;
+        if (inlineDisp === 'none') continue;
         let disp = window.getComputedStyle(m).display;
-        if (m.style.display === 'flex' || m.style.display === 'block' || disp === 'flex' || disp === 'block') {
-            ada = true;
-        }
-    });
-    return ada;
+        if (disp === 'flex' || disp === 'block') return true;
+    }
+    return false;
 };
 
 window.sinkronkanKunciScrollModal = function() {
     let adaModalTerbuka = window.apakahAdaModalOverlayTerbuka();
+    window._hasOpenModalCached = adaModalTerbuka;
     let ujianRoom = document.getElementById('ujian-strict-room');
     let tempRoom = document.getElementById('temporary-quiz-room');
     let isRoomOpen = Boolean(
@@ -2005,15 +2025,20 @@ window.bukaModal = function(id) {
     let el = document.getElementById(id);
     if (!el) return;
 
-    // Jika salah satu dari 4 modul Administrasi dipanggil saat Mode Layar Penuh aktif, sinkronkan ke Sidebar
-    let wsMenuKey = window.cariKeyMenuAdminWSByModalId(id);
+    // Jika salah satu modul Administrasi dipanggil saat Mode Layar Penuh aktif, sinkronkan ke Sidebar
+    let wsMenuKey = (typeof window.cariKeyMenuAdminWSByModalId === 'function')
+        ? window.cariKeyMenuAdminWSByModalId(id)
+        : null;
     if (wsMenuKey && window._adminWsActive) {
         if (!window._isSyncingAdminWS) {
             window._adminWsCurrentMenu = wsMenuKey;
-            window.perbaruiHeaderAdminWS(wsMenuKey);
-            Object.keys(window._ADMIN_WS_MAP).forEach(function(k) {
-                let mId = window._ADMIN_WS_MAP[k].modalId;
-                let otherEl = document.getElementById(mId);
+            if (typeof window.perbaruiHeaderAdminWS === 'function') {
+                window.perbaruiHeaderAdminWS(wsMenuKey);
+            }
+            let wsMap = window._ADMIN_WS_MAP || {};
+            Object.keys(wsMap).forEach(function(k) {
+                let mId = wsMap[k] && wsMap[k].modalId;
+                let otherEl = mId ? document.getElementById(mId) : null;
                 if (!otherEl) return;
                 if (mId !== id) {
                     otherEl.style.display = 'none';
@@ -2070,7 +2095,7 @@ window.tutupModalHasilQuiz = function() {
 
 // Blokir scroll latar belakang di Laptop (wheel/trackpad) saat ada modal terbuka
 document.addEventListener('wheel', function(e) {
-    if (!window.apakahAdaModalOverlayTerbuka()) return;
+    if (!window._hasOpenModalCached) return;
     let inModalBox = e.target && e.target.closest ? e.target.closest('.modal-box, .popup-welcome-box, .floating-cg, #admin-workspace-shell') : null;
     if (!inModalBox) {
         e.preventDefault();
@@ -2124,7 +2149,7 @@ document.addEventListener('touchstart', function(e) {
 }, { passive: true, capture: true });
 
 document.addEventListener('touchmove', function(e) {
-    if (!window.apakahAdaModalOverlayTerbuka()) return;
+    if (!window._hasOpenModalCached) return;
     if (!e.touches || e.touches.length !== 1) return;
 
     let target = e.target;
@@ -2176,7 +2201,7 @@ document.addEventListener('touchmove', function(e) {
     }
 }, { passive: false, capture: true });
 
-// Pantau perubahan display pada semua .modal-overlay (termasuk modal yang dibuat dinamis oleh JS)
+// Pantau perubahan display pada semua .modal-overlay (child langsung body saja, TANPA subtree global)
 document.addEventListener('DOMContentLoaded', function() {
     window.sinkronkanKunciScrollModal();
     let obsAllModals = new MutationObserver(function() {
@@ -2189,17 +2214,9 @@ document.addEventListener('DOMContentLoaded', function() {
         muts.forEach(function(mu) {
             if (mu.type === 'childList') {
                 mu.addedNodes.forEach(function(node) {
-                    if (node && node.nodeType === 1) {
-                        if (node.classList && node.classList.contains('modal-overlay')) {
-                            obsAllModals.observe(node, { attributes: true, attributeFilter: ['style', 'class'] });
-                            window.sinkronkanKunciScrollModal();
-                        }
-                        if (node.querySelectorAll) {
-                            node.querySelectorAll('.modal-overlay').forEach(function(subM) {
-                                obsAllModals.observe(subM, { attributes: true, attributeFilter: ['style', 'class'] });
-                                window.sinkronkanKunciScrollModal();
-                            });
-                        }
+                    if (node && node.nodeType === 1 && node.classList && node.classList.contains('modal-overlay')) {
+                        obsAllModals.observe(node, { attributes: true, attributeFilter: ['style', 'class'] });
+                        window.sinkronkanKunciScrollModal();
                     }
                 });
                 mu.removedNodes.forEach(function(node) {
@@ -2210,7 +2227,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
-    bodyObs.observe(document.body, { childList: true, subtree: true });
+    bodyObs.observe(document.body, { childList: true });
 });
 
 // Cegah semua link <a href="#"> yang memiliki onclick agar tidak memicu lompatan halaman di iOS/Android
@@ -2252,18 +2269,7 @@ window.tutupWelcomePopup = function() {
    ========================================= */
 let tipTimer;
 
-// Bersihkan simbol 💡 lama pada elemen .glossary-term jika masih ada
-document.addEventListener('DOMContentLoaded', function() {
-    let obsCleanGlossary = new MutationObserver(function() {
-        document.querySelectorAll('.glossary-term').forEach(function(el) {
-            if (el.innerText.indexOf('💡') !== -1) {
-                el.innerText = el.innerText.replace(/💡/g, '').trim();
-            }
-        });
-    });
-    let editorWrap = document.getElementById('main-editor-wrapper');
-    if (editorWrap) obsCleanGlossary.observe(editorWrap, { childList: true, subtree: true });
-});
+// Pembersihan simbol 💡 lama kini dijalankan sekali saat renderBlocks()
 
 window._tooltipDrawActive = false;
 window._activeTooltipTermEl = null;
@@ -3486,14 +3492,7 @@ window.pulihkanFileLokalIdb = async function() {
     }
 };
 
-// Pemantau otomatis saat blok baru dimuat
-const obsLocalMedia = new MutationObserver(function() {
-    window.pulihkanFileLokalIdb();
-});
-document.addEventListener("DOMContentLoaded", function() {
-    let cont = document.getElementById('blocks-container');
-    if (cont) obsLocalMedia.observe(cont, { childList: true, subtree: true });
-});
+// Pemulihan media lokal IDB kini dijalankan sekali saat renderBlocks()
 
 // Modal Multimedia (Video Pintar & PDF Slide — Sisip Tepat di Bawah Blok Aktif)
 window.bukaModalMultimedia = function() {
@@ -3788,15 +3787,46 @@ window.uploadLogoHeaderTema = function(input) {
     let reader = new FileReader();
     reader.onload = function(ev) {
         let img = new Image();
-        img.onload = function() {
+        img.onload = async function() {
             let maxH = 220;
             let scale = img.height > maxH ? (maxH / img.height) : 1;
             let c = document.createElement("canvas");
             c.width = Math.max(1, Math.round(img.width * scale));
             c.height = Math.max(1, Math.round(img.height * scale));
             c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-            window._tempThemeLogoUrl = c.toDataURL("image/png");
+
+            // Pratinjau cepat dulu, lalu unggah ke Cloudinary agar database tema 0% base64
+            let fallbackDataUrl = c.toDataURL("image/png");
+            window._tempThemeLogoUrl = fallbackDataUrl;
             window.previewTemaLive();
+
+            if (navigator.onLine === false || !c.toBlob) return;
+
+            let st = document.getElementById("save-status-bar");
+            if (st) st.innerHTML = "<span style='color:#e67e22;'>⏳ Mengunggah logo ke Cloudinary...</span>";
+
+            try {
+                let blob = await new Promise(function(resolve) {
+                    c.toBlob(function(b) { resolve(b); }, "image/png");
+                });
+                if (!blob) return;
+                let fd = new FormData();
+                fd.append("file", blob, "logo_header_" + Date.now() + ".png");
+                fd.append("upload_preset", "studykawan_video");
+
+                let res = await fetch("https://api.cloudinary.com/v1_1/rtkfvwvg/image/upload", {
+                    method: "POST",
+                    body: fd
+                });
+                let data = await res.json().catch(function() { return {}; });
+                if (res.ok && data && data.secure_url) {
+                    window._tempThemeLogoUrl = data.secure_url;
+                    window.previewTemaLive();
+                    if (st) st.innerHTML = "<span style='color:#2ecc71;'>☁️ Logo tersimpan ringan di Cloudinary!</span>";
+                }
+            } catch (err) {
+                console.warn("Upload logo Cloudinary gagal, memakai cadangan lokal:", err);
+            }
         };
         img.src = ev.target.result;
     };
@@ -3869,19 +3899,53 @@ window.simpanPopupPengumuman = function() {
 /* =========================================
    KOMPRESI GAMBAR & PASTE LISTENER
    ========================================= */
+window.unggahBlobGambarKeCloudinary = async function(blob, namaFile) {
+    let fd = new FormData();
+    fd.append('file', blob, namaFile || ('materi_' + Date.now() + '.jpg'));
+    fd.append('upload_preset', 'studykawan_video');
+    let res = await fetch('https://api.cloudinary.com/v1_1/rtkfvwvg/image/upload', {
+        method: 'POST',
+        body: fd
+    });
+    let data = await res.json().catch(function() { return {}; });
+    if (res.ok && data && data.secure_url) return data.secure_url;
+    return '';
+};
+
 window.kompresGambar = function(file, callback) {
     if (!file) return;
     const isGif = (file.type === 'image/gif') || (file.name && /\.gif$/i.test(file.name));
+    const statusBar = document.getElementById('save-status-bar');
+
+    const selesaiDenganFallback = function(blobToUpload, fallbackDataUrl, extName) {
+        if (navigator.onLine !== false && blobToUpload) {
+            if (statusBar) statusBar.innerHTML = "<span style='color:#e67e22;'>☁️ Mengunggah gambar ke Cloudinary...</span>";
+            window.unggahBlobGambarKeCloudinary(blobToUpload, 'materi_' + Date.now() + '.' + extName)
+                .then(function(cloudUrl) {
+                    if (cloudUrl) {
+                        if (statusBar) statusBar.innerHTML = "<span style='color:#2ecc71;'>☁️ Gambar tersimpan ringan di Cloud!</span>";
+                        callback(cloudUrl);
+                    } else {
+                        callback(fallbackDataUrl);
+                    }
+                })
+                .catch(function() {
+                    callback(fallbackDataUrl);
+                });
+        } else {
+            callback(fallbackDataUrl);
+        }
+    };
 
     const reader = new FileReader();
     reader.onload = function(e) {
-        // Jika file bertipe GIF, pertahankan DataURL asli agar animasi GIF tetap bergerak hidup!
+        // Jika file bertipe GIF, pertahankan animasi asli & unggah ke Cloudinary agar 0 KB di Firebase
         if (isGif) {
             if (file.size > 2.5 * 1024 * 1024) {
                 alert("⚠️ Ukuran file GIF terlalu besar (Maksimal 2.5 MB). Silakan pilih GIF dengan ukuran lebih kecil.");
                 return;
             }
-            callback(e.target.result);
+            selesaiDenganFallback(file, e.target.result, 'gif');
             return;
         }
 
@@ -3895,10 +3959,19 @@ window.kompresGambar = function(file, callback) {
             } else {
                 if (height > MAX_HEIGHT) { width *= MAX_HEIGHT / height; height = MAX_HEIGHT; }
             }
-            canvas.width = width; canvas.height = height;
+            canvas.width = Math.max(1, Math.round(width));
+            canvas.height = Math.max(1, Math.round(height));
             const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
-            callback(canvas.toDataURL('image/jpeg', 0.7));
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            const fallbackDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+            if (canvas.toBlob) {
+                canvas.toBlob(function(blob) {
+                    selesaiDenganFallback(blob, fallbackDataUrl, 'jpg');
+                }, 'image/jpeg', 0.74);
+            } else {
+                callback(fallbackDataUrl);
+            }
         };
         img.src = e.target.result;
     };
@@ -4114,11 +4187,13 @@ document.addEventListener('paste', function(e) {
                 window.sisipkanGambarKeFieldSoal(targetEditable, blob, rngNow);
                 return;
             }
+            window.simpanSeleksiTeks();
             let statusBar = document.getElementById('save-status-bar');
-            if (statusBar) statusBar.innerHTML = "<span style='color:#e67e22;'>⏳ Mengkonversi Gambar...</span>";
-            window.kompresGambar(blob, function(dataUrl) {
-                document.execCommand('insertImage', false, dataUrl);
-                if (statusBar) statusBar.innerHTML = "<span style='color:#2ecc71;'>✓ Selesai Di-paste</span>";
+            if (statusBar) statusBar.innerHTML = "<span style='color:#e67e22;'>⏳ Mengunggah Gambar...</span>";
+            window.kompresGambar(blob, function(imgUrl) {
+                window.kembalikanSeleksiTeks();
+                document.execCommand('insertImage', false, imgUrl);
+                if (statusBar) statusBar.innerHTML = "<span style='color:#2ecc71;'>✓ Gambar Tersisip</span>";
                 triggerInput();
             });
             return;
@@ -5090,7 +5165,7 @@ document.addEventListener('click', function(e) {
 
 window.addEventListener('scroll', function() {
     if (window.selectedImg) window.perbaruiPosisiKontrolGambar();
-}, true);
+}, { capture: true, passive: true });
 
 document.addEventListener('keydown', function(e) {
     if ((e.key === 'Delete' || e.key === 'Backspace') && window.selectedImg && !window.isDrawingMode) {
@@ -5571,11 +5646,42 @@ window.hapusTabelUtuh = function() {
 /* =========================================
    RENDER MATHJAX (LATEX) & AI TEXT CHAT
    ========================================= */
-window.renderMathJax = function() { 
-    if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) { 
-        MathJax.typesetClear(); 
-        MathJax.typesetPromise().catch((err) => console.log('MathJax:', err.message)); 
-    } 
+window.renderMathJax = function(customRoot) {
+    let targets = [];
+    if (customRoot && customRoot.nodeType === 1) {
+        targets.push(customRoot);
+    } else {
+        ['main-editor-wrapper', 'ujian-strict-room', 'temporary-quiz-room', 'modal-flashcards', 'modal-koreksi-ujian'].forEach(function(id) {
+            let el = document.getElementById(id);
+            if (!el) return;
+            if (id === 'main-editor-wrapper' || el.style.display === 'flex' || el.style.display === 'block') {
+                targets.push(el);
+            }
+        });
+    }
+    if (targets.length === 0) return;
+
+    let latexRegex = /\$\$|\\\(|\\\[|\$[^\s$][^$]{0,120}\$/;
+    let butuhTargets = targets.filter(function(root) {
+        return Boolean(root.querySelector('.latex-inline, .math-latex-block')) || latexRegex.test(root.textContent || '');
+    });
+    if (butuhTargets.length === 0) return;
+
+    let jalankanTypeset = function() {
+        if (!window.MathJax || typeof window.MathJax.typesetPromise !== 'function') return;
+        try {
+            if (typeof window.MathJax.typesetClear === 'function') window.MathJax.typesetClear(butuhTargets);
+            window.MathJax.typesetPromise(butuhTargets).catch(function(err) {
+                console.log('MathJax:', err && err.message ? err.message : err);
+            });
+        } catch (e) {}
+    };
+
+    if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+        jalankanTypeset();
+    } else if (typeof window.pastikanMathJaxSiap === 'function') {
+        window.pastikanMathJaxSiap().then(jalankanTypeset);
+    }
 };
 
 window.terapkanLatex = function() {
@@ -9914,13 +10020,58 @@ window.perbaruiVisibilitasTombolPWA = function() {
     }
 };
 
-// 1. Daftarkan Service Worker & Mesin Banner Update Otomatis PWA
+// 1. Daftarkan Service Worker Auto-Update & Jalur Pembersihan Cache Darurat PWA
 window._pwaRegistrationAktif = null;
 window._pwaRefreshingPage = false;
 window._lastPwaUpdateCheckMs = 0;
 
+// Fungsi darurat: bersihkan seluruh Cache Storage + minta SW hapus cache lalu muat ulang bersih
+// (Aman: tidak menghapus sesi login maupun bab offline IndexedDB)
+window.bersihkanCachePWADanMuatUlang = async function(opsi) {
+    if (window.isStrictUjianActive && !(opsi && opsi.forceDuringExam)) return;
+    if (window._pwaRefreshingPage) return;
+    window._pwaRefreshingPage = true;
+
+    try {
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+            await new Promise(function(resolve) {
+                let ch = new MessageChannel();
+                let done = false;
+                let finish = function() { if (!done) { done = true; resolve(); } };
+                ch.port1.onmessage = finish;
+                setTimeout(finish, 1200);
+                try {
+                    navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_ALL_CACHES' }, [ch.port2]);
+                } catch (e) { finish(); }
+            });
+        }
+        if ('caches' in window) {
+            let keys = await caches.keys();
+            await Promise.all(keys.map(function(k) { return caches.delete(k); }));
+        }
+        if ('serviceWorker' in navigator) {
+            let regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(function(r) {
+                if (r.waiting) {
+                    try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+                }
+                return r.update().catch(function() {});
+            }));
+        }
+        // Bersihkan cache REST sementara di sessionStorage (tetap pertahankan sesi login!)
+        try {
+            Object.keys(sessionStorage).forEach(function(k) {
+                if (k.indexOf('cache_room_') === 0 || k.indexOf('rest_ttl_') === 0 || k.indexOf('rest_shallow_') === 0) {
+                    sessionStorage.removeItem(k);
+                }
+            });
+        } catch (e) {}
+    } catch (e) {}
+
+    window.location.reload();
+};
+
 window.tampilkanBannerUpdatePWA = function(reg) {
-    // Jangan pernah mengganggu siswa saat ruang ujian ketat sedang berjalan
     if (window.isStrictUjianActive) return;
     if (!reg || !reg.waiting) return;
 
@@ -9959,37 +10110,22 @@ window.tutupBannerUpdatePWA = function() {
 window.terapkanUpdatePWA = function() {
     if (window.isStrictUjianActive) return;
 
-    let reg = window._pwaRegistrationAktif;
     let btn = document.getElementById('btn-pwa-apply-update');
     if (btn) {
         btn.disabled = true;
         btn.innerText = '⏳ Memperbarui...';
     }
-
-    if (reg && reg.waiting) {
-        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        // Pengaman jika browser tidak memicu controllerchange dalam 3 detik
-        setTimeout(function() {
-            if (!window._pwaRefreshingPage) {
-                window._pwaRefreshingPage = true;
-                window.location.reload();
-            }
-        }, 3000);
-    } else {
-        window.location.reload();
-    }
+    window.bersihkanCachePWADanMuatUlang();
 };
 
 window.pantauUpdateServiceWorker = function(reg) {
     if (!reg) return;
     window._pwaRegistrationAktif = reg;
 
-    // Jika versi baru sudah selesai diunduh dan sedang menunggu
     if (reg.waiting && navigator.serviceWorker.controller) {
         window.tampilkanBannerUpdatePWA(reg);
     }
 
-    // Tangkap ketika Service Worker baru mulai terdeteksi di latar belakang
     reg.addEventListener('updatefound', function() {
         let newWorker = reg.installing;
         if (!newWorker) return;
@@ -10004,16 +10140,19 @@ window.pantauUpdateServiceWorker = function(reg) {
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', function() {
+        let hadController = Boolean(navigator.serviceWorker.controller);
+        let loadedAt = Date.now();
+
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg) {
             window._lastPwaUpdateCheckMs = Date.now();
-            window.perbaruiVisibilitasTombolPWA();
+            if (typeof window.perbaruiVisibilitasTombolPWA === 'function') window.perbaruiVisibilitasTombolPWA();
             window.pantauUpdateServiceWorker(reg);
 
-            // Cek pembaruan otomatis saat siswa membuka kembali aplikasi (cooldown 10 menit)
+            // Cek pembaruan SW otomatis tiap kembali ke aplikasi (cooldown 5 menit)
             document.addEventListener('visibilitychange', function() {
                 if (document.visibilityState === 'visible' && !window.isStrictUjianActive) {
                     let now = Date.now();
-                    if (now - window._lastPwaUpdateCheckMs >= 600000) {
+                    if (now - window._lastPwaUpdateCheckMs >= 300000) {
                         window._lastPwaUpdateCheckMs = now;
                         reg.update().catch(function() {});
                     } else if (reg.waiting && navigator.serviceWorker.controller) {
@@ -10024,15 +10163,133 @@ if ('serviceWorker' in navigator) {
         }).catch(function(err) {
             console.warn('Service Worker gagal dimuat:', err);
         });
-    });
 
-    // Muat ulang otomatis begitu Service Worker versi baru resmi mengambil alih
-    navigator.serviceWorker.addEventListener('controllerchange', function() {
-        if (window._pwaRefreshingPage || window.isStrictUjianActive) return;
-        window._pwaRefreshingPage = true;
-        window.location.reload();
+        // Muat ulang otomatis hanya jika SW baru menggantikan SW lama di awal sesi (aman saat sedang mengetik/ujian)
+        navigator.serviceWorker.addEventListener('controllerchange', function() {
+            if (!hadController || window._pwaRefreshingPage || window.isStrictUjianActive) return;
+            let sedangEdit = document.body.classList.contains('mode-edit-aktif') || document.body.classList.contains('force-edit-mode');
+            let baruBuka = (Date.now() - loadedAt) < 12000;
+            if (baruBuka && !sedangEdit) {
+                window._pwaRefreshingPage = true;
+                window.location.reload();
+            } else if (window._pwaRegistrationAktif && window._pwaRegistrationAktif.waiting) {
+                window.tampilkanBannerUpdatePWA(window._pwaRegistrationAktif);
+            }
+        });
     });
 }
+
+/* =========================================================================
+   1B. SISTEM FORCE REFRESH DARURAT (SYNC SW.JS) & INTEGRITAS DATA ISOLASI
+   - Jalur normal: sw.js otomatis memperbarui aplikasi tanpa perlu ganti versi manual
+   - Tombol "Refresh Paksa Siswa": jalur darurat bila ada HP siswa nyangkut cache lama
+   ========================================================================= */
+window._forceRefreshIntervalId = null;
+window._lastForceRefreshCheckMs = 0;
+
+window.pantauDanEksekusiForceRefresh = function() {
+    if (window._forceRefreshInitialized) return;
+    window._forceRefreshInitialized = true;
+
+    let statLogin = sessionStorage.getItem("statusLogin");
+    let guru = (window.guruAktif || sessionStorage.getItem("guruTarget") || "mahardika").toLowerCase();
+
+    // 1. Tombol Darurat Khusus Admin di #admin-menu-bar
+    if (statLogin === "admin") {
+        let pasangTombolAdmin = function() {
+            let adminBar = document.getElementById('admin-menu-bar');
+            if (!adminBar || document.getElementById('btn-force-refresh-global')) return;
+            let btn = document.createElement('span');
+            btn.id = 'btn-force-refresh-global';
+            btn.innerHTML = '🔄 Refresh Paksa Siswa';
+            btn.title = 'Jalur darurat: Paksa seluruh HP siswa membersihkan cache PWA & memuat ulang versi terbaru.';
+            btn.style.color = '#e74c3c';
+            btn.onclick = function() {
+                if (confirm("🚨 Jalur Darurat Refresh Paksa Siswa\n\nAplikasi kini sudah otomatis update sendiri. Gunakan tombol ini hanya jika ada HP siswa yang nyangkut versi lama.\n\nLanjutkan kirim sinyal bersihkan cache & muat ulang ke HP siswa? (Siswa di ruang ujian ketat tetap aman tidak terganggu)")) {
+                    let newVersion = Date.now();
+                    if (typeof window.tulisDataRestFirebase === "function") {
+                        window.tulisDataRestFirebase("data_guru/" + guru + "/global_app_version", newVersion, "PUT", function() {
+                            try { localStorage.setItem("local_app_version", String(newVersion)); } catch (e) {}
+                            alert("✅ Sinyal darurat terkirim! HP siswa yang aktif akan otomatis membersihkan cache PWA & memuat ulang dalam maksimal 1 menit (atau seketika saat membuka kembali tab).");
+                        });
+                    }
+                }
+            };
+            adminBar.appendChild(btn);
+        };
+        pasangTombolAdmin();
+        setTimeout(pasangTombolAdmin, 1200);
+    }
+
+    // 2. Pengaman Integritas Akun (Anti Data Tertukar di HP yang Sama)
+    if (statLogin === "siswa") {
+        let loggedInUser = sessionStorage.getItem("username");
+        let localCacheUser = localStorage.getItem("last_active_user");
+        if (loggedInUser && localCacheUser && loggedInUser !== localCacheUser) {
+            try {
+                Object.keys(localStorage).forEach(function(k) {
+                    if (k.indexOf("cadangan_ujian") > -1 || k.indexOf("pg_personal_growth") > -1) {
+                        localStorage.removeItem(k);
+                    }
+                });
+            } catch (e) {}
+        }
+        if (loggedInUser) {
+            try { localStorage.setItem("last_active_user", loggedInUser); } catch (e) {}
+        }
+    }
+
+    // 3. Listener Darurat Sinyal Refresh Paksa (Aktif untuk Siswa & Tamu, Hemat Kuota)
+    if (statLogin !== "admin") {
+        let cekSinyalDarurat = function() {
+            if (window.isStrictUjianActive || window._pwaRefreshingPage || window._isIdleDisconnected) return;
+            if (document.visibilityState === "hidden") return;
+            if (typeof window.bacaDataRestFirebase !== "function") return;
+
+            let now = Date.now();
+            if (now - window._lastForceRefreshCheckMs < 25000) return;
+            window._lastForceRefreshCheckMs = now;
+
+            window.bacaDataRestFirebase("data_guru/" + guru + "/global_app_version", function(val) {
+                let cloudVersion = Number(val) || 0;
+                if (!cloudVersion) return;
+
+                let localVersion = Number(localStorage.getItem("local_app_version")) || 0;
+                // Kunjungan pertama di perangkat baru: catat versi terbaru tanpa reload sia-sia
+                if (!localVersion) {
+                    try { localStorage.setItem("local_app_version", String(cloudVersion)); } catch (e) {}
+                    return;
+                }
+
+                if (cloudVersion > localVersion) {
+                    try { localStorage.setItem("local_app_version", String(cloudVersion)); } catch (e) {}
+                    let st = document.getElementById('save-status-bar');
+                    if (st) st.innerHTML = "<span style='color:#38bdf8;'>🔄 Memperbarui aplikasi...</span>";
+
+                    if (typeof window.bersihkanCachePWADanMuatUlang === "function") {
+                        window.bersihkanCachePWADanMuatUlang();
+                    } else {
+                        window.location.reload();
+                    }
+                }
+            }, null, { forceRefresh: true, ttlMs: 0 });
+        };
+
+        // Cek 1x saat awal buka, saat kembali ke tab, dan tiap 60 detik saat aktif
+        setTimeout(cekSinyalDarurat, 3500);
+        clearInterval(window._forceRefreshIntervalId);
+        window._forceRefreshIntervalId = setInterval(cekSinyalDarurat, 60000);
+        document.addEventListener("visibilitychange", function() {
+            if (document.visibilityState === "visible") {
+                setTimeout(cekSinyalDarurat, 800);
+            }
+        });
+    }
+};
+
+document.addEventListener("DOMContentLoaded", function() {
+    setTimeout(window.pantauDanEksekusiForceRefresh, 1500);
+});
 
 // 2. Tangkap sinyal instalasi dari Chrome/Edge (Android, Windows, MacBook)
 window.addEventListener('beforeinstallprompt', function(e) {

@@ -593,8 +593,10 @@ window.renderDashboardWS = function() {
     let todoViewTotal = todoViewList.length;
     let todoPct = todoViewTotal > 0 ? Math.round((todoViewDone / todoViewTotal) * 100) : 0;
 
+    let isNonEfektif = (typeof window.apakahPembelajaranTidakEfektif === 'function') && window.apakahPembelajaranTidakEfektif();
+
     // Update Badge Sidebar Dashboard
-    let totalPenting = data.rencanaHariIni.length + todoTodaySisa;
+    let totalPenting = isNonEfektif ? 0 : (data.rencanaHariIni.length + todoTodaySisa);
     let sbBadge = document.getElementById('ws-badge-dashboard-notif');
     if (sbBadge) {
         sbBadge.style.display = totalPenting > 0 ? 'inline-flex' : 'none';
@@ -602,6 +604,31 @@ window.renderDashboardWS = function() {
     }
 
     if (!root) return;
+
+    if (isNonEfektif) {
+        root.innerHTML =
+            '<div class="wsd-wrap">' +
+                '<div class="wsd-hero" style="padding:14px 18px; background:linear-gradient(135deg,#451a03,#78350f);">' +
+                    '<div>' +
+                        '<h2>⏸️ Mode Pembelajaran Tidak Efektif Aktif</h2>' +
+                        '<p>Sekolah sedang libur atau ujian telah selesai — pengingat harian, push notifikasi, &amp; ringkasan aktif dijeda sementara.</p>' +
+                    '</div>' +
+                    '<div class="wsd-hero-actions">' +
+                        '<button type="button" class="wsd-hero-btn" style="background:#16a34a; border-color:#86efac; color:#ffffff;" onclick="window.togglePembelajaranTidakEfektif(false)">▶️ Aktifkan Kembali Pembelajaran</button>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="wsd-card" style="text-align:center; padding:28px 18px;">' +
+                    '<div style="font-size:40px; margin-bottom:8px;">🏖️</div>' +
+                    '<div style="font-size:15px; font-weight:800; color:#0f172a;">Seluruh Pengingat &amp; Push Notifikasi Guru Dimatikan</div>' +
+                    '<p style="font-size:12.5px; color:#64748b; max-width:520px; margin:6px auto 16px auto; line-height:1.5;">Anda tetap dapat mengakses <b>Administrasi Kelas</b>, <b>Manajer Ujian</b>, <b>Rekap Nilai</b>, <b>Ekstrakurikuler</b>, dan <b>Catatan Guru</b> melalui menu di sebelah kiri.</p>' +
+                    '<div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">' +
+                        '<button type="button" class="wsd-link-btn" onclick="window.pintasanBukaKalenderWS()">🗓️ Lihat Kalender Sekolah</button>' +
+                        '<button type="button" class="wsd-link-btn" onclick="window.pindahMenuAdminWS(\'catatan-guru\')">📝 Buka Catatan Guru</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        return;
+    }
 
     let tglLengkap = '';
     try {

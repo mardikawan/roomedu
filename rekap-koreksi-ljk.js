@@ -59,7 +59,10 @@ window.ubahKelasRekapNilai = function(isFromInit) {
     let selPaket = document.getElementById('filter-rekap-paket');
     if (!selKelas || !selPaket) return;
 
-    let kls = selKelas.value;
+    let infoKls = (typeof window.parsePilihanKelasRekap === "function")
+        ? window.parsePilihanKelasRekap(selKelas.value)
+        : { parentKls: selKelas.value, subKls: "" };
+    let kls = infoKls.parentKls;
     let prevPaket = selPaket.value;
 
     if (!kls) {
@@ -139,6 +142,17 @@ window.ambilSemuaSiswaKelasRekap = function(namaKelas) {
     return Array.from(setNama).sort();
 };
 
+window.parsePilihanKelasRekap = function(rawVal) {
+    let raw = String(rawVal || "").trim();
+    let idx = raw.indexOf("::SUB::");
+    if (idx !== -1) {
+        let parentKls = raw.slice(0, idx).trim();
+        let subKls = raw.slice(idx + 7).trim();
+        return { raw: raw, parentKls: parentKls, subKls: subKls, isSub: true, label: subKls + " (" + parentKls + ")" };
+    }
+    return { raw: raw, parentKls: raw, subKls: "", isSub: false, label: raw };
+};
+
 window.renderDropdownRekap = function() {
     let selKelas = document.getElementById('filter-rekap-kelas');
     let selPaket = document.getElementById('filter-rekap-paket');
@@ -147,12 +161,25 @@ window.renderDropdownRekap = function() {
     let kelasAktif = selKelas.value || window.kelasAktifAdmin || "";
     let kelasSet = new Set(Object.keys(window.adminData || {}));
 
+    // Kumpulkan semua nama sub-kelas agar tidak tampil ganda di tingkat atas
+    let semuaSubSet = new Set();
+    Object.keys(window.adminData || {}).forEach(function(k) {
+        if (typeof window.ambilKonfigKelasGabungan === "function") {
+            let cfg = window.ambilKonfigKelasGabungan(k);
+            (cfg.subKelas || []).forEach(function(sk) {
+                if (sk) semuaSubSet.add(sk.toLowerCase());
+            });
+        }
+    });
+
     Object.keys(window.adminRekapNilaiData || {}).forEach(function(k) {
-        if (k && String(k).trim()) kelasSet.add(String(k).trim());
+        let kb = String(k || "").trim();
+        if (kb && !semuaSubSet.has(kb.toLowerCase())) kelasSet.add(kb);
     });
 
     Object.values(window.akunSiswaData || {}).forEach(function(ak) {
-        if (ak && ak.kelas && String(ak.kelas).trim()) kelasSet.add(String(ak.kelas).trim());
+        let kb = (ak && ak.kelas) ? String(ak.kelas).trim() : "";
+        if (kb && !semuaSubSet.has(kb.toLowerCase())) kelasSet.add(kb);
     });
 
     kelasSet.add("Umum");
@@ -163,16 +190,32 @@ window.renderDropdownRekap = function() {
 
     let htmlK = '<option value="">-- Pilih Kelas --</option>';
     kelasArr.forEach(function(k) {
-        htmlK += '<option value="' + k + '" ' + (k === kelasAktif ? 'selected' : '') + '>' + k + '</option>';
+        let cfgGab = (typeof window.ambilKonfigKelasGabungan === "function") ? window.ambilKonfigKelasGabungan(k) : { subKelas: [] };
+        let subList = cfgGab.subKelas || [];
+        let safeK = k.replace(/"/g, '&quot;');
+
+        htmlK += '<option value="' + safeK + '" ' + (k === kelasAktif ? 'selected' : '') + '>' + k + (subList.length > 0 ? (' (Gabungan ' + subList.length + ' Kelas)') : '') + '</option>';
+
+        subList.forEach(function(sk) {
+            let valSub = k + '::SUB::' + sk;
+            let safeValSub = valSub.replace(/"/g, '&quot;');
+            htmlK += '<option value="' + safeValSub + '" ' + (valSub === kelasAktif ? 'selected' : '') + '>&nbsp;&nbsp;&nbsp;↳ ' + sk + ' (' + k + ')</option>';
+        });
     });
     htmlK += '<option value="Umum" ' + (kelasAktif === "Umum" ? 'selected' : '') + '>🌍 Umum (Akun Baru / Mandiri)</option>';
 
     selKelas.innerHTML = htmlK;
-    window.ubahKelasRekapNilai(true);
+    if (typeof window.ubahKelasRekapNilai === "function") {
+        window.ubahKelasRekapNilai(true);
+    }
 };
 
 window.renderRekapNilai = function() {
-    let selKelas = document.getElementById('filter-rekap-kelas').value;
+    let rawSelKelas = document.getElementById('filter-rekap-kelas').value;
+    let infoKls = window.parsePilihanKelasRekap(rawSelKelas);
+    let selKelas = infoKls.parentKls;
+    let subKelasAktif = infoKls.subKls;
+
     let selPaket = document.getElementById('filter-rekap-paket').value;
     let tbody = document.getElementById('body-rekap-nilai');
     let thead = document.getElementById('head-rekap-nilai');
@@ -180,7 +223,7 @@ window.renderRekapNilai = function() {
 
     let btnHapusSemua = document.getElementById('btn-hapus-semua-rekap');
     if (btnHapusSemua) {
-        btnHapusSemua.style.display = (selKelas && selPaket) ? 'inline-block' : 'none';
+        btnHapusSemua.style.display = (selKelas && selPaket && !subKelasAktif) ? 'inline-block' : 'none';
     }
 
     if (!selKelas) {
@@ -188,8 +231,15 @@ window.renderRekapNilai = function() {
         return;
     }
 
+    let cocokSubKelas = function(namaSiswa) {
+        if (!subKelasAktif) return true;
+        if (typeof window.ambilSubKelasSiswa !== "function") return true;
+        return window.ambilSubKelasSiswa(selKelas, namaSiswa) === subKelasAktif;
+    };
+
     let rekapKls = (typeof window.ambilObjekRekapKelas === "function") ? window.ambilObjekRekapKelas(selKelas) : (window.adminRekapNilaiData[selKelas] || {});
-    let semuaSiswaKelas = (typeof window.ambilSemuaSiswaKelasRekap === "function") ? window.ambilSemuaSiswaKelasRekap(selKelas) : (window.adminData[selKelas] || []);
+    let semuaSiswaKelasRaw = (typeof window.ambilSemuaSiswaKelasRekap === "function") ? window.ambilSemuaSiswaKelasRekap(selKelas) : (window.adminData[selKelas] || []);
+    let semuaSiswaKelas = semuaSiswaKelasRaw.filter(cocokSubKelas);
 
     if (!selPaket) {
         if (thead) thead.innerHTML = '<tr><th style="width:40px; background:#2c3e50;">No</th><th style="text-align:left; background:#2c3e50; min-width:150px;">Nama Siswa</th><th style="background:#2c3e50; width:140px;">Waktu Kumpul</th><th style="background:#2c3e50; width:160px;">Nama Ujian</th><th style="background:#2c3e50; width:90px;">Pelanggaran</th><th style="background:#2c3e50; width:80px;">Nilai Akhir</th><th style="background:#2c3e50; width:120px;">Aksi Guru</th></tr>';
@@ -200,8 +250,10 @@ window.renderRekapNilai = function() {
             Object.keys(pktMap).forEach(function(namaSiswa) {
                 let d = pktMap[namaSiswa];
                 if (!d) return;
+                let namaAsli = d.namaAsli || namaSiswa;
+                if (!cocokSubKelas(namaAsli)) return;
                 d._keySiswa = namaSiswa;
-                d._namaSiswa = d.namaAsli || namaSiswa;
+                d._namaSiswa = namaAsli;
                 d._keyPaket = namaPkt;
                 d._namaPaket = d.paketAsli || namaPkt;
                 daftarRiwayat.push(d);
@@ -209,7 +261,7 @@ window.renderRekapNilai = function() {
         });
 
         if (daftarRiwayat.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="padding:20px; color:#e67e22; font-weight:bold;">Belum ada riwayat pengerjaan ujian di kelas ini.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" style="padding:20px; color:#e67e22; font-weight:bold;">Belum ada riwayat pengerjaan ujian di ' + (subKelasAktif || 'kelas ini') + '.</td></tr>';
             return;
         }
 
@@ -231,9 +283,12 @@ window.renderRekapNilai = function() {
 
             let btnKoreksi = '<button style="background:#8e44ad; color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold;" data-k="' + selKelas.replace(/"/g, '&quot;') + '" data-p="' + d._keyPaket.replace(/"/g, '&quot;') + '" data-n="' + d._keySiswa.replace(/"/g, '&quot;') + '" onclick="window.bukaKoreksiUjian(this)">🔍 Detail</button>';
 
+            let subTag = (!subKelasAktif && typeof window.ambilSubKelasSiswa === "function") ? window.ambilSubKelasSiswa(selKelas, d._namaSiswa) : "";
+            let badgeSub = subTag ? ' <span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:8px; font-size:10px; font-weight:700; margin-left:4px;">' + subTag + '</span>' : '';
+
             html += '<tr style="border-bottom:1px solid #eee;">' +
                 '<td style="color:#7f8c8d; font-weight:bold;">' + (idx + 1) + '</td>' +
-                '<td style="text-align:left; font-weight:bold; color:#2c3e50;">' + d._namaSiswa + '</td>' +
+                '<td style="text-align:left; font-weight:bold; color:#2c3e50;">' + d._namaSiswa + badgeSub + '</td>' +
                 '<td style="font-size:11px; color:#7f8c8d; font-weight:bold;">' + dDate + '</td>' +
                 '<td style="font-weight:bold; color:#8e44ad; font-size:11px;">' + d._namaPaket + '</td>' +
                 '<td>' + badgePelanggaran + '</td>' +
@@ -247,7 +302,13 @@ window.renderRekapNilai = function() {
 
     if (thead) thead.innerHTML = '<tr><th style="width:40px; background:#2c3e50;">No</th><th style="text-align:left; background:#2c3e50; min-width:150px;">Nama Siswa</th><th style="background:#2c3e50; width:140px;">Waktu Kumpul</th><th style="display:none;">Nama Ujian</th><th style="background:#2c3e50; width:90px;">Pelanggaran</th><th style="background:#2c3e50; width:80px;">Nilai Akhir</th><th style="background:#2c3e50; width:120px;">Aksi Guru</th></tr>';
 
-    let dataSiswa = (typeof window.ambilObjekRekapPaket === "function") ? window.ambilObjekRekapPaket(selKelas, selPaket) : (rekapKls[selPaket] || {});
+    let dataSiswaRaw = (typeof window.ambilObjekRekapPaket === "function") ? window.ambilObjekRekapPaket(selKelas, selPaket) : (rekapKls[selPaket] || {});
+    let dataSiswa = {};
+    Object.keys(dataSiswaRaw).forEach(function(keyNama) {
+        let d = dataSiswaRaw[keyNama];
+        let namaTampil = (d && d.namaAsli) ? d.namaAsli : keyNama;
+        if (cocokSubKelas(namaTampil)) dataSiswa[keyNama] = d;
+    });
     let namaSiswaArr = Object.keys(dataSiswa);
 
     let listSiswaTerurut = namaSiswaArr.map(function(keyNama) {
@@ -274,7 +335,7 @@ window.renderRekapNilai = function() {
     let noUrut = 1;
 
     if (namaSiswaArr.length === 0) {
-        html += '<tr><td colspan="7" style="padding:20px; color:#e67e22; font-weight:bold;">Belum ada siswa dari kelas ' + selKelas + ' yang mengumpulkan ujian ' + selPaket + '.</td></tr>';
+        html += '<tr><td colspan="7" style="padding:20px; color:#e67e22; font-weight:bold;">Belum ada siswa dari ' + (subKelasAktif || ('kelas ' + selKelas)) + ' yang mengumpulkan ujian ' + selPaket + '.</td></tr>';
     }
 
     listSiswaTerurut.forEach(function(item) {
@@ -301,9 +362,12 @@ window.renderRekapNilai = function() {
 
         let btnHapus = '<button style="background:#e74c3c; color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold; margin-left:5px;" onclick="window.hapusNilaiSiswaTunggal(\'' + safeKlsJS + '\', \'' + safePaketJS + '\', \'' + safeNamaJS + '\')" title="Hapus Riwayat Ujian Siswa Ini">✕</button>';
 
+        let subTag = (!subKelasAktif && typeof window.ambilSubKelasSiswa === "function") ? window.ambilSubKelasSiswa(selKelas, nama) : "";
+        let badgeSub = subTag ? ' <span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:8px; font-size:10px; font-weight:700; margin-left:4px;">' + subTag + '</span>' : '';
+
         html += '<tr style="border-bottom:1px solid #eee;">' +
             '<td style="color:#7f8c8d; font-weight:bold;">' + (noUrut++) + '</td>' +
-            '<td style="text-align:left; font-weight:bold; color:#2c3e50;">' + nama + '</td>' +
+            '<td style="text-align:left; font-weight:bold; color:#2c3e50;">' + nama + badgeSub + '</td>' +
             '<td style="font-size:11px; color:#7f8c8d; font-weight:bold;">' + dDate + '</td>' +
             '<td style="display:none;"></td>' +
             '<td>' + badgePelanggaran + '</td>' +
@@ -418,7 +482,8 @@ window.bukaModalSpreadsheetNilai = function() {
     if (!selKelas || !selKelas.value) return alert("Pilih kelas terlebih dahulu di Rekap Nilai!");
     window.bukaModal('modal-spreadsheet-nilai');
 
-    let kls = selKelas.value;
+    let infoKls = window.parsePilihanKelasRekap(selKelas.value);
+    let kls = infoKls.parentKls;
     let rekapKls = (typeof window.ambilObjekRekapKelas === "function") ? window.ambilObjekRekapKelas(kls) : (window.adminRekapNilaiData[kls] || {});
     let selSpr = document.getElementById('filter-spreadsheet-paket');
     let daftarKeyPaket = Object.keys(rekapKls).sort();
@@ -637,10 +702,23 @@ window.renderTabelSpreadsheet = function() {
 
     if (!selKelas || !selSpr || !thead || !tbody) return;
 
-    let kls = selKelas.value;
+    let infoKls = window.parsePilihanKelasRekap(selKelas.value);
+    let kls = infoKls.parentKls;
+    let subKls = infoKls.subKls;
     let pkt = selSpr.value;
     let rekapKls = (typeof window.ambilObjekRekapKelas === "function") ? window.ambilObjekRekapKelas(kls) : (window.adminRekapNilaiData[kls] || {});
     let semuaKeyPaket = Object.keys(rekapKls).sort();
+
+    let saringSubObj = function(paketObj) {
+        if (!subKls || typeof window.ambilSubKelasSiswa !== "function") return paketObj || {};
+        let out = {};
+        Object.keys(paketObj || {}).forEach(function(nmKey) {
+            let item = paketObj[nmKey];
+            let nmAsli = (item && item.namaAsli) ? item.namaAsli : nmKey;
+            if (window.ambilSubKelasSiswa(kls, nmAsli) === subKls) out[nmKey] = item;
+        });
+        return out;
+    };
 
     if (semuaKeyPaket.length === 0) {
         thead.innerHTML = '';
@@ -652,7 +730,7 @@ window.renderTabelSpreadsheet = function() {
         thead.innerHTML = '';
         let gabunganBody = '';
         semuaKeyPaket.forEach(function(namaPkt, idx) {
-            let paketObj = rekapKls[namaPkt] || {};
+            let paketObj = saringSubObj(rekapKls[namaPkt] || {});
             let blok = window.bangunBlokTabelSatuPaketSpreadsheet(kls, namaPkt, paketObj, true);
             if (blok.bodyHtml) {
                 if (idx > 0) {
@@ -663,7 +741,8 @@ window.renderTabelSpreadsheet = function() {
         });
         tbody.innerHTML = gabunganBody || '<tr><td style="padding:20px; color:#e67e22; font-weight:bold;">Tidak ada data ujian untuk ditampilkan.</td></tr>';
     } else {
-        let paketObj = (typeof window.ambilObjekRekapPaket === "function") ? window.ambilObjekRekapPaket(kls, pkt) : (rekapKls[pkt] || {});
+        let paketObjRaw = (typeof window.ambilObjekRekapPaket === "function") ? window.ambilObjekRekapPaket(kls, pkt) : (rekapKls[pkt] || {});
+        let paketObj = saringSubObj(paketObjRaw);
         let blok = window.bangunBlokTabelSatuPaketSpreadsheet(kls, pkt, paketObj, false);
         thead.innerHTML = blok.headHtml;
         tbody.innerHTML = blok.bodyHtml || '<tr><td style="padding:20px; color:#e67e22; font-weight:bold;">Tidak ada data ujian untuk ditampilkan.</td></tr>';
@@ -671,10 +750,12 @@ window.renderTabelSpreadsheet = function() {
 };
 
 window.exportCSVSpreadsheet = function() {
-    let kls = document.getElementById('filter-rekap-kelas').value;
+    let rawKls = document.getElementById('filter-rekap-kelas').value;
+    let infoKls = window.parsePilihanKelasRekap(rawKls);
+    let labelFile = infoKls.isSub ? infoKls.subKls : infoKls.parentKls;
     let pkt = document.getElementById('filter-spreadsheet-paket').value;
     let table = document.getElementById('tabel-spreadsheet-excel');
-    if (!table || !kls) return;
+    if (!table || !labelFile) return;
 
     let csv = [];
     let rows = table.querySelectorAll('tr');
@@ -692,7 +773,7 @@ window.exportCSVSpreadsheet = function() {
     let url = URL.createObjectURL(blob);
     let link = document.createElement("a");
     link.href = url;
-    link.download = 'Spreadsheet_Nilai_' + kls + (pkt ? '_' + pkt : '_Semua') + '.csv';
+    link.download = 'Spreadsheet_Nilai_' + labelFile.replace(/\s+/g, '_') + (pkt ? '_' + pkt : '_Semua') + '.csv';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -732,7 +813,10 @@ window.clearDataSpreadsheet = function() {
 };
 
 window.exportExcelRekapNilai = function() {
-    let selKelas = document.getElementById('filter-rekap-kelas').value;
+    let rawSelKelas = document.getElementById('filter-rekap-kelas').value;
+    let infoKls = window.parsePilihanKelasRekap(rawSelKelas);
+    let selKelas = infoKls.parentKls;
+    let subKls = infoKls.subKls;
     let selPaket = document.getElementById('filter-rekap-paket').value;
 
     if (!selKelas || !selPaket) return alert("Pilih Kelas dan Spesifik 1 Paket Ujian terlebih dahulu untuk mengekspor Rekap Ujian!");
@@ -744,6 +828,9 @@ window.exportExcelRekapNilai = function() {
         let item = Object.assign({}, rekapPaket[k]);
         if (!item.namaAsli) item.namaAsli = k;
         return item;
+    }).filter(function(item) {
+        if (!subKls || typeof window.ambilSubKelasSiswa !== "function") return true;
+        return window.ambilSubKelasSiswa(selKelas, item.namaAsli) === subKls;
     });
 
     if (siswaArr.length === 0) return alert("Tidak ada data nilai untuk diekspor!");
@@ -870,7 +957,7 @@ window.exportExcelRekapNilai = function() {
     let url = URL.createObjectURL(blob);
     let link = document.createElement("a");
     link.href = url;
-    link.download = 'Rekap_Ujian_' + selKelas + '_' + namaPaketAsli.replace(/\s+/g, '_') + '.xls';
+    link.download = 'Rekap_Ujian_' + (subKls || selKelas).replace(/\s+/g, '_') + '_' + namaPaketAsli.replace(/\s+/g, '_') + '.xls';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

@@ -1417,29 +1417,38 @@
 
   /* -------------------- Sisipkan Tombol Tepat di Bawah Daftar Isi -------------------- */
   function cariTombolDaftarIsi() {
-    const kandidat = Array.from(
-      document.querySelectorAll("button, a, div[onclick], li, div.nav-item, div.menu-item")
-    );
-    for (const el of kandidat) {
-      if (el.id === BTN_ID || el.closest("#" + SHELL_ID)) continue;
-      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (/^daftar isi$/i.test(txt) && el.children.length <= 3) return el;
-    }
-    for (const el of kandidat) {
-      if (el.id === BTN_ID || el.closest("#" + SHELL_ID)) continue;
-      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (txt.length <= 24 && /daftar isi/i.test(txt) && el.children.length <= 3) return el;
+    const selector = "button, a, div[onclick], li, div.nav-item, div.menu-item";
+    const mainNav = document.getElementById("main-nav");
+    const scopes = mainNav ? [mainNav, document] : [document];
+
+    for (const scope of scopes) {
+      const kandidat = Array.from(scope.querySelectorAll(selector));
+      for (const el of kandidat) {
+        if (el.id === BTN_ID || el.closest("#" + SHELL_ID)) continue;
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (/^daftar isi$/i.test(txt) && el.children.length <= 3) return el;
+      }
+      for (const el of kandidat) {
+        if (el.id === BTN_ID || el.closest("#" + SHELL_ID)) continue;
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (txt.length <= 28 && /daftar isi/i.test(txt) && el.children.length <= 3) return el;
+      }
     }
     return null;
   }
 
   function sisipkanTombolSidebar() {
-    if (document.getElementById(BTN_ID)) return;
+    const existing = document.getElementById(BTN_ID);
+    const mainNav = document.getElementById("main-nav");
+    if (existing) {
+      if (!mainNav || mainNav.contains(existing)) return;
+      existing.remove();
+    }
 
     const refEl = cariTombolDaftarIsi();
     if (!refEl || !refEl.parentElement) return;
 
-    const targetNode = refEl.parentElement.tagName === "LI" ? refEl.parentElement : refEl;
+    const targetNode = refEl.closest("li") || refEl;
     const klon = targetNode.cloneNode(true);
     klon.id = BTN_ID;
     klon.removeAttribute("onclick");
@@ -1495,8 +1504,35 @@
 
   function init() {
     sisipkanTombolSidebar();
-    const obs = new MutationObserver(jadwalkanSisip);
-    obs.observe(document.body, { childList: true, subtree: true });
+
+    // Pantau seluruh drawer sidebar (#main-nav) agar tombol Daftar Isi di luar #dynamic-navbar tetap terdeteksi
+    const navTarget = document.getElementById("main-nav") || document.getElementById("dynamic-navbar");
+    if (navTarget) {
+      const obs = new MutationObserver(() => {
+        const curBtn = document.getElementById(BTN_ID);
+        if (!curBtn || !navTarget.contains(curBtn)) jadwalkanSisip();
+      });
+      obs.observe(navTarget, { childList: true, subtree: true });
+    }
+
+    // Hook ringan saat navbar dinamis dirender atau tombol 3 garis sidebar diklik
+    if (typeof window.renderDynamicNavbar === "function" && !window.renderDynamicNavbar._dtpHooked) {
+      const origRenderNav = window.renderDynamicNavbar;
+      window.renderDynamicNavbar = function () {
+        const res = origRenderNav.apply(this, arguments);
+        jadwalkanSisip();
+        return res;
+      };
+      window.renderDynamicNavbar._dtpHooked = true;
+    }
+
+    const burgerBtn = document.getElementById("btn-toggle-main-sidebar");
+    if (burgerBtn) {
+      burgerBtn.addEventListener("click", () => setTimeout(sisipkanTombolSidebar, 40));
+    }
+
+    // Cadangan 3 kali cek ringan untuk data pages asinkron dari Firebase
+    [300, 1000, 2200].forEach((ms) => setTimeout(sisipkanTombolSidebar, ms));
 
     window.addEventListener("popstate", cekUrlAwal);
     window.addEventListener("resize", () => {

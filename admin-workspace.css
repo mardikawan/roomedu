@@ -1,0 +1,2380 @@
+/* =========================================================================
+   MODE ADMINISTRASI LAYAR PENUH (TAHAP 1: SHELL, SIDEBAR, TOPBAR, & PALET)
+   Palet: #E8FFE8, #A7FFF3, #74F9FE, #00E1FF, #060608, #2370A1
+   ========================================================================= */
+:root {
+    --aws-canvas: #E8FFE8;
+    --aws-aqua-soft: #A7FFF3;
+    --aws-cyan-light: #74F9FE;
+    --aws-cyan-vivid: #00E1FF;
+    --aws-dark: #060608;
+    --aws-blue: #2370A1;
+    --aws-surface: #FFFFFF;
+}
+
+/* Tombol Gabungan Administrasi di Admin Menu Bar */
+.admin-ws-trigger-pill {
+    background: var(--aws-dark) !important;
+    color: var(--aws-cyan-vivid) !important;
+    border: 1.5px solid var(--aws-blue) !important;
+    border-radius: 20px !important;
+    padding: 5px 14px !important;
+    font-weight: 800 !important;
+    box-shadow: 0 3px 10px rgba(6, 6, 8, 0.2);
+    transition: transform 0.15s, box-shadow 0.15s, background 0.15s !important;
+}
+.admin-ws-trigger-pill:hover {
+    background: var(--aws-blue) !important;
+    color: #ffffff !important;
+    border-color: var(--aws-cyan-vivid) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(0, 225, 255, 0.35);
+}
+
+/* Sembunyikan elemen melayang ruang materi saat Mode Administrasi aktif */
+body.admin-ws-mode-active .fast-scroll-btns,
+body.admin-ws-mode-active .preview-btn,
+body.admin-ws-mode-active .bottom-breadcrumb-bar,
+body.admin-ws-mode-active .myworld-floating-btn,
+body.admin-ws-mode-active .right-edge-adder {
+    display: none !important;
+}
+
+/* Wadah Fullscreen 100vw x 100dvh */
+.admin-ws-shell {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 6000;
+    display: flex;
+    background: var(--aws-canvas);
+    color: var(--aws-dark);
+    font-family: 'Poppins', 'Quicksand', sans-serif;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+/* SIDEBAR KIRI GELAP (#060608) */
+.admin-ws-sidebar {
+    width: 248px;
+    flex-shrink: 0;
+    background: var(--aws-dark);
+    color: #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid rgba(0, 225, 255, 0.16);
+    z-index: 25;
+    transition: transform 0.25s ease;
+    box-sizing: border-box;
+}
+
+.admin-ws-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 18px 18px 18px;
+    border-bottom: 1px solid rgba(167, 255, 243, 0.12);
+}
+
+.admin-ws-logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--aws-blue) 0%, var(--aws-cyan-vivid) 100%);
+    color: var(--aws-dark);
+    font-weight: 900;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 16px rgba(0, 225, 255, 0.35);
+    flex-shrink: 0;
+}
+
+.admin-ws-brand-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.admin-ws-brand-text strong {
+    font-size: 16px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+}
+
+.admin-ws-brand-text span {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--aws-cyan-light);
+}
+
+.admin-ws-nav-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.admin-ws-nav-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: rgba(167, 255, 243, 0.55);
+    padding: 0 10px 4px 10px;
+}
+
+.admin-ws-nav-item {
+    width: 100%;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #d8e6f2;
+    padding: 11px 14px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.18s, color 0.18s, transform 0.15s, border-color 0.18s;
+    box-sizing: border-box;
+}
+
+.admin-ws-nav-item:hover {
+    background: rgba(116, 249, 254, 0.12);
+    color: var(--aws-aqua-soft);
+    border-color: rgba(116, 249, 254, 0.25);
+}
+
+.admin-ws-nav-item.active {
+    background: linear-gradient(90deg, var(--aws-cyan-vivid) 0%, var(--aws-cyan-light) 100%);
+    color: var(--aws-dark);
+    font-weight: 800;
+    box-shadow: 0 6px 18px rgba(0, 225, 255, 0.28);
+}
+
+.admin-ws-nav-item.is-shortcut {
+    font-size: 12.5px;
+    color: #9fb8cc;
+    padding: 9px 14px;
+}
+
+.aws-nav-ico {
+    font-size: 16px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.aws-nav-txt {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aws-nav-badge {
+    background: #ef4444;
+    color: #ffffff;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 900;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+}
+
+.admin-ws-sidebar-footer {
+    padding: 14px 12px 18px 12px;
+    border-top: 1px solid rgba(167, 255, 243, 0.12);
+}
+
+.admin-ws-exit-btn {
+    width: 100%;
+    background: #ffffff;
+    color: var(--aws-dark);
+    border: 2px solid var(--aws-aqua-soft);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.18s, transform 0.15s;
+}
+
+.admin-ws-exit-btn:hover {
+    background: var(--aws-aqua-soft);
+    transform: translateY(-1px);
+}
+
+/* AREA KANAN: TOPBAR + STAGE */
+.admin-ws-main {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--aws-canvas);
+    overflow: hidden;
+}
+
+.admin-ws-topbar {
+    height: 68px;
+    flex-shrink: 0;
+    background: var(--aws-surface);
+    border-bottom: 1.5px solid var(--aws-aqua-soft);
+    padding: 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    box-shadow: 0 2px 10px rgba(35, 112, 161, 0.06);
+    box-sizing: border-box;
+}
+
+.admin-ws-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.admin-ws-burger {
+    display: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1.5px solid var(--aws-blue);
+    background: var(--aws-canvas);
+    color: var(--aws-dark);
+    font-size: 18px;
+    font-weight: 800;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.admin-ws-title-ico {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--aws-canvas);
+    border: 1.5px solid var(--aws-aqua-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.admin-ws-title-wrap {
+    min-width: 0;
+}
+
+.admin-ws-title-wrap h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--aws-dark);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-ws-title-wrap div {
+    font-size: 11.5px;
+    color: #526a7d;
+    font-weight: 600;
+    margin-top: 2px;
+}
+
+.admin-ws-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.admin-ws-status-pill {
+    background: var(--aws-canvas);
+    color: var(--aws-blue);
+    border: 1.5px solid var(--aws-aqua-soft);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.admin-ws-user-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid #dbe7f0;
+    border-radius: 26px;
+    padding: 4px 12px 4px 5px;
+}
+
+.admin-ws-user-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--aws-blue);
+    color: #ffffff;
+    border: 2px solid var(--aws-cyan-vivid);
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.admin-ws-user-meta {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+}
+
+.admin-ws-user-meta strong {
+    font-size: 12px;
+    color: var(--aws-dark);
+    font-weight: 800;
+}
+
+.admin-ws-user-meta span {
+    font-size: 10px;
+    color: var(--aws-blue);
+    font-weight: 600;
+}
+
+.admin-ws-close-x {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: var(--aws-dark);
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.admin-ws-close-x:hover {
+    background: var(--aws-dark);
+    color: var(--aws-cyan-vivid);
+    border-color: var(--aws-dark);
+}
+
+/* PANGGUNG KONTEN MODUL YANG TERPASANG (DOCKED) */
+.admin-ws-stage {
+    flex: 1;
+    min-height: 0;
+    padding: 16px 20px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: var(--aws-canvas);
+}
+
+.admin-ws-stage > .modal-overlay.admin-ws-docked {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    z-index: 1 !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+}
+
+.admin-ws-stage > .modal-overlay.admin-ws-docked > .modal-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: 14px !important;
+    border: 1.5px solid var(--aws-aqua-soft) !important;
+    background: var(--aws-surface) !important;
+    box-shadow: 0 6px 24px rgba(35, 112, 161, 0.08) !important;
+    zoom: 1 !important;
+    color: var(--aws-dark) !important;
+}
+
+.admin-ws-stage > .modal-overlay.admin-ws-docked > .modal-box > .modal-header {
+    display: none !important;
+}
+
+.admin-ws-stage > .modal-overlay.admin-ws-docked > .modal-box > .modal-body {
+    background: var(--aws-surface) !important;
+    padding: 18px !important;
+    color: var(--aws-dark) !important;
+}
+
+/* Keseragaman Tabel & Input Dasar di Dalam Mode Administrasi */
+#admin-workspace-shell .excel-table th {
+    background: var(--aws-blue) !important;
+    color: #ffffff !important;
+    border-color: rgba(167, 255, 243, 0.35) !important;
+    font-weight: 700;
+}
+
+#admin-workspace-shell .excel-table tr:hover td {
+    background: var(--aws-canvas) !important;
+}
+
+#admin-workspace-shell .input-box:focus {
+    border-color: var(--aws-blue) !important;
+    box-shadow: 0 0 0 3px rgba(0, 225, 255, 0.25) !important;
+}
+
+/* Backdrop Mobile/Tablet Sidebar */
+.admin-ws-sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 6, 8, 0.55);
+    backdrop-filter: blur(2px);
+    z-index: 20;
+}
+
+@media (max-width: 960px) {
+    .admin-ws-burger {
+        display: inline-flex;
+    }
+    .admin-ws-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        transform: translateX(-105%);
+        box-shadow: 8px 0 30px rgba(6, 6, 8, 0.45);
+    }
+    .admin-ws-sidebar.is-open {
+        transform: translateX(0);
+    }
+    .admin-ws-sidebar-backdrop.is-open {
+        display: block;
+    }
+    .admin-ws-status-pill,
+    .admin-ws-user-meta {
+        display: none;
+    }
+    .admin-ws-topbar {
+        padding: 0 12px;
+        height: 58px;
+    }
+    .admin-ws-stage {
+        padding: 10px;
+    }
+    .admin-ws-stage > .modal-overlay.admin-ws-docked > .modal-box > .modal-body {
+        padding: 12px !important;
+    }
+}
+/* =========================================================================
+   MODE ADMINISTRASI LAYAR PENUH (TAHAP 2: MODUL ADMINISTRASI KELAS)
+   ========================================================================= */
+
+/* Pengaman Dark Mode agar Palet Khusus Mode Administrasi Tidak Tertimpa */
+body.dark-mode-active #admin-workspace-shell,
+body.dark-mode-active #admin-workspace-shell .admin-ws-main,
+body.dark-mode-active #admin-workspace-shell .admin-ws-stage {
+    background: var(--aws-canvas) !important;
+    color: var(--aws-dark) !important;
+}
+
+body.dark-mode-active #admin-workspace-shell .admin-ws-topbar,
+body.dark-mode-active #admin-workspace-shell .aws-subtabs-bar,
+body.dark-mode-active #admin-workspace-shell .aws-filter-bar,
+body.dark-mode-active #admin-workspace-shell #admin-tab-content-area,
+body.dark-mode-active #admin-workspace-shell .modal-box {
+    background: var(--aws-surface) !important;
+    color: var(--aws-dark) !important;
+}
+
+/* Lepas Bingkai Box Ganda Khusus #modal-administrasi agar Kartu Mengapung Rapi di Atas Kanvas #E8FFE8 */
+.admin-ws-stage > #modal-administrasi.admin-ws-docked > .modal-box {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+}
+
+.admin-ws-stage > #modal-administrasi.admin-ws-docked > .modal-box > .modal-body {
+    background: transparent !important;
+    padding: 0 !important;
+    gap: 12px;
+    overflow: hidden !important;
+}
+
+/* 1. BAR SUB-TAB PILL (GAYA TRIKA SENTIA) */
+.aws-subtabs-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 8px 10px;
+    background: var(--aws-surface);
+    border: 1.5px solid var(--aws-aqua-soft);
+    border-radius: 16px;
+    box-shadow: 0 3px 12px rgba(35, 112, 161, 0.06);
+    flex-shrink: 0;
+    scrollbar-width: none;
+}
+.aws-subtabs-bar::-webkit-scrollbar {
+    display: none;
+}
+
+#modal-administrasi .aws-subtabs-bar .tab-admin-btn {
+    width: auto !important;
+    flex-shrink: 0;
+    padding: 8px 15px !important;
+    border-radius: 999px !important;
+    font-family: 'Poppins', sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    background: #f4fbfa !important;
+    color: #2c4356 !important;
+    border: 1.5px solid #d5f2ec !important;
+    box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    transition: background 0.16s, color 0.16s, border-color 0.16s, transform 0.14s !important;
+}
+
+#modal-administrasi .aws-subtabs-bar .tab-admin-btn:hover {
+    background: var(--aws-canvas) !important;
+    border-color: var(--aws-cyan-light) !important;
+    color: var(--aws-dark) !important;
+    transform: translateY(-1px);
+}
+
+#modal-administrasi .aws-subtabs-bar .tab-admin-btn.active {
+    background: var(--aws-dark) !important;
+    color: var(--aws-cyan-vivid) !important;
+    border-color: var(--aws-dark) !important;
+    box-shadow: 0 4px 14px rgba(6, 6, 8, 0.22) !important;
+}
+
+#modal-administrasi .aws-subtabs-bar .tab-admin-btn.is-remedial-tab:not(.active) {
+    color: #b91c1c !important;
+    border-color: #fecaca !important;
+    background: #fff5f5 !important;
+}
+
+.aws-pill-counter {
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 7px;
+    border-radius: 999px;
+    line-height: 1.4;
+}
+
+#modal-administrasi .aws-subtabs-bar .tab-admin-btn.active .aws-pill-counter {
+    background: var(--aws-cyan-vivid);
+    color: var(--aws-dark);
+}
+
+/* 2. BAR FILTER KELAS, STATISTIK, & AKSI CEPAT */
+.aws-filter-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--aws-surface);
+    border: 1.5px solid var(--aws-aqua-soft);
+    border-radius: 14px;
+    padding: 10px 14px;
+    box-shadow: 0 3px 12px rgba(35, 112, 161, 0.05);
+    flex-shrink: 0;
+}
+
+.aws-filter-left,
+.aws-filter-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.aws-select-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.aws-select-group label {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--aws-blue);
+    white-space: nowrap;
+}
+
+.aws-select-pill {
+    width: 195px !important;
+    margin: 0 !important;
+    padding: 7px 12px !important;
+    border-radius: 10px !important;
+    border: 1.5px solid #b6e8df !important;
+    background: #f9fffd !important;
+    color: var(--aws-dark) !important;
+    font-weight: 700 !important;
+    font-size: 12.5px !important;
+    cursor: pointer;
+}
+
+.aws-stat-chips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.aws-stat-chip {
+    background: var(--aws-canvas);
+    border: 1px solid var(--aws-aqua-soft);
+    color: #1f4863;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.aws-stat-chip b {
+    color: var(--aws-blue);
+    font-weight: 800;
+}
+
+.aws-quick-btn {
+    border: 1.5px solid #cdebe5;
+    background: #f5fcfb;
+    color: var(--aws-dark);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s, transform 0.14s, color 0.15s;
+}
+
+.aws-quick-btn:hover {
+    background: var(--aws-aqua-soft);
+    border-color: var(--aws-cyan-vivid);
+    transform: translateY(-1px);
+}
+
+.aws-quick-btn.is-primary {
+    background: var(--aws-blue);
+    border-color: var(--aws-blue);
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(35, 112, 161, 0.25);
+}
+
+.aws-quick-btn.is-primary:hover {
+    background: var(--aws-dark);
+    border-color: var(--aws-dark);
+    color: var(--aws-cyan-vivid);
+}
+
+/* 3. KARTU AREA KONTEN UTAMA (#admin-tab-content-area) */
+#modal-administrasi.admin-ws-docked #admin-tab-content-area {
+    background: var(--aws-surface) !important;
+    border: 1.5px solid var(--aws-aqua-soft) !important;
+    border-radius: 16px !important;
+    padding: 18px 20px !important;
+    box-shadow: 0 6px 22px rgba(35, 112, 161, 0.06) !important;
+}
+
+/* Header Seksi di Dalam Sub-Tab (Absensi, Agenda, Ledger, Remedial) */
+#modal-administrasi.admin-ws-docked #tab-absensi > div:first-child,
+#modal-administrasi.admin-ws-docked #tab-agenda > div:first-child,
+#modal-administrasi.admin-ws-docked #tab-ledger > div:first-child {
+    background: #f5fff9 !important;
+    border: 1.5px solid var(--aws-aqua-soft) !important;
+    border-radius: 12px !important;
+    padding: 12px 16px !important;
+    margin-bottom: 14px !important;
+}
+
+#modal-administrasi.admin-ws-docked #tab-remedial-admin > div:first-child {
+    background: #fff5f5 !important;
+    border: 1.5px solid #fecaca !important;
+    border-radius: 12px !important;
+    padding: 12px 16px !important;
+    margin-bottom: 14px !important;
+}
+
+#modal-administrasi.admin-ws-docked #admin-tab-content-area h4 {
+    color: var(--aws-dark) !important;
+    font-size: 14.5px !important;
+    font-weight: 800 !important;
+}
+
+#modal-administrasi.admin-ws-docked #label-absensi-kelas,
+#modal-administrasi.admin-ws-docked #label-agenda-kelas,
+#modal-administrasi.admin-ws-docked #label-ledger-kelas,
+#modal-administrasi.admin-ws-docked #label-kelas-aktif,
+#modal-administrasi.admin-ws-docked #label-remedial-admin-kelas {
+    color: var(--aws-blue) !important;
+}
+
+/* Kartu Form Tambah Agenda */
+#modal-administrasi.admin-ws-docked #tab-agenda > div:nth-child(2) {
+    background: #f8fffc !important;
+    border: 1.5px solid #cdebe5 !important;
+    border-radius: 12px !important;
+    padding: 14px 16px !important;
+}
+
+/* Kartu 2 Kolom (Input Data, Notifikasi, Kelola Akun) */
+#modal-administrasi.admin-ws-docked #tab-input-data > div > div,
+#modal-administrasi.admin-ws-docked #tab-notifikasi-admin > div > div,
+#modal-administrasi.admin-ws-docked #tab-kelola-akun > div > div {
+    background: #fcfffe !important;
+    border: 1.5px solid #cdebe5 !important;
+    border-radius: 14px !important;
+    padding: 16px 18px !important;
+    box-shadow: 0 3px 12px rgba(35, 112, 161, 0.04);
+}
+
+/* Penyempurnaan Tabel Data & Sudut Membulat */
+#modal-administrasi.admin-ws-docked div[style*="overflow-x:auto"] {
+    border: 1.5px solid #cdebe5 !important;
+    border-radius: 12px !important;
+    overflow: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+}
+
+#modal-administrasi.admin-ws-docked .excel-table {
+    font-family: 'Poppins', 'Open Sans', sans-serif;
+    font-size: 12.5px;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#modal-administrasi.admin-ws-docked .excel-table th {
+    background: var(--aws-blue) !important;
+    color: #ffffff !important;
+    padding: 11px 12px !important;
+    font-size: 12px;
+    font-weight: 700;
+    border: none !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-bottom: 2px solid var(--aws-cyan-vivid) !important;
+}
+
+#modal-administrasi.admin-ws-docked .excel-table th:last-child {
+    border-right: none !important;
+}
+
+#modal-administrasi.admin-ws-docked .excel-table td {
+    padding: 10px 12px !important;
+    border: none !important;
+    border-bottom: 1px solid #e6f4f0 !important;
+    border-right: 1px solid #f0f9f7 !important;
+    color: var(--aws-dark);
+}
+
+#modal-administrasi.admin-ws-docked .excel-table tr:nth-child(even) td {
+    background: #f9fffb;
+}
+
+#modal-administrasi.admin-ws-docked .excel-table tr:hover td {
+    background: var(--aws-canvas) !important;
+}
+
+/* Gaya Tombol Aksi & Input Seragam di Dalam Konten Administrasi */
+#modal-administrasi.admin-ws-docked #admin-tab-content-area .btn-action {
+    border-radius: 999px !important;
+    font-family: 'Poppins', sans-serif;
+    font-weight: 700;
+    box-shadow: 0 3px 10px rgba(35, 112, 161, 0.18);
+}
+
+#modal-administrasi.admin-ws-docked #admin-tab-content-area .input-box {
+    border-radius: 10px !important;
+    border: 1.5px solid #cdebe5;
+    background: #ffffff;
+    color: var(--aws-dark);
+}
+
+/* Keseragaman Tab Backup & Arsip dengan Palet Baru */
+#modal-administrasi.admin-ws-docked .arsip-header-strip {
+    background: #f5fff9 !important;
+    border: 1.5px solid var(--aws-aqua-soft) !important;
+    border-radius: 12px !important;
+}
+
+#modal-administrasi.admin-ws-docked .arsip-stat-box {
+    border: 1.5px solid #cdebe5 !important;
+    border-left: 4px solid var(--aws-blue) !important;
+    border-radius: 12px !important;
+}
+
+#modal-administrasi.admin-ws-docked .arsip-stat-val {
+    color: var(--aws-dark) !important;
+}
+
+#modal-administrasi.admin-ws-docked .arsip-stat-size {
+    color: var(--aws-blue) !important;
+}
+
+#modal-administrasi.admin-ws-docked .arsip-last-badge {
+    background: var(--aws-canvas) !important;
+    border-color: var(--aws-cyan-light) !important;
+    color: var(--aws-blue) !important;
+}
+
+#modal-administrasi.admin-ws-docked .arsip-card {
+    border: 1.5px solid #cdebe5 !important;
+    border-radius: 14px !important;
+}
+
+@media (max-width: 768px) {
+    .aws-filter-bar {
+        padding: 10px;
+        gap: 8px;
+    }
+    .aws-select-group {
+        width: 100%;
+    }
+    .aws-select-pill {
+        flex: 1;
+        width: auto !important;
+    }
+    #modal-administrasi.admin-ws-docked #admin-tab-content-area {
+        padding: 12px !important;
+    }
+}
+/* =========================================================================
+   MODE ADMINISTRASI LAYAR PENUH (TAHAP 3: MANAJER LATIHAN, UJIAN, & REKAP)
+   ========================================================================= */
+
+/* Pengaman Dark Mode untuk Kartu & Daftar di 3 Modul Tambahan */
+body.dark-mode-active #admin-workspace-shell .aws-module-card,
+body.dark-mode-active #admin-workspace-shell .aws-ujian-main-card,
+body.dark-mode-active #admin-workspace-shell .aws-table-card,
+body.dark-mode-active #admin-workspace-shell .soal-manager-item {
+    background: var(--aws-surface) !important;
+    color: var(--aws-dark) !important;
+}
+
+/* Lepas Bingkai Box Ganda untuk Ketiga Modul agar Kartu Mengapung Rapi di Atas Kanvas #E8FFE8 */
+.admin-ws-stage > #modal-manajer-soal.admin-ws-docked > .modal-box,
+.admin-ws-stage > #modal-manajer-ujian.admin-ws-docked > .modal-box,
+.admin-ws-stage > #modal-rekap-nilai.admin-ws-docked > .modal-box {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+}
+
+.admin-ws-stage > #modal-manajer-soal.admin-ws-docked > .modal-box > .modal-body,
+.admin-ws-stage > #modal-manajer-ujian.admin-ws-docked > .modal-box > .modal-body,
+.admin-ws-stage > #modal-rekap-nilai.admin-ws-docked > .modal-box > .modal-body {
+    background: transparent !important;
+    padding: 0 !important;
+    gap: 12px;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+/* Variasi Tombol & Chip Aksi (Bahaya & Alert) */
+.aws-quick-btn.is-danger-soft {
+    background: #fff5f5;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+.aws-quick-btn.is-danger-soft:hover {
+    background: #fee2e2;
+    border-color: #f87171;
+    color: #991b1b;
+}
+
+.aws-quick-btn.is-danger {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+}
+.aws-quick-btn.is-danger:hover {
+    background: #991b1b;
+    border-color: #991b1b;
+    color: #ffffff;
+}
+
+.aws-stat-chip.is-alert {
+    background: #fff5f5;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+.aws-stat-chip.is-alert b {
+    color: #dc2626;
+}
+
+/* Wadah Kartu Utama Seragam (Manajer Latihan, Manajer Ujian, Rekap Nilai) */
+.aws-module-card,
+.aws-ujian-main-card,
+.aws-table-card {
+    background: var(--aws-surface);
+    border: 1.5px solid var(--aws-aqua-soft);
+    border-radius: 16px;
+    box-shadow: 0 6px 22px rgba(35, 112, 161, 0.06);
+    flex: 1;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+/* -------------------------------------------------------------------------
+   1. MODUL MANAJER LATIHAN (#modal-manajer-soal)
+   ------------------------------------------------------------------------- */
+.aws-module-card {
+    padding: 16px 18px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+#modal-manajer-soal.admin-ws-docked #list-manajer-soal {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 12px;
+    align-content: start;
+}
+
+#modal-manajer-soal.admin-ws-docked .soal-manager-item {
+    background: #fcfffe !important;
+    border: 1.5px solid #cdebe5 !important;
+    border-left: 4px solid var(--aws-blue) !important;
+    border-radius: 12px !important;
+    padding: 14px 16px !important;
+    margin: 0 !important;
+    gap: 12px;
+    box-shadow: 0 3px 10px rgba(35, 112, 161, 0.04);
+    transition: transform 0.14s, border-color 0.16s, box-shadow 0.16s;
+}
+
+#modal-manajer-soal.admin-ws-docked .soal-manager-item:hover {
+    border-color: var(--aws-cyan-vivid) !important;
+    background: #f5fff9 !important;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(35, 112, 161, 0.1);
+}
+
+#modal-manajer-soal.admin-ws-docked .soal-manager-tag {
+    background: var(--aws-blue) !important;
+    color: #ffffff !important;
+    border-radius: 999px !important;
+    padding: 2px 9px !important;
+    font-size: 10.5px !important;
+    display: inline-block;
+    margin-bottom: 4px;
+}
+
+#modal-manajer-soal.admin-ws-docked .btn-delete-soal,
+#modal-manajer-soal.admin-ws-docked .soal-manager-item button {
+    border-radius: 999px !important;
+    padding: 6px 12px !important;
+    font-family: 'Poppins', sans-serif;
+    font-weight: 700;
+}
+
+/* -------------------------------------------------------------------------
+   2. MODUL MANAJER UJIAN (#modal-manajer-ujian)
+   ------------------------------------------------------------------------- */
+#modal-manajer-ujian .aws-subtabs-bar .tab-ujian-btn {
+    width: auto !important;
+    flex-shrink: 0;
+    padding: 8px 16px !important;
+    border-radius: 999px !important;
+    font-family: 'Poppins', sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    background: #f4fbfa !important;
+    color: #2c4356 !important;
+    border: 1.5px solid #d5f2ec !important;
+    box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    transition: background 0.16s, color 0.16s, border-color 0.16s, transform 0.14s !important;
+}
+
+#modal-manajer-ujian .aws-subtabs-bar .tab-ujian-btn:hover {
+    background: var(--aws-canvas) !important;
+    border-color: var(--aws-cyan-light) !important;
+    color: var(--aws-dark) !important;
+    transform: translateY(-1px);
+}
+
+#modal-manajer-ujian .aws-subtabs-bar .tab-ujian-btn.active {
+    background: var(--aws-dark) !important;
+    color: var(--aws-cyan-vivid) !important;
+    border-color: var(--aws-dark) !important;
+    box-shadow: 0 4px 14px rgba(6, 6, 8, 0.22) !important;
+}
+
+.aws-ujian-main-card {
+    padding: 18px 20px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Tab 1: Bank Soal & Kalkulator Bobot (Layout Efisien Tanpa Duplikasi) */
+.aws-bu-layout {
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.aws-bu-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: #f5fff9;
+    border: 1.5px solid var(--aws-aqua-soft);
+    border-radius: 12px;
+    padding: 10px 12px;
+    flex-shrink: 0;
+}
+
+.aws-bu-select-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1.25;
+    min-width: 260px;
+}
+
+.aws-bu-select-wrap label {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--aws-blue);
+    white-space: nowrap;
+}
+
+#modal-manajer-ujian.admin-ws-docked #select-bank-ujian-tersimpan {
+    flex: 1;
+    width: auto !important;
+    min-width: 170px;
+    border: 1.5px solid var(--aws-blue) !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+    color: var(--aws-dark) !important;
+}
+
+.aws-bu-name-wrap {
+    flex: 1;
+    min-width: 200px;
+}
+
+#modal-manajer-ujian.admin-ws-docked #admin-bu-nama {
+    width: 100%;
+    margin: 0 !important;
+    border: 1.5px solid #b6e8df !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+    color: var(--aws-dark) !important;
+    font-weight: 700 !important;
+    font-size: 13px !important;
+    padding: 8px 12px !important;
+}
+
+.aws-bu-mode-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #ffffff;
+    border: 1.5px solid var(--aws-aqua-soft);
+    border-radius: 999px;
+    padding: 3px;
+    flex-shrink: 0;
+}
+
+.aws-bu-mode-btn {
+    border: none;
+    background: transparent;
+    color: #355066;
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.16s, color 0.16s;
+}
+
+.aws-bu-mode-btn:hover:not(.active) {
+    background: var(--aws-canvas);
+    color: var(--aws-dark);
+}
+
+.aws-bu-mode-btn.active {
+    background: var(--aws-dark);
+    color: var(--aws-cyan-vivid);
+    box-shadow: 0 3px 10px rgba(6, 6, 8, 0.22);
+}
+
+/* Split Bawah: Panel Utama Lebar + Kolom Bobot Ringkas */
+.aws-bu-split {
+    display: flex;
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.aws-bu-main-pane {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: #fcfffe;
+    border: 1.5px solid #cdebe5;
+    border-radius: 14px;
+    padding: 14px 16px;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.aws-bu-pane {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.aws-bu-empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 28px 18px;
+    color: #476075;
+    gap: 6px;
+}
+
+.aws-bu-empty-state strong {
+    font-size: 14.5px;
+    color: var(--aws-dark);
+}
+
+.aws-bu-empty-state p {
+    margin: 0 0 10px 0;
+    font-size: 12px;
+    max-width: 390px;
+    line-height: 1.5;
+}
+
+/* Mode A: Preview Daftar Soal Jelas & Tanpa Terpotong */
+.aws-bu-preview-box {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+}
+
+.aws-bu-preview-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1.5px solid var(--aws-aqua-soft);
+    flex-shrink: 0;
+}
+
+.aws-bu-preview-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--aws-dark);
+}
+
+.aws-bu-preview-title span {
+    color: var(--aws-blue);
+}
+
+.aws-bu-preview-summary {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f766e;
+    margin-top: 2px;
+}
+
+.aws-bu-preview-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.aws-bu-question-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-right: 4px;
+}
+
+/* Pastikan teks soal & seluruh opsi terbaca penuh (tidak terpotong ellipsis) */
+#modal-manajer-ujian.admin-ws-docked #preview-bank-ujian-list > div {
+    background: #ffffff !important;
+    border: 1.5px solid #d5f0ea !important;
+    border-left: 4px solid var(--aws-blue) !important;
+    border-radius: 12px !important;
+    padding: 12px 14px !important;
+    box-shadow: 0 2px 8px rgba(35, 112, 161, 0.04);
+    transition: border-color 0.15s, background 0.15s;
+}
+
+#modal-manajer-ujian.admin-ws-docked #preview-bank-ujian-list > div:hover {
+    border-color: var(--aws-cyan-vivid) !important;
+    background: #f7fffb !important;
+}
+
+#modal-manajer-ujian.admin-ws-docked #preview-bank-ujian-list > div * {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word;
+    line-height: 1.5;
+}
+
+/* Mode B: Editor Teks Mentah */
+.aws-bu-editor-hint {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: #476075;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed #cdebe5;
+    flex-shrink: 0;
+}
+
+#modal-manajer-ujian.admin-ws-docked .aws-bu-textarea {
+    flex: 1;
+    min-height: 0;
+    margin: 0 !important;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 12.5px;
+    line-height: 1.6;
+    border: 1.5px solid #cdebe5 !important;
+    border-radius: 12px !important;
+    background: #ffffff !important;
+    padding: 14px !important;
+    color: var(--aws-dark) !important;
+    resize: none;
+    overflow-y: auto;
+}
+
+/* Panel Kanan: Kalkulator Bobot Otomatis */
+.aws-bu-bobot-pane {
+    width: 300px;
+    flex-shrink: 0;
+    background: #fcfffe;
+    border: 1.5px solid #cdebe5;
+    border-radius: 14px;
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+}
+
+.aws-bu-bobot-pane h4,
+#modal-manajer-ujian.admin-ws-docked #tab-ujian-kontrol h4 {
+    margin: 0 0 12px 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--aws-dark) !important;
+    border-bottom: 1.5px solid var(--aws-aqua-soft) !important;
+    padding-bottom: 9px;
+}
+
+.aws-bu-info-alert {
+    font-size: 11.5px;
+    color: var(--aws-blue);
+    font-weight: 700;
+    margin-bottom: 12px;
+    background: var(--aws-canvas);
+    border: 1px solid var(--aws-aqua-soft);
+    padding: 10px 12px;
+    border-radius: 10px;
+    text-align: center;
+    line-height: 1.45;
+}
+
+.aws-bobot-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f5fff9;
+    border: 1px solid #cdebe5;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--aws-dark);
+}
+
+.aws-bobot-row b {
+    color: var(--aws-blue);
+}
+
+.aws-bobot-input {
+    width: 72px !important;
+    margin: 0 !important;
+    text-align: center;
+    font-weight: 800 !important;
+    padding: 6px !important;
+    border-radius: 8px !important;
+}
+
+.aws-bobot-total-box {
+    margin-top: 6px;
+    padding: 12px;
+    background: var(--aws-canvas);
+    border: 2px solid var(--aws-blue);
+    border-radius: 12px;
+    text-align: center;
+}
+
+.aws-bobot-total-lbl {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--aws-blue);
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
+}
+
+.aws-bobot-total-num {
+    color: var(--aws-dark);
+    font-size: 32px;
+    font-weight: 900;
+    font-family: 'Bebas Neue', sans-serif;
+    line-height: 1;
+}
+
+.aws-bobot-total-max {
+    color: #526a7d;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+#modal-manajer-ujian.admin-ws-docked #btn-simpan-bank-ujian {
+    border-radius: 999px !important;
+    padding: 11px 18px !important;
+    font-weight: 800;
+}
+
+@media (max-width: 960px) {
+    .aws-bu-split {
+        flex-direction: column;
+        overflow: visible;
+    }
+    .aws-bu-main-pane,
+    .aws-bu-bobot-pane {
+        width: 100%;
+        flex: none;
+        overflow: visible;
+    }
+    .aws-bu-question-list {
+        max-height: 55vh;
+    }
+}
+
+/* Tab 2: Kontrol Ujian */
+#modal-manajer-ujian.admin-ws-docked #tab-ujian-kontrol > div {
+    background: #fcfffe !important;
+    border: 1.5px solid #cdebe5 !important;
+    border-radius: 14px !important;
+    padding: 18px !important;
+    box-shadow: 0 3px 12px rgba(35, 112, 161, 0.04);
+}
+
+#modal-manajer-ujian.admin-ws-docked #tab-ujian-kontrol .btn-action {
+    border-radius: 999px !important;
+}
+
+/* Tab 3: Live Monitor */
+#modal-manajer-ujian.admin-ws-docked #tab-ujian-monitor > div:first-child {
+    background: #f5fff9 !important;
+    border: 1.5px solid var(--aws-aqua-soft) !important;
+    border-radius: 12px !important;
+    padding: 12px 14px !important;
+}
+
+#modal-manajer-ujian.admin-ws-docked #tab-ujian-monitor .btn-action {
+    border-radius: 999px !important;
+}
+
+/* -------------------------------------------------------------------------
+   3. MODUL REKAP NILAI (#modal-rekap-nilai)
+   ------------------------------------------------------------------------- */
+.aws-table-card {
+    overflow: auto;
+    padding: 0;
+}
+
+#modal-rekap-nilai.admin-ws-docked .excel-table {
+    font-family: 'Poppins', 'Open Sans', sans-serif;
+    font-size: 12.5px;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#modal-rekap-nilai.admin-ws-docked .excel-table th {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--aws-blue) !important;
+    color: #ffffff !important;
+    padding: 12px 12px !important;
+    font-size: 12px;
+    font-weight: 700;
+    border: none !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-bottom: 2px solid var(--aws-cyan-vivid) !important;
+}
+
+#modal-rekap-nilai.admin-ws-docked .excel-table th:last-child {
+    border-right: none !important;
+}
+
+#modal-rekap-nilai.admin-ws-docked .excel-table td {
+    padding: 10px 12px !important;
+    border: none !important;
+    border-bottom: 1px solid #e6f4f0 !important;
+    border-right: 1px solid #f0f9f7 !important;
+    color: var(--aws-dark);
+}
+
+#modal-rekap-nilai.admin-ws-docked .excel-table tr:nth-child(even) td {
+    background: #f9fffb;
+}
+
+#modal-rekap-nilai.admin-ws-docked .excel-table tr:hover td {
+    background: var(--aws-canvas) !important;
+}
+
+#modal-rekap-nilai.admin-ws-docked .excel-table td button {
+    border-radius: 999px !important;
+    font-family: 'Poppins', sans-serif;
+    font-weight: 700;
+}
+
+@media (max-width: 768px) {
+    #modal-manajer-soal.admin-ws-docked #list-manajer-soal {
+        grid-template-columns: 1fr;
+    }
+    .aws-module-card,
+    .aws-ujian-main-card {
+        padding: 12px;
+    }
+    #modal-rekap-nilai.admin-ws-docked .aws-select-pill {
+        width: 100% !important;
+    }
+}
+/* =========================================================================
+   MODE ADMINISTRASI LAYAR PENUH (TAHAP 4: FINALISASI SUB-MODAL & RESPONSIF)
+   ========================================================================= */
+
+/* 1. SCROLLBAR RAMPING & BERSIH DI DALAM MODE ADMINISTRASI */
+#admin-workspace-shell ::-webkit-scrollbar,
+body.admin-ws-mode-active .modal-overlay:not(.admin-ws-docked) ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+#admin-workspace-shell ::-webkit-scrollbar-track,
+body.admin-ws-mode-active .modal-overlay:not(.admin-ws-docked) ::-webkit-scrollbar-track {
+    background: #eefaf6;
+    border-radius: 10px;
+}
+
+#admin-workspace-shell ::-webkit-scrollbar-thumb,
+body.admin-ws-mode-active .modal-overlay:not(.admin-ws-docked) ::-webkit-scrollbar-thumb {
+    background: #9dd9d2;
+    border-radius: 10px;
+}
+
+#admin-workspace-shell ::-webkit-scrollbar-thumb:hover,
+body.admin-ws-mode-active .modal-overlay:not(.admin-ws-docked) ::-webkit-scrollbar-thumb:hover {
+    background: var(--aws-blue);
+}
+
+/* 2. PENYELARASAN 6 SUB-MODAL POP-UP SAAT DIBUKA DARI MODE ADMINISTRASI */
+body.admin-ws-mode-active #modal-spreadsheet-nilai,
+body.admin-ws-mode-active #modal-remedial,
+body.admin-ws-mode-active #modal-koreksi-ujian,
+body.admin-ws-mode-active #modal-admin-bank-soal,
+body.admin-ws-mode-active #modal-ambil-soal-ujian,
+body.admin-ws-mode-active #modal-kisi-kisi {
+    background: rgba(6, 6, 8, 0.58) !important;
+    backdrop-filter: blur(4px) !important;
+}
+
+body.admin-ws-mode-active #modal-spreadsheet-nilai > .modal-box,
+body.admin-ws-mode-active #modal-remedial > .modal-box,
+body.admin-ws-mode-active #modal-koreksi-ujian > .modal-box,
+body.admin-ws-mode-active #modal-admin-bank-soal > .modal-box,
+body.admin-ws-mode-active #modal-ambil-soal-ujian > .modal-box,
+body.admin-ws-mode-active #modal-kisi-kisi > .modal-box {
+    background: var(--aws-surface) !important;
+    color: var(--aws-dark) !important;
+    border-radius: 18px !important;
+    border: 1.5px solid var(--aws-aqua-soft) !important;
+    box-shadow: 0 22px 55px rgba(6, 6, 8, 0.36) !important;
+    zoom: 1 !important;
+    overflow: hidden !important;
+}
+
+/* Header Sub-Modal Bersih ala Kartu Modern dengan Tombol Tutup Bulat */
+body.admin-ws-mode-active #modal-spreadsheet-nilai > .modal-box > .modal-header,
+body.admin-ws-mode-active #modal-remedial > .modal-box > .modal-header,
+body.admin-ws-mode-active #modal-admin-bank-soal > .modal-box > .modal-header,
+body.admin-ws-mode-active #modal-ambil-soal-ujian > .modal-box > .modal-header,
+body.admin-ws-mode-active #modal-kisi-kisi > .modal-box > .modal-header {
+    background: var(--aws-surface) !important;
+    border-bottom: 1.5px solid var(--aws-aqua-soft) !important;
+    padding: 15px 20px !important;
+}
+
+body.admin-ws-mode-active #modal-spreadsheet-nilai > .modal-box > .modal-header h3,
+body.admin-ws-mode-active #modal-remedial > .modal-box > .modal-header h3,
+body.admin-ws-mode-active #modal-admin-bank-soal > .modal-box > .modal-header h3,
+body.admin-ws-mode-active #modal-ambil-soal-ujian > .modal-box > .modal-header h3,
+body.admin-ws-mode-active #modal-kisi-kisi > .modal-box > .modal-header h3 {
+    color: var(--aws-dark) !important;
+    font-size: 16px !important;
+    font-weight: 800 !important;
+}
+
+body.admin-ws-mode-active #modal-spreadsheet-nilai .close-btn,
+body.admin-ws-mode-active #modal-remedial .close-btn,
+body.admin-ws-mode-active #modal-koreksi-ujian .close-btn,
+body.admin-ws-mode-active #modal-admin-bank-soal .close-btn,
+body.admin-ws-mode-active #modal-ambil-soal-ujian .close-btn,
+body.admin-ws-mode-active #modal-kisi-kisi .close-btn {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 50% !important;
+    background: var(--aws-canvas) !important;
+    border: 1px solid var(--aws-aqua-soft) !important;
+    color: var(--aws-dark) !important;
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, color 0.15s;
+}
+
+body.admin-ws-mode-active #modal-spreadsheet-nilai .close-btn:hover,
+body.admin-ws-mode-active #modal-remedial .close-btn:hover,
+body.admin-ws-mode-active #modal-koreksi-ujian .close-btn:hover,
+body.admin-ws-mode-active #modal-admin-bank-soal .close-btn:hover,
+body.admin-ws-mode-active #modal-ambil-soal-ujian .close-btn:hover,
+body.admin-ws-mode-active #modal-kisi-kisi .close-btn:hover {
+    background: var(--aws-dark) !important;
+    color: var(--aws-cyan-vivid) !important;
+}
+
+/* Body, Input, & Tombol Pill pada Ke-6 Sub-Modal */
+body.admin-ws-mode-active #modal-spreadsheet-nilai .modal-body,
+body.admin-ws-mode-active #modal-remedial .modal-body,
+body.admin-ws-mode-active #modal-admin-bank-soal .modal-body,
+body.admin-ws-mode-active #modal-ambil-soal-ujian .modal-body,
+body.admin-ws-mode-active #modal-kisi-kisi .modal-body {
+    background: #f6fff9 !important;
+    color: var(--aws-dark) !important;
+}
+
+body.admin-ws-mode-active #modal-spreadsheet-nilai .input-box,
+body.admin-ws-mode-active #modal-remedial .input-box,
+body.admin-ws-mode-active #modal-koreksi-ujian .input-box,
+body.admin-ws-mode-active #modal-admin-bank-soal .input-box,
+body.admin-ws-mode-active #modal-ambil-soal-ujian .input-box,
+body.admin-ws-mode-active #modal-kisi-kisi .input-box {
+    border-radius: 10px !important;
+    border: 1.5px solid #cdebe5 !important;
+    background: #ffffff !important;
+    color: var(--aws-dark) !important;
+}
+
+body.admin-ws-mode-active #modal-spreadsheet-nilai .input-box:focus,
+body.admin-ws-mode-active #modal-remedial .input-box:focus,
+body.admin-ws-mode-active #modal-koreksi-ujian .input-box:focus,
+body.admin-ws-mode-active #modal-admin-bank-soal .input-box:focus,
+body.admin-ws-mode-active #modal-ambil-soal-ujian .input-box:focus,
+body.admin-ws-mode-active #modal-kisi-kisi .input-box:focus {
+    border-color: var(--aws-blue) !important;
+    box-shadow: 0 0 0 3px rgba(0, 225, 255, 0.24) !important;
+}
+
+body.admin-ws-mode-active #modal-spreadsheet-nilai .btn-action,
+body.admin-ws-mode-active #modal-remedial .btn-action,
+body.admin-ws-mode-active #modal-admin-bank-soal .btn-action,
+body.admin-ws-mode-active #modal-ambil-soal-ujian .btn-action,
+body.admin-ws-mode-active #modal-kisi-kisi .btn-action {
+    border-radius: 999px !important;
+    font-family: 'Poppins', sans-serif;
+    font-weight: 700;
+}
+
+/* 3. DETAIL KHUSUS: SPREADSHEET NILAI (GAYA PREVIEW SPREADSHEET BERSIH) */
+body.admin-ws-mode-active #modal-spreadsheet-nilai .modal-body > div:first-child {
+    background: var(--aws-surface);
+    border: 1.5px solid var(--aws-aqua-soft);
+    border-radius: 12px;
+    padding: 10px 14px;
+    align-items: center;
+}
+
+body.admin-ws-mode-active #modal-spreadsheet-nilai .modal-body > div:last-child {
+    border: 1.5px solid #b6e8df !important;
+    border-radius: 12px !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+}
+
+body.admin-ws-mode-active #tabel-spreadsheet-excel th {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--aws-blue) !important;
+    color: #ffffff !important;
+    padding: 10px 12px !important;
+    border: none !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.16) !important;
+    border-bottom: 2px solid var(--aws-cyan-vivid) !important;
+}
+
+body.admin-ws-mode-active #tabel-spreadsheet-excel td {
+    padding: 9px 11px !important;
+    border: none !important;
+    border-bottom: 1px solid #e6f4f0 !important;
+    border-right: 1px solid #eef8f5 !important;
+    color: var(--aws-dark) !important;
+}
+
+body.admin-ws-mode-active #tabel-spreadsheet-excel tr:nth-child(even) td {
+    background: #f9fffb;
+}
+
+body.admin-ws-mode-active #tabel-spreadsheet-excel tr:hover td {
+    background: var(--aws-canvas) !important;
+}
+
+/* 4. DETAIL KHUSUS: REMEDIAL, KOREKSI JAWABAN, & AMBIL SOAL */
+body.admin-ws-mode-active #modal-remedial .modal-body > div:first-child {
+    background: #ffffff !important;
+    border: 1.5px solid var(--aws-aqua-soft) !important;
+    border-radius: 12px !important;
+}
+
+body.admin-ws-mode-active #modal-koreksi-ujian > .modal-box > div:first-child {
+    background: var(--aws-surface) !important;
+    border-bottom: 1.5px solid var(--aws-aqua-soft) !important;
+}
+
+body.admin-ws-mode-active #koreksi-nilai-live {
+    color: var(--aws-blue) !important;
+}
+
+body.admin-ws-mode-active #modal-koreksi-ujian button[onclick*="simpanKoreksiManual"] {
+    background: var(--aws-dark) !important;
+    color: var(--aws-cyan-vivid) !important;
+    border: 2px solid var(--aws-cyan-vivid) !important;
+    box-shadow: 0 6px 18px rgba(6, 6, 8, 0.35) !important;
+}
+
+body.admin-ws-mode-active #modal-ambil-soal-ujian .modal-body > div:first-child {
+    background: var(--aws-surface) !important;
+    border: 1.5px solid var(--aws-aqua-soft) !important;
+    border-radius: 999px !important;
+    padding: 5px !important;
+}
+
+body.admin-ws-mode-active #modal-ambil-soal-ujian #tab-btn-ambil-acak,
+body.admin-ws-mode-active #modal-ambil-soal-ujian #tab-btn-ambil-spesifik {
+    border-radius: 999px !important;
+}
+
+/* 5. POLISHING RESPONSIF TABLET / IPAD & HP (ANTI-TERPOTONG PADA PANEL 2 KOLOM) */
+@media (max-width: 960px) {
+    .aws-ujian-main-card {
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #modal-manajer-ujian.admin-ws-docked #tab-ujian-bank {
+        overflow: visible !important;
+        flex: none !important;
+    }
+
+    #modal-manajer-ujian.admin-ws-docked #tab-ujian-bank > div {
+        height: auto !important;
+        min-width: 100% !important;
+        flex: 1 1 100% !important;
+        overflow: visible !important;
+    }
+
+    #modal-manajer-ujian.admin-ws-docked #admin-bu-text {
+        min-height: 210px !important;
+    }
+
+    #modal-manajer-ujian.admin-ws-docked #tab-ujian-kontrol > div {
+        min-width: 100% !important;
+        flex: 1 1 100% !important;
+    }
+}
+
+@media (max-width: 640px) {
+    .admin-ws-topbar-left {
+        gap: 8px;
+    }
+    .admin-ws-title-ico {
+        width: 34px;
+        height: 34px;
+        font-size: 17px;
+    }
+    .admin-ws-title-wrap h2 {
+        font-size: 14.5px;
+    }
+    .admin-ws-title-wrap div {
+        font-size: 10px;
+    }
+    .aws-quick-btn {
+        padding: 6px 11px;
+        font-size: 11px;
+    }
+    .aws-stat-chip {
+        padding: 4px 9px;
+        font-size: 11px;
+    }
+}
+/* =========================================================================
+   PERBAIKAN TOPBAR SUB-TABS KANAN ATAS & FIX SCROLL DAFTAR SOAL BANK UJIAN
+   ========================================================================= */
+
+/* 1. Penataan Topbar agar Sub-Tab Menempel Rapi di Kanan Atas */
+.admin-ws-topbar {
+    height: auto !important;
+    min-height: 64px;
+    padding: 10px 20px !important;
+    gap: 14px;
+}
+
+.admin-ws-topbar-left {
+    flex-shrink: 0;
+}
+
+.admin-ws-topbar-right {
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.admin-ws-topbar-tabs {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+}
+
+#admin-ws-topbar-tabs .aws-subtabs-bar {
+    background: #f4fbfa !important;
+    border: 1.5px solid var(--aws-aqua-soft) !important;
+    border-radius: 999px !important;
+    padding: 4px 6px !important;
+    gap: 6px !important;
+    box-shadow: none !important;
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+}
+
+/* Pastikan gaya pill tombol tetap aktif setelah sub-tab berpindah ke Topbar */
+#admin-ws-topbar-tabs .tab-admin-btn,
+#admin-ws-topbar-tabs .tab-ujian-btn {
+    width: auto !important;
+    flex-shrink: 0;
+    padding: 7px 14px !important;
+    border-radius: 999px !important;
+    font-family: 'Poppins', sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    background: #ffffff !important;
+    color: #2c4356 !important;
+    border: 1px solid #d5f2ec !important;
+    box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: background 0.16s, color 0.16s, border-color 0.16s, transform 0.14s !important;
+}
+
+#admin-ws-topbar-tabs .tab-admin-btn:hover,
+#admin-ws-topbar-tabs .tab-ujian-btn:hover {
+    background: var(--aws-canvas) !important;
+    border-color: var(--aws-cyan-light) !important;
+    color: var(--aws-dark) !important;
+    transform: translateY(-1px);
+}
+
+#admin-ws-topbar-tabs .tab-admin-btn.active,
+#admin-ws-topbar-tabs .tab-ujian-btn.active {
+    background: var(--aws-dark) !important;
+    color: var(--aws-cyan-vivid) !important;
+    border-color: var(--aws-dark) !important;
+    box-shadow: 0 3px 10px rgba(6, 6, 8, 0.22) !important;
+}
+
+#admin-ws-topbar-tabs .tab-admin-btn.is-remedial-tab:not(.active) {
+    color: #b91c1c !important;
+    border-color: #fecaca !important;
+    background: #fff5f5 !important;
+}
+
+#admin-ws-topbar-tabs .tab-admin-btn.active .aws-pill-counter,
+#admin-ws-topbar-tabs .tab-ujian-btn.active .aws-pill-counter {
+    background: var(--aws-cyan-vivid);
+    color: var(--aws-dark);
+}
+
+/* 2. FIX MUTLAK SCROLL DAFTAR SOAL & KALKULATOR BOBOT DI BANK SOAL UJIAN */
+#modal-manajer-ujian.admin-ws-docked .aws-ujian-main-card {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+
+#tab-ujian-bank.aws-bu-layout:not([style*="none"]) {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+}
+
+#tab-ujian-bank .aws-bu-split {
+    display: flex !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+
+#tab-ujian-bank .aws-bu-main-pane {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+}
+
+#aws-bu-pane-preview.aws-bu-pane:not([style*="none"]),
+#aws-bu-pane-editor.aws-bu-pane:not([style*="none"]) {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+}
+
+/* Paksa wrapper preview tetap flex meski JS bawaan menyetel display: block */
+#preview-bank-ujian-wrapper.aws-bu-preview-box:not([style*="none"]) {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+}
+
+#preview-bank-ujian-list.aws-bu-question-list {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain;
+    padding-bottom: 14px;
+}
+
+/* Cegah kartu soal tergencet vertikal agar scrollbar muncul mulus */
+#preview-bank-ujian-list.aws-bu-question-list > div {
+    flex-shrink: 0 !important;
+}
+
+#tab-ujian-bank .aws-bu-bobot-pane {
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain;
+}
+
+#tab-ujian-bank .aws-bu-bobot-pane > * {
+    flex-shrink: 0;
+}
+
+/* Responsif Topbar pada Layar Sempit (Tablet/HP) */
+@media (max-width: 960px) {
+    .admin-ws-topbar {
+        flex-wrap: wrap !important;
+        padding: 8px 12px !important;
+        gap: 8px;
+    }
+    .admin-ws-topbar-left {
+        flex: 1;
+    }
+    .admin-ws-topbar-right {
+        flex: 1 1 100%;
+        justify-content: space-between;
+    }
+    .admin-ws-topbar-tabs {
+        justify-content: flex-start;
+    }
+    #tab-ujian-bank .aws-bu-main-pane,
+    #tab-ujian-bank .aws-bu-bobot-pane,
+    #preview-bank-ujian-wrapper.aws-bu-preview-box:not([style*="none"]) {
+        height: auto !important;
+    }
+    #preview-bank-ujian-list.aws-bu-question-list {
+        max-height: 55vh;
+        flex: none !important;
+    }
+}
+/* =========================================================================
+   MODAL SCANNER OMR PILIHAN GANDA 4-TITIK (REKAP NILAI)
+   ========================================================================= */
+.aws-quick-btn.is-omr-btn {
+    background: var(--aws-dark);
+    border-color: var(--aws-dark);
+    color: var(--aws-cyan-vivid);
+    box-shadow: 0 3px 10px rgba(6, 6, 8, 0.22);
+}
+
+.aws-quick-btn.is-omr-btn:hover {
+    background: var(--aws-blue);
+    border-color: var(--aws-cyan-vivid);
+    color: #ffffff;
+}
+
+#modal-scanner-omr {
+    background: rgba(6, 6, 8, 0.65) !important;
+    backdrop-filter: blur(4px) !important;
+}
+
+.modal-box.omr-modal-box {
+    width: 96vw !important;
+    max-width: 1220px !important;
+    height: 92vh !important;
+    max-height: 92dvh !important;
+    background: var(--aws-surface) !important;
+    border: 1.5px solid var(--aws-aqua-soft) !important;
+    border-radius: 18px !important;
+    overflow: hidden !important;
+    color: var(--aws-dark) !important;
+}
+
+.omr-modal-header {
+    background: var(--aws-dark) !important;
+    color: #ffffff !important;
+    border-bottom: 2px solid var(--aws-cyan-vivid) !important;
+    padding: 13px 20px !important;
+}
+
+.omr-modal-header h3 {
+    color: var(--aws-cyan-vivid) !important;
+    font-size: 16px !important;
+    font-weight: 800 !important;
+}
+
+.omr-modal-header .close-btn {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #ffffff !important;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.omr-modal-header .close-btn:hover {
+    background: var(--aws-cyan-vivid) !important;
+    color: var(--aws-dark) !important;
+}
+
+.omr-subtitle {
+    font-size: 11.5px;
+    color: var(--aws-aqua-soft);
+    font-weight: 600;
+    margin-top: 2px;
+}
+
+.omr-modal-body {
+    background: var(--aws-canvas) !important;
+    padding: 14px 16px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px;
+    overflow: hidden !important;
+}
+
+.omr-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: var(--aws-surface);
+    border: 1.5px solid var(--aws-aqua-soft);
+    border-radius: 14px;
+    padding: 10px 14px;
+    flex-shrink: 0;
+}
+
+.omr-tool-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.omr-tool-group label {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--aws-blue);
+    white-space: nowrap;
+}
+
+.omr-input-sm {
+    margin: 0 !important;
+    padding: 6px 10px !important;
+    border-radius: 10px !important;
+    border: 1.5px solid #b6e8df !important;
+    background: #ffffff !important;
+    color: var(--aws-dark) !important;
+    font-weight: 700 !important;
+    font-size: 12px !important;
+}
+
+.omr-split-grid {
+    flex: 1 1 0%;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 14px;
+    overflow: hidden;
+}
+
+.omr-canvas-pane,
+.omr-result-pane {
+    background: var(--aws-surface);
+    border: 1.5px solid var(--aws-aqua-soft);
+    border-radius: 16px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.omr-canvas-hint {
+    font-size: 11.5px;
+    color: #2c4356;
+    background: #f5fff9;
+    border: 1px solid var(--aws-aqua-soft);
+    border-radius: 10px;
+    padding: 7px 10px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+    line-height: 1.4;
+}
+
+.omr-canvas-stage {
+    flex: 1 1 0%;
+    min-height: 0;
+    background: #0f172a;
+    border-radius: 12px;
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    box-sizing: border-box;
+}
+
+.omr-empty-photo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #e2e8f0;
+    padding: 24px;
+    max-width: 340px;
+}
+
+.omr-empty-photo p {
+    font-size: 12px;
+    color: #94a3b8;
+    margin: 6px 0 14px 0;
+    line-height: 1.5;
+}
+
+.omr-photo-canvas {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    touch-action: none;
+    cursor: grab;
+    border-radius: 6px;
+    background: #ffffff;
+}
+
+.omr-photo-canvas:active {
+    cursor: grabbing;
+}
+
+.omr-score-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+}
+
+.omr-stat-card {
+    background: #f5fff9;
+    border: 1.5px solid #cdebe5;
+    border-radius: 10px;
+    padding: 7px 6px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.omr-stat-card span {
+    font-size: 10px;
+    font-weight: 700;
+    color: #526a7d;
+}
+
+.omr-stat-card b {
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--aws-dark);
+}
+
+.omr-stat-card.is-ok b { color: #15803d; }
+.omr-stat-card.is-err b { color: #dc2626; }
+.omr-stat-card.is-score {
+    background: var(--aws-dark);
+    border-color: var(--aws-dark);
+}
+.omr-stat-card.is-score span { color: var(--aws-aqua-soft); }
+.omr-stat-card.is-score b { color: var(--aws-cyan-vivid); }
+
+.omr-result-list {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 4px;
+}
+
+.omr-row-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1.5px solid #e2f2ed;
+    background: #ffffff;
+    flex-shrink: 0;
+}
+
+.omr-row-item.is-ok {
+    border-left: 4px solid #16a34a;
+    background: #f7fff9;
+}
+
+.omr-row-item.is-err {
+    border-left: 4px solid #dc2626;
+    background: #fff9f9;
+}
+
+.omr-row-item.is-blank {
+    border-left: 4px solid #94a3b8;
+}
+
+.omr-row-no {
+    width: 26px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--aws-blue);
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.omr-row-opts {
+    display: flex;
+    gap: 4px;
+    flex: 1;
+    flex-wrap: wrap;
+}
+
+.omr-opt-btn {
+    width: 28px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-family: 'Poppins', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.1s, background 0.12s;
+}
+
+.omr-opt-btn:hover {
+    border-color: var(--aws-blue);
+}
+
+.omr-opt-btn.is-right {
+    background: #16a34a;
+    border-color: #15803d;
+    color: #ffffff;
+}
+
+.omr-opt-btn.is-wrong {
+    background: #dc2626;
+    border-color: #b91c1c;
+    color: #ffffff;
+}
+
+.omr-opt-btn.is-empty-pick {
+    background: #64748b;
+    border-color: #475569;
+    color: #ffffff;
+}
+
+.omr-row-key {
+    font-size: 11px;
+    font-weight: 800;
+    color: #b45309;
+    background: #fef9c3;
+    border: 1px solid #fde047;
+    border-radius: 8px;
+    padding: 2px 7px;
+    white-space: nowrap;
+}
+
+.omr-row-stat {
+    font-size: 13px;
+    flex-shrink: 0;
+}
+
+.omr-result-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 10px;
+    margin-top: 8px;
+    border-top: 1.5px solid var(--aws-aqua-soft);
+    flex-shrink: 0;
+}
+
+@media (max-width: 960px) {
+    .omr-modal-body {
+        overflow-y: auto !important;
+    }
+    .omr-split-grid {
+        grid-template-columns: 1fr;
+        overflow: visible;
+        flex: none;
+    }
+    .omr-canvas-stage {
+        min-height: 320px;
+        max-height: 55vh;
+    }
+    .omr-result-list {
+        max-height: 45vh;
+        flex: none;
+    }
+}
