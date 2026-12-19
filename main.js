@@ -206,6 +206,110 @@ window.kunciEditorUntukNonAdmin = function() {
     });
 };
 
+/* =========================================================================
+   KUNCI JAWABAN (<details>) KHUSUS ADMIN / GURU (ANTI-INTIP SISWA)
+   ========================================================================= */
+window.apakahBolehBukaKunciJawaban = function() {
+    const isAdmin = (typeof window.isAdminSession === "function")
+        ? window.isAdminSession()
+        : (sessionStorage.getItem("statusLogin") === "admin");
+    const isPreview = sessionStorage.getItem("previewMode") === "true";
+    // Hapus "&& !isPreview" jika Admin tetap ingin bisa membuka kunci saat mode Preview as Student
+    return isAdmin && !isPreview;
+};
+
+window.pasangCssKunciJawabanAdminOnly = function() {
+    if (document.getElementById("css-kunci-jawaban-admin-only")) return;
+    const st = document.createElement("style");
+    st.id = "css-kunci-jawaban-admin-only";
+    st.textContent =
+        ".content-block details > summary { list-style: none; }" +
+        ".content-block details > summary::-webkit-details-marker { display: none; }" +
+        "body.kunci-jawaban-terkunci .content-block details > :not(summary) { display: none !important; }" +
+        "body.kunci-jawaban-terkunci .content-block details > summary {" +
+            "cursor: not-allowed !important; opacity: 0.78; user-select: none;" +
+        "}" +
+        "body.kunci-jawaban-terkunci .content-block details > summary::after {" +
+            "content: '  🔒 Khusus Guru / Admin'; font-size: 11px; font-weight: 700; color: #b45309;" +
+        "}";
+    document.head.appendChild(st);
+};
+
+window.tampilkanPesanKunciJawabanTerkunci = function() {
+    let el = document.getElementById("toast-kunci-jawaban-locked");
+    if (!el) {
+        el = document.createElement("div");
+        el.id = "toast-kunci-jawaban-locked";
+        el.style.cssText = "position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:2147483647; background:#0b3954; color:#ffffff; padding:9px 16px; border-radius:10px; font-family:'Poppins',sans-serif; font-size:12.5px; font-weight:700; box-shadow:0 8px 24px rgba(0,0,0,0.28); pointer-events:none; transition:opacity 0.2s;";
+        document.body.appendChild(el);
+    }
+    el.textContent = "🔒 Kunci jawaban hanya dapat dibuka oleh Guru / Admin.";
+    el.style.opacity = "1";
+    clearTimeout(el._timer);
+    el._timer = setTimeout(function() { el.style.opacity = "0"; }, 2200);
+};
+
+window.sinkronkanKunciJawabanAdminOnly = function() {
+    window.pasangCssKunciJawabanAdminOnly();
+    const isRealAdmin = (typeof window.isAdminSession === "function")
+        ? window.isAdminSession()
+        : (sessionStorage.getItem("statusLogin") === "admin");
+    const bolehBuka = window.apakahBolehBukaKunciJawaban();
+
+    document.body.classList.toggle("kunci-jawaban-terkunci", !bolehBuka);
+
+    if (!bolehBuka) {
+        document.querySelectorAll("#blocks-container .content-block details").forEach(function(det) {
+            det.removeAttribute("open");
+            // Untuk non-admin asli (siswa/tamu), hapus isi jawaban dari DOM agar tidak bisa diintip lewat Inspect Element
+            // (Untuk Admin di mode Preview, isi HTML tetap utuh di DOM agar tidak pernah menghapus data saat simpanKeDB)
+            if (!isRealAdmin) {
+                Array.from(det.childNodes).forEach(function(node) {
+                    if (!(node.nodeType === 1 && node.tagName === "SUMMARY")) {
+                        node.remove();
+                    }
+                });
+            }
+        });
+    }
+};
+
+// Blokir klik, keyboard (Enter/Spasi), & event toggle untuk non-admin
+document.addEventListener("click", function(e) {
+    const sum = e.target && e.target.closest ? e.target.closest("#blocks-container .content-block details > summary") : null;
+    if (!sum) return;
+    if (!window.apakahBolehBukaKunciJawaban()) {
+        e.preventDefault();
+        e.stopPropagation();
+        const det = sum.parentElement;
+        if (det) det.removeAttribute("open");
+        window.tampilkanPesanKunciJawabanTerkunci();
+    }
+}, true);
+
+document.addEventListener("keydown", function(e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const sum = e.target && e.target.closest ? e.target.closest("#blocks-container .content-block details > summary") : null;
+    if (!sum) return;
+    if (!window.apakahBolehBukaKunciJawaban()) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.tampilkanPesanKunciJawabanTerkunci();
+    }
+}, true);
+
+document.addEventListener("toggle", function(e) {
+    const det = e.target;
+    if (!det || det.tagName !== "DETAILS") return;
+    if (!det.closest || !det.closest("#blocks-container .content-block")) return;
+    if (det.open && !window.apakahBolehBukaKunciJawaban()) {
+        det.removeAttribute("open");
+    }
+}, true);
+
+window.addEventListener("mrd:blocks-updated", window.sinkronkanKunciJawabanAdminOnly);
+document.addEventListener("DOMContentLoaded", window.sinkronkanKunciJawabanAdminOnly);
+
 // Listener utama saat halaman selesai dimuat.
 document.addEventListener("DOMContentLoaded", function() {
     const status = sessionStorage.getItem("statusLogin");

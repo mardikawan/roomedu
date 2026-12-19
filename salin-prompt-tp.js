@@ -178,11 +178,15 @@
           if (anak.contains(rowEl)) continue;
           const klon = anak.cloneNode(true);
           klon.querySelectorAll("button, a").forEach((b) => {
-            if (/buka sub bab/i.test(b.textContent || "")) b.remove();
+            if (/buka sub bab|simpan|terlink/i.test(b.textContent || "")) b.remove();
           });
           let teks = (klon.textContent || "").replace(/\s+/g, " ").trim();
           teks = teks.replace(/^\d+\s+/, "").trim();
-          if (teks && teks.length >= 2 && !/tambah poin tp/i.test(teks)) {
+          if (
+            teks &&
+            teks.length >= 2 &&
+            !/tambah poin tp|kumpulan tp sub bab|terlink ke sub bab/i.test(teks)
+          ) {
             return teks;
           }
         }
@@ -397,49 +401,98 @@
     });
 
     const daftarTPBab = blokPetaTP.join("\n");
+    const tpCodeSafe = String(ctx.targetCode || "-").trim();
 
     return [
-      `Kamu adalah guru dan penulis bahan ajar ${ctx.mapel} (${ctx.tingkat}) yang ahli menyusun materi konseptual, menarik, akurat secara ilmiah, dan mudah dipahami siswa.`,
+      `Kamu adalah guru, penulis bahan ajar ${ctx.mapel} (${ctx.tingkat}), sekaligus pengembang konten web interaktif untuk aplikasi Mardikawan.`,
       ``,
-      `Buatkan materi pembelajaran lengkap yang berfokus HANYA pada satu Tujuan Pembelajaran (TP) target di bawah ini.`,
+      `Buatkan materi pembelajaran lengkap yang berfokus HANYA pada satu Tujuan Pembelajaran (TP) target di bawah ini, dan KELUARKAN HASILNYA LANGSUNG DALAM BENTUK 1 BLOK KODE JAVASCRIPT (siap copy-paste ke Chrome DevTools Console) untuk menginjeksi slide ke window.contentBlocksData.`,
       ``,
       `=== IDENTITAS & FOKUS MATERI ===`,
       `- Mata Pelajaran : ${ctx.mapel}`,
       `- Jenjang / Kelas: ${ctx.tingkat}`,
       `- Bab            : ${ctx.babTitle}`,
       `- Sub Bab        : ${ctx.targetSubTitle}`,
-      `- TP FOKUS       : [${ctx.targetCode}] ${ctx.targetText}`,
+      `- TP FOKUS       : [${tpCodeSafe}] ${ctx.targetText}`,
       ``,
       `=== KONTEKS KESELURUHAN TP DALAM BAB INI ===`,
       `(Gunakan daftar berikut semata-mata sebagai peta cakupan keseluruhan bab agar kamu tahu konsep apa yang menjadi prasyarat dari TP sebelumnya dan konsep apa yang menjadi jatah TP berikutnya—JANGAN melebar atau membocorkan pembahasan mendalam yang menjadi fokus TP lain):`,
       daftarTPBab,
       ``,
-      `=== STRUKTUR MATERI YANG WAJIB DIIKUTI (BERURUTAN) ===`,
+      `=== SISTEMATIKA PENULISAN PER TP & PENGATURAN SLIDE A4 LANDSCAPE (WAJIB BERURUTAN) ===`,
+      `- JUMLAH SLIDE FLEKSIBEL (TIDAK HARUS 6 SLIDE): Sesuaikan jumlah slide secara proporsional dengan bobot materi. Jika materi ringkas, boleh 5–6 slide; jika materi padat atau luas, pecah menjadi 8–10 slide atau lebih.`,
+      `- ANTI-PADAT / ANTI-MELUBER: Jika penjelasan pada 1 slide terlalu panjang atau padat, JANGAN dipaksakan muat dalam 1 halaman A4 Landscape—pecah langsung menjadi slide baru agar setiap halaman lega, rapi, seimbang, dan nyaman dibaca.`,
+      `- JARAK ATAS RINGKAS (KURANGI 50%): Jangan ada ruang kosong terlalu jauh antara bar header blok dengan tulisan pertama. Set \`padTop: "0px"\`, dilarang menaruh \`<br>\` atau elemen kosong di awal HTML, dan WAJIB beri \`margin-top:-18px; padding-top:0;\` pada elemen paling atas di dalam \`html\` tiap slide agar jarak ruang putih atas berkurang sekitar 50%.`,
       ``,
-      `1. PERTANYAAN PEMANTIK`,
-      `   - Buat 1–2 pertanyaan pemantik singkat, sederhana, dan dekat dengan pengalaman sehari-hari atau fenomena nyata, tetapi harus dijawab dengan berpikir kritis dan konsep ilmiah dari TP fokus ini.`,
-      `   - Contoh gaya yang diinginkan (sekadar acuan gaya, buat yang relevan dengan TP fokus ini):`,
-      `     • "Saat sedang makan sambil tertawa atau mengobrol seru, mengapa kita bisa tersedak hingga makanan terkadang keluar lewat hidung?"`,
-      `     • "Mengapa kaki kita sering terasa kesemutan atau kebas setelah duduk bersila terlalu lama?"`,
-      `   - PENTING: JANGAN jawab pertanyaan pemantik di bagian ini. Biarkan menggantung untuk memancing rasa ingin tahu siswa.`,
+      `1. SLIDE 1 — PENGANTAR / PENGENALAN & PERTANYAAN PEMANTIK (Halaman Pertama TP)`,
+      `   • \`blockTitle\`: "Pengantar & Pertanyaan Pemantik" (TANPA nomor/tulisan TP).`,
+      `   • Header judul materi (18pt) + identitas singkat (12pt).`,
+      `   • Bagian 1 (Pengantar / Pengenalan): Gambaran singkat mengenai konteks TP [${tpCodeSafe}] dan mengapa topik ini relevan dipelajari.`,
+      `   • Bagian 2 (Pertanyaan Pemantik): 1–2 pertanyaan singkat berbasis fenomena nyata/pengalaman sehari-hari untuk memicu rasa ingin tahu sebelum masuk ke rincian materi.`,
+      `   • PENTING: JANGAN menjawab Pertanyaan Pemantik di slide ini.`,
       ``,
-      `2. KATA-KATA KUNCI`,
-      `   - Perkenalkan 4–8 istilah/kata kunci terpenting yang akan dipakai dalam TP fokus ini beserta penjelasan singkat dan mudah dicerna sebagai bekal awal siswa.`,
+      `2. SLIDE 2 — DAFTAR ISI (Halaman Kedua TP — Slide Tersendiri)`,
+      `   • \`blockTitle\`: "Daftar Isi" (TANPA nomor/tulisan TP).`,
+      `   • Peta topik atau poin-poin utama yang akan dibahas di dalam TP [${tpCodeSafe}] agar alur belajar terbaca jelas sejak awal.`,
+      `   • WAJIB dipisah dari Istilah Kunci (JANGAN digabung dalam 1 slide).`,
       ``,
-      `3. PENJELASAN MATERI INTI`,
-      `   - Jelaskan materi inti TP [${ctx.targetCode}] secara runtut, mendalam namun tetap ramah dibaca siswa, akurat secara ilmiah, menggunakan analogi atau contoh nyata bila membantu, dan tetap fokus pada batas cakupan TP ini saja.`,
-      `   - Gunakan subjudul, poin, atau tabel perbandingan jika memang memperjelas konsep.`,
+      `3. SLIDE 3 — ISTILAH KUNCI / KATA-KATA KUNCI (Slide Tersendiri)`,
+      `   • \`blockTitle\`: "Istilah Kunci" (TANPA nomor/tulisan TP).`,
+      `   • Perkenalkan 6–8 istilah/kata kunci terpenting pada TP [${tpCodeSafe}] beserta penjelasan singkat yang akurat dan mudah dicerna sebagai bekal awal siswa (gunakan grid 2 kolom agar rapi dan seimbang).`,
       ``,
-      `4. PERTANYAAN PENDEK & PEMBAHASAN (MENGAPA & BAGAIMANA)`,
-      `   - Berikan 3–4 pertanyaan pendek bertipe "Mengapa..." dan "Bagaimana..." yang menguji pemahaman sebab-akibat dan mekanisme (bukan sekadar hafalan definisi).`,
-      `   - Sertakan langsung **Pembahasan** yang ringkas, tajam, dan berbasis konsep ilmiah di bawah setiap pertanyaan.`,
+      `4. SLIDE 4 dst. — MATERI INTI (WAJIB 2 KOLOM: twoColumns: true; pecah menjadi beberapa slide bila materi panjang/padat)`,
+      `   • \`blockTitle\`: Cukup tuliskan judul topik/isi slide tersebut saja (misal: "Ciri Umum & Struktur Tubuh", "Klasifikasi Berdasarkan Pembuluh"), DILARANG mencantumkan kode/tulisan TP.`,
+      `   • Jelaskan konsep utama TP [${tpCodeSafe}] secara runtut mengikuti Daftar Isi, akurat secara ilmiah, menggunakan contoh nyata, dan tetap berada dalam batas cakupan TP ini saja.`,
+      `   • WAJIB aktifkan \`twoColumns: true\` pada slide materi inti (kecuali jika 1 slide khusus berisi tabel besar yang membutuhkan 1 kolom penuh).`,
+      `   • LAYOUT 2 KOLOM + BAGIAN BAWAH 1 KOLOM: Pada slide \`twoColumns: true\`, judul slide maupun **bagian paling bawah slide** (baik berupa tabel perbandingan, ringkasan, catatan penting, maupun kotak penjelasan lanjutan) BOLEH dan dianjurkan tampil **1 kolom lebar penuh** menggunakan \`column-span:all; -webkit-column-span:all;\`. Untuk kartu/poin di dalam area 2 kolom, gunakan \`break-inside:avoid; -webkit-column-break-inside:avoid; page-break-inside:avoid;\` agar tidak terpotong antar kolom.`,
+      `   • Bungkus 4–6 istilah kunci di dalam teks dengan \`<span class="glossary-term" data-penjelasan="...">istilah</span>\` agar pop-up glosarium Mardikawan aktif otomatis.`,
+      `   • Gunakan \`<table class="interactive-table word-table" style="font-size:12pt;">\` jika menyajikan tabel perbandingan.`,
       ``,
-      `5. PEMBAHASAN PERTANYAAN PEMANTIK`,
-      `   - Tutup materi dengan menjawab tuntas Pertanyaan Pemantik yang diajukan di Bagian 1 secara runtut, mengaitkannya langsung dengan kata-kata kunci dan konsep inti yang baru saja dipelajari.`,
+      `5. SLIDE BERIKUTNYA — PERTANYAAN SEDERHANA & JAWABANNYA (Check for Understanding; twoColumns: true)`,
+      `   • \`blockTitle\`: "Pertanyaan Sederhana & Cek Pemahaman" (TANPA kode TP).`,
+      `   • Sajikan 3–4 pertanyaan cek pemahaman cepat (konfirmasi konsep dasar setelah materi).`,
+      `   • KUNCI JAWABAN WAJIB COLLAPSE-BUKA (ANTI-SPOILER): DILARANG menampilkan jawaban secara langsung terbuka. Setiap jawaban WAJIB dibungkus tag HTML \`<details>\` tertutup secara default (tanpa atribut \`open\`), contoh:`,
+      `     \`<details style="margin-top:6px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:6px 10px;"><summary style="cursor:pointer; font-weight:700; color:#166534; font-size:12pt;">▶ Lihat Jawaban</summary><div style="margin-top:6px; font-size:12pt; color:#1e293b; line-height:1.45;">...isi jawaban...</div></details>\``,
       ``,
-      `=== ATURAN PENULISAN ===`,
-      `- Langsung mulai dari Judul Materi dan Bagian 1 tanpa kalimat pembuka/penutup basa-basi.`,
-      `- Gunakan bahasa Indonesia yang baku namun luwes, komunikatif, dan siap langsung dipakai sebagai bacaan belajar siswa.`
+      `6. SLIDE BERIKUTNYA — LATIHAN BERTINGKAT (twoColumns: true; pecah menjadi 2 slide jika soal dan pembahasannya panjang)`,
+      `   • \`blockTitle\`: Misalnya "Latihan Bertingkat — Level 1 & Level 2" (TANPA kode TP).`,
+      `   • Variasikan soal bertingkat sesuai kebutuhan materi:`,
+      `     - Level 1 — Soal Sintesis (Mengikat Keseluruhan Materi): BUKAN meminta siswa "merangkum" secara harfiah, melainkan merancang pertanyaan yang mengharuskan siswa membaca dan mengaitkan seluruh bagian materi sehingga jawabannya secara alami bersifat merangkum keseluruhan konsep (contoh gaya: "Kingdom Monera memiliki banyak ciri; bandingkan ciri Monera dengan kingdom lain yang kamu ketahui").`,
+      `     - Level 2 & 3 — Soal Analisis: Mengurai studi kasus nyata, membaca data/tabel/hasil pengamatan, atau menganalisis hubungan sebab-akibat dan mekanisme ilmiah.`,
+      `   • KUNCI / ARAH JAWABAN WAJIB COLLAPSE-BUKA: Sama seperti Bagian 5, seluruh kunci/arah jawaban WAJIB dibungkus tag \`<details>\` tertutup secara default (\`<summary>▶ Lihat Kunci / Arah Jawaban</summary>\`) agar tidak langsung terpampang sebelum siswa mencoba menjawab.`,
+      ``,
+      `7. SLIDE TERAKHIR — PEMBAHASAN PERTANYAAN PEMANTIK & PERTANYAAN TERBUKA PENUTUP (twoColumns: true, isCollapsed: true)`,
+      `   • \`blockTitle\`: "Pembahasan Pemantik & Pertanyaan Reflektif" (TANPA kode TP).`,
+      `   • Set \`isCollapsed: true\` agar tertutup secara default (anti-spoiler; siswa klik ▶ untuk membuka).`,
+      `   • Bagian 7 (Pembahasan Pertanyaan Pemantik): Jawab dan ulas tuntas Pertanyaan Pemantik dari Slide 1 secara runtut dengan mengaitkannya langsung pada istilah kunci dan konsep inti yang telah dipelajari.`,
+      `   • Bagian 8 (Pertanyaan Terbuka / "Gantung" Penutup TP): Tutup di bagian paling bawah dalam kotak 1 kolom penuh (\`column-span:all; -webkit-column-span:all;\`) berisi 1 pertanyaan reflektif atau konseptual yang luas, berakar pada materi yang baru selesai, tetapi jawabannya menuntut keterkaitan dengan TP-TP berikutnya (tanpa membocorkan isi TP berikutnya secara kaku).`,
+      ``,
+      `=== GAYA BAHASA & KETEPATAN ILMIAH ===`,
+      `- Gunakan bahasa Indonesia yang baku, komunikatif, lugas, akurat secara ilmiah, dan siap dibaca siswa SMA.`,
+      `- DILARANG menggunakan bahasa kiasan santai/dramatis seperti peperangan, penjajah, ksatria, prajurit, baju zirah, musuh bebuyutan, dan sejenisnya. Jelaskan mekanisme biologis/ilmiah secara langsung dan faktual.`,
+      ``,
+      `=== ATURAN TIPOGRAFI KETAT (HANYA 3 UKURAN FONT) ===`,
+      `- WAJIB HANYA menggunakan 3 ukuran font dalam satuan \`pt\` di seluruh HTML:`,
+      `  1. Judul utama slide : \`font-size:18pt;\``,
+      `  2. Subjudul / judul kartu : \`font-size:16pt;\``,
+      `  3. Seluruh teks biasa, poin, keterangan, summary collapse, & isi tabel : \`font-size:12pt;\``,
+      `- DILARANG memakai ukuran font lain (seperti 10px, 11px, 13px, 14px, 20px, dll.).`,
+      ``,
+      `=== ATURAN HEADER BLOK, KODE TP OTOMATIS, & OUTPUT KODE CONSOLE MARDIKAWAN ===`,
+      `- AWALI balasan chat dengan menyebutkan secara jelas sekarang TP berapa (contoh: "Sekarang: TP ${tpCodeSafe} — ${ctx.targetText}").`,
+      `- Berikan 1 blok kode JavaScript IIFE \`(function () { ... })();\` yang siap ditempel ke Chrome DevTools Console.`,
+      `- JUDUL KIRI ATAS BLOK (\`blockTitle\`): Cukup tuliskan APA ISI SLIDE tersebut secara ringkas dan jelas; DILARANG menyertakan tulisan/kode "TP ${tpCodeSafe}" di dalam \`blockTitle\`.`,
+      `- DROPDOWN KANAN ATAS BLOK (KODE TP OTOMATIS): Setiap blok WAJIB langsung terisi kode TP "${tpCodeSafe}"!`,
+      `  • Sertakan properti \`tpKode: "${tpCodeSafe}"\` pada setiap objek blok.`,
+      `  • Struktur tiap objek blok wajib mengikuti format Mardikawan:`,
+      `    \`{ type: "text", blockTitle: "...", tpKode: "${tpCodeSafe}", html: "...", bg: "#ffffff", pattern: "", color: "#1e293b", width: "M", padTop: "0px", padBot: "0px", drawing: "", floatImages: [], isCollapsed: false, twoColumns: true }\``,
+      `- WAJIB APPEND-ONLY (JANGAN PERNAH MENIMPA DATA LAMA) & SINKRON DROPDOWN KODE TP:`,
+      `  1. Pastikan \`window.contentBlocksData\` adalah array, simpan indeks awal \`const startIdx = window.contentBlocksData.length;\`, lalu SELALU gunakan \`window.contentBlocksData.push(...blokMateri);\` — DILARANG menimpa data lama.`,
+      `  2. Panggil \`if (typeof window.renderBlocks === "function") window.renderBlocks();\``,
+      `  3. Panggil \`if (typeof window.a4JadwalkanRefresh === "function") window.a4JadwalkanRefresh(120);\``,
+      `  4. Buat fungsi bantu \`sinkronDropdownTP()\` untuk mencari semua dropdown \`<select>\` yang berisi opsi "-- Pilih Kode TP --" pada blok mulai indeks \`startIdx\` ke atas: cari \`<option>\` yang \`value === "${tpCodeSafe}"\` atau teksnya diawali "${tpCodeSafe}", set \`sel.value = opt.value;\`, lalu picu \`sel.dispatchEvent(new Event("change", { bubbles: true }));\`. Jalankan \`sinkronDropdownTP()\` segera setelah \`renderBlocks()\` DAN ulangi sekali lagi di dalam \`setTimeout(() => { sinkronDropdownTP(); if (typeof window.simpanKeDB === "function") window.simpanKeDB(); }, 250);\` agar dropdown kanan atas pasti terisi "${tpCodeSafe}" dan tersimpan.`,
+      `- Pastikan sintaks JavaScript 100% valid (tidak ada tanda backtick atau kutip tak ter-escape di dalam template literal).`,
+      `- AKHIRI balasan chat dengan menanyakan: "Apakah kita lanjut ke TP berikutnya?"`
     ].join("\n");
   }
 

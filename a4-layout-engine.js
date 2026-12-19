@@ -932,9 +932,10 @@
         let cssCetak =
             '* { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }' +
             'body { font-family: "Quicksand", "Times New Roman", Arial, sans-serif; font-size: 18pt; line-height: 1.5; color: #111111; margin: 0; padding: 0; background: #cbd5e1; }' +
-            '.a4-physical-sheet { width: 297mm; height: 209.5mm; padding: 15mm 15mm 8mm 15mm; margin: 16px auto; background: #ffffff; box-shadow: 0 6px 24px rgba(0,0,0,0.18); page-break-after: always; break-after: page; overflow-wrap: break-word; display: flex; flex-direction: column; justify-content: space-between; }' +
+            '.a4-physical-sheet { width: 297mm; height: 209.5mm; padding: 7.5mm 15mm 8mm 15mm; margin: 16px auto; background: #ffffff; box-shadow: 0 6px 24px rgba(0,0,0,0.18); page-break-after: always; break-after: page; overflow-wrap: break-word; display: flex; flex-direction: column; justify-content: space-between; }' +
             '.a4-physical-sheet.is-last { page-break-after: auto; break-after: auto; }' +
             '.a4-sheet-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }' +
+            '.a4-sheet-body > :first-child { margin-top: 0 !important; }' +
             '.a4-sheet-footer { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 4pt; margin-top: 4pt; border-top: 1px solid #cbd5e1; font-family: "Poppins", "Quicksand", Arial, sans-serif; font-size: 10.5pt; color: #475569; }' +
             '.a4-footer-left { font-weight: 600; }' +
             '.a4-footer-right { font-weight: 700; white-space: nowrap; }' +
@@ -967,7 +968,7 @@
                 '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="[http://www.w3.org/TR/REC-html40](http://www.w3.org/TR/REC-html40)">' +
                 '<head><meta charset="utf-8"><title>' + judulHal + '</title>' +
                 '<style>' +
-                    '@page SectionA4 { size: 297mm 210mm; mso-page-orientation: landscape; margin: 15mm 15mm 15mm 15mm; }' +
+                    '@page SectionA4 { size: 297mm 210mm; mso-page-orientation: landscape; margin: 7.5mm 15mm 15mm 15mm; }' +
                     'div.SectionA4 { page: SectionA4; font-family: "Times New Roman", serif; font-size: 18pt; line-height: 1.5; }' +
                     'table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #333; padding: 5pt; }' +
                     'img { max-width: 100%; height: auto; }' +
@@ -1081,13 +1082,16 @@
             'body.a4-workspace-active .block-wrapper.sheet-is-a4 > .dynamic-block-shell > .block-collapsible-area > .content-block {' +
                 'width: 1123px !important; max-width: 1123px !important;' +
                 'min-height: 794px !important;' +
-                'padding: 56.7px 56.7px 56.7px 56.7px !important;' +
+                'padding: 28.35px 56.7px 56.7px 56.7px !important;' +
                 'font-size: 18pt !important; line-height: 1.5;' +
                 'background-color: #ffffff;' +
                 'border: 1px solid #94a3b8 !important;' +
                 'border-radius: 3px !important;' +
                 'box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14) !important;' +
                 'box-sizing: border-box !important;' +
+            '}' +
+            'body.a4-workspace-active .block-wrapper.sheet-is-a4 .content-block > :first-child {' +
+                'margin-top: 0 !important;' +
             '}' +
             /* Pastikan paragraf/list lama tanpa ukuran manual otomatis ikut ke 18pt, tanpa menimpa ukuran manual */
             'body.a4-workspace-active .block-wrapper.sheet-is-a4 .content-block p:not([style*="font-size"]),' +
@@ -1378,7 +1382,7 @@
                 'body.a4-workspace-active .block-wrapper.sheet-is-media > .a4-paper-wrapper > .block-collapsible-area > .content-block {' +
                     'width: 100% !important; max-width: 100% !important; min-width: 0 !important; zoom: 1 !important;' +
                 '}' +
-                'body.a4-workspace-active .block-wrapper.sheet-is-a4 > .a4-paper-wrapper > .block-collapsible-area > .content-block { min-height: 220px !important; padding: 16px 14px !important; }' +
+                'body.a4-workspace-active .block-wrapper.sheet-is-a4 > .a4-paper-wrapper > .block-collapsible-area > .content-block { min-height: 220px !important; padding: 8px 14px 16px 14px !important; }' +
                 '.a4-present-corner-title { display: none !important; }' +
                 '.a4-present-nav-bar { padding: 4px 7px; gap: 4px; bottom: 6px; }' +
                 '.a4-pnav-btn { padding: 3px 8px; font-size: 10px; }' +
