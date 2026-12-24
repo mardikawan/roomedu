@@ -1056,6 +1056,9 @@ window.masterTambahXPSiswa = function(jumlahPoin, sumber, rincianSoalArr) {
             if (typeof window.tambahProgresCairkanStreakFreeze === "function") {
                 window.tambahProgresCairkanStreakFreeze(jmlSoalBenarBaru, true);
             }
+            if (typeof window.catatProgresEventCoinSoal === "function") {
+                window.catatProgresEventCoinSoal(jmlSoalBenarBaru, true);
+            }
         }
     }
 

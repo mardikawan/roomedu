@@ -936,9 +936,7 @@ window.berikanHadiahLangsungPerSoalLatihan = function(tipeSoal, anchorEl) {
         ? window.dapatkanPoinXPPerSoal(t)
         : (t === "PGK" ? 20 : (t === "IS" ? 50 : (t === "ESSAY" ? 100 : 10)));
 
-    if (typeof window.rekamProgresEventSASDariLatihan === "function") {
-        window.rekamProgresEventSASDariLatihan(t);
-    }
+    
 
     let fnTambahXP = window.masterTambahXPSiswa || window.tambahXPSiswa;
     if (typeof fnTambahXP === "function") {
@@ -970,11 +968,7 @@ window.tampilkanModalHasilAkhirLatihan = function() {
             let rincianBenar = window.sesiLatihanSiswa.soal.map(function(q, i) {
                 return { type: q.type || 'PG', sudahBenar: Boolean(window.sesiLatihanSiswa.hasilBenar[i]) };
             });
-            if (typeof window.rekamProgresEventSASDariLatihan === "function") {
-                rincianBenar.forEach(function(item) {
-                    if (item.sudahBenar) window.rekamProgresEventSASDariLatihan(item.type);
-                });
-            }
+            
             let fnTambahXP = window.masterTambahXPSiswa || window.tambahXPSiswa;
             if (typeof fnTambahXP === "function") {
                 fnTambahXP(nilaiAkhir, 'latihan', rincianBenar);
@@ -1017,8 +1011,8 @@ window.tampilkanModalHasilAkhirLatihan = function() {
 
             window.bukaModal('modal-quiz-result');
             modal.style.zIndex = "999999";
-            if (typeof window.tampilkanInfoProgresEventSASDiHasil === "function") {
-                window.tampilkanInfoProgresEventSASDiHasil();
+            if (typeof window.tampilkanInfoProgresEventCoinSoalDiHasil === "function") {
+                window.tampilkanInfoProgresEventCoinSoalDiHasil();
             }
         }
     }
@@ -1201,89 +1195,73 @@ window.simpanJawabanLatihan = function(soalIdx, inputEl) {
     window.cekSelesaiLatihan();
 };
 
-window.pastikanBannerEventSASLatihanAda = function() {
+window.pastikanBannerEventCoinSoalLatihanAda = function() {
     let modalLat = document.getElementById("modal-enter-latihan");
     if (!modalLat) return;
     let inpJml = document.getElementById("latihan-jumlah-soal");
     if (!inpJml) return;
 
-    let banner = document.getElementById("banner-event-sas-latihan") || document.getElementById("banner-event-panen-xp");
+    let banner = document.getElementById("banner-event-coin-soal-latihan") || document.getElementById("banner-event-sas-latihan") || document.getElementById("banner-event-panen-xp");
     if (!banner) {
         banner = document.createElement("div");
-        banner.id = "banner-event-sas-latihan";
+        banner.id = "banner-event-coin-soal-latihan";
         banner.style.marginTop = "4px";
         inpJml.parentElement.after(banner);
     } else {
-        banner.id = "banner-event-sas-latihan";
+        banner.id = "banner-event-coin-soal-latihan";
         banner.style.cssText = "margin-top:4px;";
     }
 
-    if (typeof window.bangunHtmlWidgetEventSAS === "function") {
-        banner.innerHTML = window.bangunHtmlWidgetEventSAS();
+    if (typeof window.bangunHtmlWidgetEventCoinSoal === "function") {
+        banner.innerHTML = window.bangunHtmlWidgetEventCoinSoal();
     }
 
-    let slotAtp = document.getElementById("mc2-event-pg-latihan-slot");
-    if (!slotAtp) {
-        slotAtp = document.createElement("div");
-        slotAtp.id = "mc2-event-pg-latihan-slot";
-        slotAtp.style.marginTop = "6px";
-        banner.after(slotAtp);
-    }
-    if (typeof window.sinkronEventPGCastleDariCloud === "function") {
-        window.sinkronEventPGCastleDariCloud();
-    }
-    if (typeof window.segarkanBannerEventPGCastle === "function") {
-        window.segarkanBannerEventPGCastle();
-    }
+    let oldCastleSlot = document.getElementById("mc2-event-pg-latihan-slot");
+    if (oldCastleSlot) oldCastleSlot.remove();
 };
 
-window.pastikanBannerPanenXPLatihanAda = window.pastikanBannerEventSASLatihanAda;
-
-window.tampilkanInfoProgresEventSASDiHasil = function() {
+window.tampilkanInfoProgresEventCoinSoalDiHasil = function() {
     if (sessionStorage.getItem("statusLogin") !== "siswa") return;
-    if (typeof window.dapatkanStatusEventSAS !== "function" || window.dapatkanStatusEventSAS() !== "aktif") return;
-    if (typeof window.ambilObjekLbSiswaEventSAS !== "function") return;
+    if (!window.EVENT_COIN_SOAL_CONFIG || !window.EVENT_COIN_SOAL_CONFIG.aktif) return;
+    if (typeof window.ambilObjekLbSiswaEventCoinSoal !== "function") return;
 
     let msgBox = document.getElementById("quiz-result-adaptive-msg");
     if (!msgBox) return;
 
-    let info = window.ambilObjekLbSiswaEventSAS();
+    let info = window.ambilObjekLbSiswaEventCoinSoal();
     if (!info || !info.lb) return;
 
-    let cfg = window.EVENT_SAS_CONFIG;
-    let ev = window.pastikanDataEventSAS(info.lb);
-    let siapList = cfg.tiers.filter(function(t) { return ev.pg >= t.pg && ev.is >= t.is && !ev.claimedTiers[t.id]; });
-    let nextTier = cfg.tiers.find(function(t) { return !(ev.pg >= t.pg && ev.is >= t.is); });
+    let cfg = window.EVENT_COIN_SOAL_CONFIG;
+    let ev = window.pastikanDataEventCoinSoal(info.lb);
+    let siapList = cfg.tiers.filter(function(t) { return ev.totalSoal >= t.target && !ev.claimedTiers[t.id]; });
+    let nextTier = cfg.tiers.find(function(t) { return ev.totalSoal < t.target; });
 
     if (siapList.length > 0) {
         let totBonus = siapList.reduce(function(s, t) { return s + t.reward; }, 0);
         msgBox.innerHTML +=
             '<div style="margin-top:8px; padding:10px; background:linear-gradient(135deg,#fef9e7,#dcfce7); color:#15803d; border:2px solid #22c55e; border-radius:8px; font-weight:800; font-size:12px;">' +
-                '🎁 CHECKPOINT EVENT UJIAN SAS SIAP DIKLAIM! (+' + totBonus.toLocaleString('id-ID') + ' XP &amp; Coin)<br>' +
-                'Buka <b>Ruang Masuk Ujian</b>, <b>Ruang Latihan</b>, atau <b>Profil</b> untuk klaim sekarang.' +
+                '🎁 CHECKPOINT EVENT SIAP DIKLAIM! (+🪙 ' + totBonus.toLocaleString('id-ID') + ' Coin)<br>' +
+                'Buka <b>Ruang Latihan</b>, <b>Ruang Masuk Ujian</b>, atau <b>Profil</b> untuk klaim sekarang.' +
             '</div>';
     } else if (nextTier) {
         msgBox.innerHTML +=
             '<div style="margin-top:8px; padding:8px 10px; background:#fffbeb; color:#92400e; border:1px solid #f59e0b; border-radius:8px; font-size:11.5px; font-weight:700;">' +
-                '🎯 Progres Event Ujian SAS: <b style="color:#0284c7;">' + ev.pg + '/' + nextTier.pg + ' PG</b> • <b style="color:#d97706;">' + ev.is + '/' + nextTier.is + ' IS</b> (Hadiah berikutnya: +' + nextTier.reward.toLocaleString('id-ID') + ' XP &amp; Coin)' +
+                '🪙 Progres Event Tantangan Soal: <b style="color:#0284c7;">' + ev.totalSoal.toLocaleString('id-ID') + ' / ' + nextTier.target.toLocaleString('id-ID') + ' Soal</b> (Hadiah berikutnya: +' + nextTier.reward.toLocaleString('id-ID') + ' Coin)' +
             '</div>';
     }
 };
 
-
-
-
 // =========================================================================
-// 7. OBSERVER MODAL GERBANG LATIHAN & BANNER PANEN XP
+// 7. OBSERVER MODAL GERBANG LATIHAN & BANNER EVENT TANTANGAN SOAL
 // =========================================================================
 document.addEventListener("DOMContentLoaded", function() {
-    window.pastikanBannerEventSASLatihanAda();
+    window.pastikanBannerEventCoinSoalLatihanAda();
     let modalEnterLat = document.getElementById('modal-enter-latihan');
     if (modalEnterLat) {
         let obsEnterLat = new MutationObserver(function(mutations) {
             mutations.forEach(function(m) {
                 if (m.target.id === 'modal-enter-latihan' && m.target.style.display === 'flex') {
-                    window.pastikanBannerEventSASLatihanAda();
+                    window.pastikanBannerEventCoinSoalLatihanAda();
                     window.renderDropdownLatihan();
                     if (typeof window.muatPengaturanLatihanDariServer === 'function') {
                         window.muatPengaturanLatihanDariServer(false);

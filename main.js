@@ -7575,10 +7575,7 @@ window.tambahXPSiswa = function(jumlahXP, aktivitas, arrSoalBenar) {
             });
         }
 
-        // Catat progres Event Ujian SAS (khusus Ruang Latihan dalam rentang jadwal WIB)
-        if (typeof window.catatProgresEventSAS === "function") {
-            window.catatProgresEventSAS(lb, aktivitas, arrSoalBenar);
-        }
+    
 
         if (typeof window.simpanLeaderboardSiswaKeDB === "function") {
             window.simpanLeaderboardSiswaKeDB(uName, lb);
@@ -7736,8 +7733,8 @@ window.bukaModalProfilSiswa = function() {
     document.getElementById('profil-input-username-baru').value = uName;
     document.getElementById('profil-input-password-baru').value = "";
 
-    if (typeof window.renderKartuEventSASDiProfil === "function") {
-        window.renderKartuEventSASDiProfil(uName);
+    if (typeof window.renderKartuEventCoinSoalDiProfil === "function") {
+        window.renderKartuEventCoinSoalDiProfil(uName);
     }
 
     window.bukaModal('modal-profil-siswa');
@@ -7753,70 +7750,58 @@ window.bukaModalProfilSiswa = function() {
 };
 
 /* =========================================================================
-   EVENT UJIAN SAS — 1 PROGRESS BAR DENGAN 6 CHECKPOINT KLAIM LANGSUNG
-   - Periode: 26 Nov 2026 (18:00 WIB) s.d. 3 Des 2026 (08:00 WIB)
-   - Sumber: Khusus soal PG & IS benar di Ruang Latihan
-   - Klaim: Langsung di Ruang Masuk Ujian, Ruang Masuk Latihan, & Profil (1x/tier)
+   EVENT TANTANGAN SOAL — 1 PROGRESS BAR DENGAN 6 CHECKPOINT BONUS COIN
+   - Target: 100 (+100rb), 200 (+150rb), 300 (+200rb), 500 (+250rb),
+             700 (+350rb), & 1000 soal (+500rb Coin)
+   - Sumber: Soal selesai dijawab benar (Ruang Latihan & Kuis Materi)
+   - Klaim: Langsung di Ruang Masuk Latihan, Ruang Masuk Ujian, & Profil (1x/tier)
    ========================================================================= */
-window.EVENT_SAS_CONFIG = {
-    id: 'sas_nov_des_2026',
-    judul: 'Event Ujian SAS',
-    startMs: new Date('2026-11-26T18:00:00+07:00').getTime(),
-    endMs: new Date('2026-12-03T08:00:00+07:00').getTime(),
+window.EVENT_COIN_SOAL_CONFIG = {
+    id: 'event_coin_soal_v1',
+    judul: 'Event Tantangan Soal (Bonus Coin)',
+    aktif: true,
     tiers: [
-        { id: 't1', pg: 100,  is: 10,  reward: 1000,   shortReward: '+1rb' },
-        { id: 't2', pg: 200,  is: 50,  reward: 2000,   shortReward: '+2rb' },
-        { id: 't3', pg: 500,  is: 100, reward: 3000,   shortReward: '+3rb' },
-        { id: 't4', pg: 1000, is: 200, reward: 10000,  shortReward: '+10rb' },
-        { id: 't5', pg: 1500, is: 500, reward: 250000, shortReward: '+250rb' },
-        { id: 't6', pg: 2500, is: 750, reward: 500000, shortReward: '+500rb' }
+        { id: 't1', target: 100,  reward: 100000, shortReward: '+100rb' },
+        { id: 't2', target: 200,  reward: 150000, shortReward: '+150rb' },
+        { id: 't3', target: 300,  reward: 200000, shortReward: '+200rb' },
+        { id: 't4', target: 500,  reward: 250000, shortReward: '+250rb' },
+        { id: 't5', target: 700,  reward: 350000, shortReward: '+350rb' },
+        { id: 't6', target: 1000, reward: 500000, shortReward: '+500rb' }
     ]
 };
 
-window.pasangCssEventSAS = function() {
-    if (document.getElementById('event-sas-checkpoint-css')) return;
+window.pasangCssEventCoinSoal = function() {
+    if (document.getElementById('event-coin-soal-css')) return;
     let st = document.createElement('style');
-    st.id = 'event-sas-checkpoint-css';
+    st.id = 'event-coin-soal-css';
     st.textContent =
-        '.sas-card{background:linear-gradient(135deg,#fffbeb 0%,#ffffff 100%);border:2px solid #f59e0b;border-radius:12px;padding:12px 13px;box-shadow:0 4px 12px rgba(245,158,11,0.12);font-family:Poppins,Quicksand,sans-serif;text-align:left;}' +
-        '.sas-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;}' +
-        '.sas-title{font-size:13px;font-weight:900;color:#92400e;}' +
-        '.sas-badge{padding:2px 8px;border-radius:12px;font-size:10px;font-weight:800;white-space:nowrap;}' +
-        '.sas-badge.is-wait{background:#fef3c7;color:#92400e;border:1px solid #f59e0b;}' +
-        '.sas-badge.is-live{background:#dcfce7;color:#15803d;border:1px solid #22c55e;}' +
-        '.sas-badge.is-end{background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;}' +
-        '.sas-meta{font-size:10.5px;color:#475569;line-height:1.45;margin-bottom:8px;}' +
-        '.sas-counts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}' +
-        '.sas-count-pill{flex:1;min-width:120px;background:#ffffff;border:1px solid #fde68a;border-radius:8px;padding:5px 8px;font-size:11px;font-weight:800;color:#1e293b;display:flex;justify-content:space-between;align-items:center;}' +
-        '.sas-track-wrap{position:relative;padding-top:2px;margin:6px 0 10px 0;}' +
-        '.sas-rail-bg{position:absolute;top:14px;left:8%;right:8%;height:7px;background:#e2e8f0;border-radius:6px;overflow:hidden;z-index:1;}' +
-        '.sas-rail-fill{height:100%;background:linear-gradient(90deg,#0284c7 0%,#16a34a 55%,#f59e0b 100%);border-radius:6px;transition:width 0.35s ease;}' +
-        '.sas-nodes-grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;}' +
-        '.sas-node{display:flex;flex-direction:column;align-items:center;text-align:center;}' +
-        '.sas-dot{width:28px;height:28px;border-radius:50%;border:2px solid #cbd5e1;background:#ffffff;color:#64748b;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0;cursor:default;transition:transform 0.15s,box-shadow 0.15s;}' +
-        '.sas-dot.is-ready{background:linear-gradient(135deg,#f59e0b,#ea580c);border-color:#fde047;color:#ffffff;cursor:pointer;box-shadow:0 0 0 3px rgba(245,158,11,0.35);animation:pulse-badge 1.2s infinite;}' +
-        '.sas-dot.is-ready:hover{transform:scale(1.12);}' +
-        '.sas-dot.is-claimed{background:#16a34a;border-color:#86efac;color:#ffffff;}' +
-        '.sas-rew{font-size:10px;font-weight:900;color:#b45309;margin-top:4px;line-height:1.15;}' +
-        '.sas-rew.is-claimed{color:#15803d;}' +
-        '.sas-req{font-size:8.5px;font-weight:700;color:#64748b;line-height:1.2;margin-top:2px;}' +
-        '.sas-foot-note{font-size:10.5px;color:#64748b;font-weight:700;text-align:center;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:6px 8px;}' +
-        'body.dark-mode-active .sas-card{background:#1e293b !important;border-color:#f59e0b !important;}' +
-        'body.dark-mode-active .sas-title{color:#fde047 !important;}' +
-        'body.dark-mode-active .sas-meta,body.dark-mode-active .sas-req{color:#cbd5e1 !important;}' +
-        'body.dark-mode-active .sas-count-pill,body.dark-mode-active .sas-foot-note{background:#0f172a !important;border-color:#334155 !important;color:#f1f5f9 !important;}';
+        '.ecs-card{background:linear-gradient(135deg,#fffbeb 0%,#ffffff 100%);border:2px solid #f59e0b;border-radius:12px;padding:12px 13px;box-shadow:0 4px 12px rgba(245,158,11,0.14);font-family:Poppins,Quicksand,sans-serif;text-align:left;}' +
+        '.ecs-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;}' +
+        '.ecs-title{font-size:13px;font-weight:900;color:#92400e;}' +
+        '.ecs-badge{padding:2px 8px;border-radius:12px;font-size:10px;font-weight:800;white-space:nowrap;background:#dcfce7;color:#15803d;border:1px solid #22c55e;}' +
+        '.ecs-meta{font-size:10.5px;color:#475569;line-height:1.45;margin-bottom:8px;}' +
+        '.ecs-count-pill{background:#ffffff;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:800;color:#1e293b;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}' +
+        '.ecs-track-wrap{position:relative;padding-top:2px;margin:6px 0 10px 0;}' +
+        '.ecs-rail-bg{position:absolute;top:14px;left:0;width:91.67%;height:7px;background:#e2e8f0;border-radius:6px;overflow:hidden;z-index:1;}' +
+        '.ecs-rail-fill{height:100%;background:linear-gradient(90deg,#0284c7 0%,#16a34a 55%,#f59e0b 100%);border-radius:6px;transition:width 0.35s ease;}' +
+        '.ecs-nodes-grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;}' +
+        '.ecs-node{display:flex;flex-direction:column;align-items:center;text-align:center;}' +
+        '.ecs-dot{width:28px;height:28px;border-radius:50%;border:2px solid #cbd5e1;background:#ffffff;color:#64748b;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0;cursor:default;transition:transform 0.15s,box-shadow 0.15s;}' +
+        '.ecs-dot.is-ready{background:linear-gradient(135deg,#f59e0b,#ea580c);border-color:#fde047;color:#ffffff;cursor:pointer;box-shadow:0 0 0 3px rgba(245,158,11,0.35);animation:pulse-badge 1.2s infinite;}' +
+        '.ecs-dot.is-ready:hover{transform:scale(1.12);}' +
+        '.ecs-dot.is-claimed{background:#16a34a;border-color:#86efac;color:#ffffff;}' +
+        '.ecs-rew{font-size:10px;font-weight:900;color:#b45309;margin-top:4px;line-height:1.15;}' +
+        '.ecs-rew.is-claimed{color:#15803d;}' +
+        '.ecs-req{font-size:8.5px;font-weight:700;color:#64748b;line-height:1.2;margin-top:2px;}' +
+        '.ecs-foot-note{font-size:10.5px;color:#64748b;font-weight:700;text-align:center;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:6px 8px;}' +
+        'body.dark-mode-active .ecs-card{background:#1e293b !important;border-color:#f59e0b !important;}' +
+        'body.dark-mode-active .ecs-title{color:#fde047 !important;}' +
+        'body.dark-mode-active .ecs-meta,body.dark-mode-active .ecs-req{color:#cbd5e1 !important;}' +
+        'body.dark-mode-active .ecs-count-pill,body.dark-mode-active .ecs-foot-note{background:#0f172a !important;border-color:#334155 !important;color:#f1f5f9 !important;}';
     document.head.appendChild(st);
 };
 
-window.dapatkanStatusEventSAS = function() {
-    let now = Date.now();
-    let cfg = window.EVENT_SAS_CONFIG;
-    if (now < cfg.startMs) return 'belum';
-    if (now > cfg.endMs) return 'selesai';
-    return 'aktif';
-};
-
-window.ambilObjekLbSiswaEventSAS = function(uNameOpt) {
+window.ambilObjekLbSiswaEventCoinSoal = function(uNameOpt) {
     let stat = sessionStorage.getItem('statusLogin');
     let uName = (uNameOpt || sessionStorage.getItem('username') || '').trim();
     let uLow = uName.toLowerCase();
@@ -7826,192 +7811,199 @@ window.ambilObjekLbSiswaEventSAS = function(uNameOpt) {
     return lb ? { uName: uName, cleanU: cleanU, lb: lb } : null;
 };
 
-window.pastikanDataEventSAS = function(lb) {
-    if (!lb || typeof lb !== 'object') return { pg: 0, is: 0, claimedTiers: {}, updatedAt: 0 };
-    if (!lb.eventSas2026 || typeof lb.eventSas2026 !== 'object') {
-        lb.eventSas2026 = { pg: 0, is: 0, claimedTiers: {}, updatedAt: 0 };
+window.pastikanDataEventCoinSoal = function(lb) {
+    if (!lb || typeof lb !== 'object') return { totalSoal: 0, claimedTiers: {}, updatedAt: 0 };
+    if (!lb.eventCoinSoal || typeof lb.eventCoinSoal !== 'object') {
+        lb.eventCoinSoal = { totalSoal: 0, claimedTiers: {}, updatedAt: 0 };
     }
-    lb.eventSas2026.pg = Math.max(0, Number(lb.eventSas2026.pg) || 0);
-    lb.eventSas2026.is = Math.max(0, Number(lb.eventSas2026.is) || 0);
-    if (!lb.eventSas2026.claimedTiers || typeof lb.eventSas2026.claimedTiers !== 'object') {
-        lb.eventSas2026.claimedTiers = {};
+    lb.eventCoinSoal.totalSoal = Math.max(0, Number(lb.eventCoinSoal.totalSoal) || 0);
+    if (!lb.eventCoinSoal.claimedTiers || typeof lb.eventCoinSoal.claimedTiers !== 'object') {
+        lb.eventCoinSoal.claimedTiers = {};
     }
-    return lb.eventSas2026;
+    return lb.eventCoinSoal;
 };
 
-window.hitungPersenGarisEventSAS = function(pgNow, isNow) {
-    let tiers = window.EVENT_SAS_CONFIG.tiers;
-    let prevPG = 0;
-    let prevIS = 0;
-    let segmenSelesai = 0;
-    let parsial = 0;
+window.hitungPersenGarisEventCoinSoal = function(totalNow) {
+    let tiers = window.EVENT_COIN_SOAL_CONFIG.tiers;
+    let nodePos = [9.1, 27.3, 45.5, 63.6, 81.8, 100];
+    let val = Math.max(0, Number(totalNow) || 0);
+    if (val <= 0) return 0;
 
+    let prevTarget = 0;
+    let prevPos = 0;
     for (let i = 0; i < tiers.length; i++) {
         let t = tiers[i];
-        if (pgNow >= t.pg && isNow >= t.is) {
-            segmenSelesai++;
-            prevPG = t.pg;
-            prevIS = t.is;
-        } else {
-            let fPG = Math.max(0, Math.min(1, (pgNow - prevPG) / Math.max(1, t.pg - prevPG)));
-            let fIS = Math.max(0, Math.min(1, (isNow - prevIS) / Math.max(1, t.is - prevIS)));
-            parsial = Math.min(0.92, (fPG + fIS) / 2);
-            break;
+        let pos = nodePos[i];
+        if (val <= t.target) {
+            let ratio = (val - prevTarget) / Math.max(1, t.target - prevTarget);
+            return Math.min(100, Math.round((prevPos + ratio * (pos - prevPos)) * 10) / 10);
         }
+        prevTarget = t.target;
+        prevPos = pos;
     }
-
-    return Math.min(100, Math.round(((segmenSelesai + parsial) / tiers.length) * 100));
+    return 100;
 };
 
-window.rekamProgresEventSASDariLatihan = function(tipeSoal) {
-    if (window.dapatkanStatusEventSAS() !== 'aktif') return;
+window.catatProgresEventCoinSoal = function(jumlahSoal, skipSave) {
+    if (!window.EVENT_COIN_SOAL_CONFIG || !window.EVENT_COIN_SOAL_CONFIG.aktif) return;
     if (window.antiMacroGuard && window.antiMacroGuard.macroFlagged) return;
 
-    let info = window.ambilObjekLbSiswaEventSAS();
+    let tambah = Math.max(0, Number(jumlahSoal) || 0);
+    if (tambah <= 0) return;
+
+    let info = window.ambilObjekLbSiswaEventCoinSoal();
     let lb = info ? info.lb : null;
     if (!lb) {
         let uName = (sessionStorage.getItem('username') || '').trim();
-        if (sessionStorage.getItem('statusLogin') === 'siswa' && uName && typeof window.pastikanStrukturDualXPDanPet === 'function') {
-            lb = window.pastikanStrukturDualXPDanPet(uName);
+        if (sessionStorage.getItem('statusLogin') === 'siswa' && uName && typeof window.sinkronkanObjekDualXPDanCoin === 'function') {
+            lb = window.sinkronkanObjekDualXPDanCoin(uName, true);
         }
     }
     if (!lb) return;
 
-    let ev = window.pastikanDataEventSAS(lb);
-    let rawT = String(tipeSoal || '').trim().toUpperCase();
-    if (rawT === 'PG' || rawT === 'MC') {
-        ev.pg++;
-    } else if (rawT === 'IS' || rawT === 'SHORT_ANSWER' || rawT === 'ISIAN' || rawT === 'ISIAN SINGKAT') {
-        ev.is++;
-    } else {
-        return;
-    }
+    let ev = window.pastikanDataEventCoinSoal(lb);
+    let lama = ev.totalSoal;
+    ev.totalSoal = lama + tambah;
     ev.updatedAt = Date.now();
+
+    let tierBaruTembus = window.EVENT_COIN_SOAL_CONFIG.tiers.find(function(t) {
+        return lama < t.target && ev.totalSoal >= t.target && !ev.claimedTiers[t.id];
+    });
+
+    if (!skipSave && info && typeof window.simpanLeaderboardSiswaKeDB === 'function') {
+        window.simpanLeaderboardSiswaKeDB(info.uName, lb);
+    }
+
+    window.segarkanSemuaWidgetEventCoinSoal();
+
+    if (tierBaruTembus && typeof window.tampilkanBadgeHadiahKuis === 'function') {
+        window.tampilkanBadgeHadiahKuis(
+            null,
+            '🎁 Target ' + tierBaruTembus.target + ' Soal tercapai! Klaim +🪙 ' + tierBaruTembus.reward.toLocaleString('id-ID') + ' Coin di Profil / Ruang Latihan!'
+        );
+    }
 };
 
-window.bangunHtmlWidgetEventSAS = function(uNameOpt) {
-    window.pasangCssEventSAS();
-    let cfg = window.EVENT_SAS_CONFIG;
-    let status = window.dapatkanStatusEventSAS();
-    let info = window.ambilObjekLbSiswaEventSAS(uNameOpt);
-    let ev = info ? window.pastikanDataEventSAS(info.lb) : { pg: 0, is: 0, claimedTiers: {} };
+window.bangunHtmlWidgetEventCoinSoal = function(uNameOpt) {
+    window.pasangCssEventCoinSoal();
+    let cfg = window.EVENT_COIN_SOAL_CONFIG;
+    let info = window.ambilObjekLbSiswaEventCoinSoal(uNameOpt);
+    let ev = info ? window.pastikanDataEventCoinSoal(info.lb) : { totalSoal: 0, claimedTiers: {} };
+    let maxTarget = cfg.tiers[cfg.tiers.length - 1].target;
 
-    let badgeHtml = status === 'belum'
-        ? '<span class="sas-badge is-wait">⏳ Mulai 26 Nov 18:00 WIB</span>'
-        : (status === 'aktif'
-            ? '<span class="sas-badge is-live">🔥 Berlangsung</span>'
-            : '<span class="sas-badge is-end">🏁 Periode Selesai</span>');
-
-    let persenGaris = window.hitungPersenGarisEventSAS(ev.pg, ev.is);
+    let persenGaris = window.hitungPersenGarisEventCoinSoal(ev.totalSoal);
     let tierSiapList = [];
     let tierBerikutnya = null;
 
     let nodesHtml = cfg.tiers.map(function(t) {
-        let tercapai = (ev.pg >= t.pg && ev.is >= t.is);
+        let tercapai = ev.totalSoal >= t.target;
         let sudahKlaim = Boolean(ev.claimedTiers[t.id]);
         let siapKlaim = Boolean(info && tercapai && !sudahKlaim);
 
         if (siapKlaim) tierSiapList.push(t);
         if (!tercapai && !tierBerikutnya) tierBerikutnya = t;
 
-        let dotCls = 'sas-dot' + (sudahKlaim ? ' is-claimed' : (siapKlaim ? ' is-ready' : ''));
+        let dotCls = 'ecs-dot' + (sudahKlaim ? ' is-claimed' : (siapKlaim ? ' is-ready' : ''));
         let dotIco = sudahKlaim ? '✓' : (siapKlaim ? '🎁' : '🔒');
-        let clickAttr = siapKlaim ? (' onclick="window.klaimCheckpointEventSAS(\'' + t.id + '\')" title="Klik untuk klaim +' + t.reward.toLocaleString('id-ID') + ' XP &amp; Coin"') : (' title="Target: ' + t.pg + ' PG &amp; ' + t.is + ' IS benar (+' + t.reward.toLocaleString('id-ID') + ' XP/Coin)"');
+        let clickAttr = siapKlaim
+            ? (' onclick="window.klaimCheckpointEventCoinSoal(\'' + t.id + '\')" title="Klik untuk klaim +' + t.reward.toLocaleString('id-ID') + ' Coin"')
+            : (' title="Target: ' + t.target + ' soal selesai (+' + t.reward.toLocaleString('id-ID') + ' Coin)"');
 
-        return '<div class="sas-node">' +
+        return '<div class="ecs-node">' +
             '<button type="button" class="' + dotCls + '"' + clickAttr + '>' + dotIco + '</button>' +
-            '<div class="sas-rew' + (sudahKlaim ? ' is-claimed' : '') + '">' + t.shortReward + '</div>' +
-            '<div class="sas-req">' + t.pg + ' PG<br>' + t.is + ' IS</div>' +
+            '<div class="ecs-rew' + (sudahKlaim ? ' is-claimed' : '') + '">' + t.shortReward + '</div>' +
+            '<div class="ecs-req">' + t.target + '<br>Soal</div>' +
         '</div>';
     }).join('');
 
     let aksiBawahHtml = '';
     if (!info) {
-        aksiBawahHtml = '<div class="sas-foot-note">Login dengan akun siswa untuk mencatat progres &amp; klaim bonus checkpoint.</div>';
+        aksiBawahHtml = '<div class="ecs-foot-note">Login dengan akun siswa untuk mencatat jumlah soal &amp; klaim bonus Coin.</div>';
     } else if (tierSiapList.length > 0) {
         let totalSiap = tierSiapList.reduce(function(sum, t) { return sum + t.reward; }, 0);
         let labelTombol = tierSiapList.length === 1
-            ? ('🎁 Klaim Checkpoint +' + totalSiap.toLocaleString('id-ID') + ' XP &amp; Coin')
-            : ('🎁 Klaim ' + tierSiapList.length + ' Checkpoint (+' + totalSiap.toLocaleString('id-ID') + ' XP &amp; Coin)');
-        aksiBawahHtml = '<button type="button" class="btn-action" style="background:linear-gradient(135deg,#f59e0b,#ea580c);font-size:12px;padding:9px 12px;font-weight:900;box-shadow:0 4px 10px rgba(234,88,12,0.32);" onclick="window.klaimCheckpointEventSAS(\'ALL\')">' + labelTombol + '</button>';
+            ? ('🎁 Klaim Bonus +' + totalSiap.toLocaleString('id-ID') + ' Coin')
+            : ('🎁 Klaim ' + tierSiapList.length + ' Checkpoint (+' + totalSiap.toLocaleString('id-ID') + ' Coin)');
+        aksiBawahHtml = '<button type="button" class="btn-action" style="background:linear-gradient(135deg,#f59e0b,#ea580c);font-size:12px;padding:9px 12px;font-weight:900;box-shadow:0 4px 10px rgba(234,88,12,0.32);" onclick="window.klaimCheckpointEventCoinSoal(\'ALL\')">' + labelTombol + '</button>';
     } else if (!tierBerikutnya) {
-        aksiBawahHtml = '<div class="sas-foot-note" style="background:#dcfce7;border-color:#22c55e;color:#15803d;">🏆 Selamat! Seluruh 6 Checkpoint Event Ujian SAS sudah diklaim!</div>';
-    } else if (status === 'belum') {
-        aksiBawahHtml = '<div class="sas-foot-note">⏳ Progres mulai dihitung 26 Nov 2026 pukul 18:00 WIB dari Ruang Latihan.</div>';
-    } else if (status === 'selesai') {
-        aksiBawahHtml = '<div class="sas-foot-note">🏁 Periode pengumpulan soal telah berakhir (3 Des 2026 pukul 08:00 WIB).</div>';
+        aksiBawahHtml = '<div class="ecs-foot-note" style="background:#dcfce7;border-color:#22c55e;color:#15803d;">🏆 Selamat! Seluruh 6 Checkpoint Event (Total +1.550.000 Coin) sudah diklaim!</div>';
     } else {
-        let kurangPG = Math.max(0, tierBerikutnya.pg - ev.pg);
-        let kurangIS = Math.max(0, tierBerikutnya.is - ev.is);
-        aksiBawahHtml = '<div class="sas-foot-note">Target berikutnya (<b>+' + tierBerikutnya.reward.toLocaleString('id-ID') + ' XP &amp; Coin</b>): kurang <b style="color:#0284c7;">' + kurangPG + ' PG</b> &amp; <b style="color:#d97706;">' + kurangIS + ' IS</b> benar lagi.</div>';
+        let kurang = Math.max(0, tierBerikutnya.target - ev.totalSoal);
+        aksiBawahHtml = '<div class="ecs-foot-note">Target berikutnya (<b>+🪙 ' + tierBerikutnya.reward.toLocaleString('id-ID') + ' Coin</b>): selesaikan <b style="color:#0284c7;">' + kurang + ' soal</b> benar lagi.</div>';
     }
 
-    return '<div class="sas-card">' +
-        '<div class="sas-head">' +
-            '<div class="sas-title">🎯 Event Ujian SAS (Bonus Tambahan)</div>' +
-            badgeHtml +
+    return '<div class="ecs-card">' +
+        '<div class="ecs-head">' +
+            '<div class="ecs-title">🪙 ' + cfg.judul + '</div>' +
+            '<span class="ecs-badge">🔥 Event Aktif</span>' +
         '</div>' +
-        '<div class="sas-meta">' +
-            'Periode <b>26 Nov 18:00 – 3 Des 08:00 WIB</b> • Khusus <b>Ruang Latihan</b> • Di luar XP normal.' +
+        '<div class="ecs-meta">' +
+            'Selesaikan soal dengan benar untuk mendapatkan <b>tambahan Coin</b> di tiap checkpoint (total hingga <b>+1.550.000 Coin</b>).' +
         '</div>' +
-        '<div class="sas-counts">' +
-            '<div class="sas-count-pill"><span>PG Benar</span><span style="color:#0284c7;">' + ev.pg + ' / 2500</span></div>' +
-            '<div class="sas-count-pill"><span>IS Benar</span><span style="color:#d97706;">' + ev.is + ' / 750</span></div>' +
+        '<div class="ecs-count-pill">' +
+            '<span>📝 Total Soal Selesai (Event)</span>' +
+            '<span style="color:#0284c7;">' + ev.totalSoal.toLocaleString('id-ID') + ' / ' + maxTarget.toLocaleString('id-ID') + ' Soal</span>' +
         '</div>' +
-        '<div class="sas-track-wrap">' +
-            '<div class="sas-rail-bg"><div class="sas-rail-fill" style="width:' + persenGaris + '%;"></div></div>' +
-            '<div class="sas-nodes-grid">' + nodesHtml + '</div>' +
+        '<div class="ecs-track-wrap">' +
+            '<div class="ecs-rail-bg"><div class="ecs-rail-fill" style="width:' + persenGaris + '%;"></div></div>' +
+            '<div class="ecs-nodes-grid">' + nodesHtml + '</div>' +
         '</div>' +
         aksiBawahHtml +
     '</div>';
 };
 
-window.renderKartuEventSASDiProfil = function(uNameOpt) {
+window.renderKartuEventCoinSoalDiProfil = function(uNameOpt) {
     let modal = document.getElementById('modal-profil-siswa');
     if (!modal) return;
     let body = modal.querySelector('.modal-body');
     if (!body) return;
 
-    let card = document.getElementById('profil-event-sas-card');
+    let oldSas = document.getElementById('profil-event-sas-card');
+    if (oldSas) oldSas.remove();
+
+    let card = document.getElementById('profil-event-coin-soal-card');
     if (!card) {
         card = document.createElement('div');
-        card.id = 'profil-event-sas-card';
+        card.id = 'profil-event-coin-soal-card';
         card.style.marginBottom = '15px';
         let statPgEl = document.getElementById('profil-stat-pg');
         let statCard = statPgEl ? statPgEl.closest('div[style*="margin-bottom:15px"]') : null;
         if (statCard && statCard.nextSibling) body.insertBefore(card, statCard.nextSibling);
         else body.appendChild(card);
     }
-    card.innerHTML = window.bangunHtmlWidgetEventSAS(uNameOpt);
+    card.innerHTML = window.bangunHtmlWidgetEventCoinSoal(uNameOpt);
 };
 
-window.renderKartuEventSASDiMasukUjian = function() {
+window.renderKartuEventCoinSoalDiMasukUjian = function() {
     let modal = document.getElementById('modal-enter-ujian');
     if (!modal) return;
     let body = modal.querySelector('.modal-body');
     if (!body) return;
 
-    let box = document.getElementById('ujian-event-sas-card');
+    let oldSas = document.getElementById('ujian-event-sas-card');
+    if (oldSas) oldSas.remove();
+
+    let box = document.getElementById('ujian-event-coin-soal-card');
     if (!box) {
         box = document.createElement('div');
-        box.id = 'ujian-event-sas-card';
+        box.id = 'ujian-event-coin-soal-card';
         box.style.marginTop = '4px';
         body.appendChild(box);
     }
-    box.innerHTML = window.bangunHtmlWidgetEventSAS();
+    box.innerHTML = window.bangunHtmlWidgetEventCoinSoal();
 };
 
-window.segarkanSemuaWidgetEventSAS = function() {
-    if (document.getElementById('profil-event-sas-card')) window.renderKartuEventSASDiProfil();
-    if (document.getElementById('ujian-event-sas-card')) window.renderKartuEventSASDiMasukUjian();
-    if (typeof window.pastikanBannerEventSASLatihanAda === 'function') window.pastikanBannerEventSASLatihanAda();
+window.segarkanSemuaWidgetEventCoinSoal = function() {
+    if (document.getElementById('profil-event-coin-soal-card')) window.renderKartuEventCoinSoalDiProfil();
+    if (document.getElementById('ujian-event-coin-soal-card')) window.renderKartuEventCoinSoalDiMasukUjian();
+    if (typeof window.pastikanBannerEventCoinSoalLatihanAda === 'function') window.pastikanBannerEventCoinSoalLatihanAda();
 };
 
-window.klaimCheckpointEventSAS = async function(tierIdOrAll) {
-    let info = window.ambilObjekLbSiswaEventSAS();
+window.klaimCheckpointEventCoinSoal = async function(tierIdOrAll) {
+    let info = window.ambilObjekLbSiswaEventCoinSoal();
     if (!info || !info.lb) return alert('Silakan login dengan akun siswa terlebih dahulu.');
-    if (window._sedangKlaimEventSAS) return;
-    window._sedangKlaimEventSAS = true;
+    if (window._sedangKlaimEventCoinSoal) return;
+    window._sedangKlaimEventCoinSoal = true;
 
     try {
         let lb = info.lb;
@@ -8026,75 +8018,80 @@ window.klaimCheckpointEventSAS = async function(tierIdOrAll) {
                     resolve(null);
                 }, { forceRefresh: true, ttlMs: 0 });
             });
-            if (srvObj && srvObj.eventSas2026) {
-                let locEv = window.pastikanDataEventSAS(lb);
-                let mergedTiers = Object.assign({}, locEv.claimedTiers || {}, srvObj.eventSas2026.claimedTiers || {});
-                lb.eventSas2026 = {
-                    pg: Math.max(locEv.pg, Number(srvObj.eventSas2026.pg) || 0),
-                    is: Math.max(locEv.is, Number(srvObj.eventSas2026.is) || 0),
+            if (srvObj && srvObj.eventCoinSoal) {
+                let locEv = window.pastikanDataEventCoinSoal(lb);
+                let mergedTiers = Object.assign({}, locEv.claimedTiers || {}, srvObj.eventCoinSoal.claimedTiers || {});
+                lb.eventCoinSoal = {
+                    totalSoal: Math.max(locEv.totalSoal, Number(srvObj.eventCoinSoal.totalSoal) || 0),
                     claimedTiers: mergedTiers,
                     updatedAt: Date.now()
                 };
             }
         }
 
-        let ev = window.pastikanDataEventSAS(lb);
+        let ev = window.pastikanDataEventCoinSoal(lb);
         let kandidat = (tierIdOrAll === 'ALL')
-            ? window.EVENT_SAS_CONFIG.tiers
-            : window.EVENT_SAS_CONFIG.tiers.filter(function(t) { return t.id === tierIdOrAll; });
+            ? window.EVENT_COIN_SOAL_CONFIG.tiers
+            : window.EVENT_COIN_SOAL_CONFIG.tiers.filter(function(t) { return t.id === tierIdOrAll; });
 
         let diklaimSekarang = [];
-        let totalBonus = 0;
+        let totalBonusCoin = 0;
 
         kandidat.forEach(function(t) {
-            if (ev.pg >= t.pg && ev.is >= t.is && !ev.claimedTiers[t.id]) {
+            if (ev.totalSoal >= t.target && !ev.claimedTiers[t.id]) {
                 ev.claimedTiers[t.id] = Date.now();
                 diklaimSekarang.push(t);
-                totalBonus += t.reward;
+                totalBonusCoin += t.reward;
             }
         });
 
-        if (diklaimSekarang.length === 0 || totalBonus <= 0) {
-            window.segarkanSemuaWidgetEventSAS();
+        if (diklaimSekarang.length === 0 || totalBonusCoin <= 0) {
+            window.segarkanSemuaWidgetEventCoinSoal();
             return alert('ℹ️ Checkpoint belum terpenuhi atau sudah pernah diklaim sebelumnya.');
         }
 
-        let curTotal = Number(lb.xpTotal !== undefined ? lb.xpTotal : lb.xp) || 0;
+        // Hanya tambahkan Coin (xpTotal Leaderboard tetap utuh)
         let curCoin = Number(lb.coin !== undefined ? lb.coin : (lb.xpTersedia !== undefined ? lb.xpTersedia : lb.xp)) || 0;
-        lb.xpTotal = curTotal + totalBonus;
-        lb.xp = lb.xpTotal;
-        lb.coin = curCoin + totalBonus;
+        lb.coin = curCoin + totalBonusCoin;
         lb.xpTersedia = lb.coin;
         ev.updatedAt = Date.now();
 
         if (typeof window.simpanLeaderboardSiswaKeDB === 'function') {
             window.simpanLeaderboardSiswaKeDB(info.uName, lb);
         }
+        if (typeof window.catatRiwayatAktivitasSiswa === 'function') {
+            let ringkasanTier = diklaimSekarang.map(function(t) { return t.target + ' Soal'; }).join(', ');
+            window.catatRiwayatAktivitasSiswa(
+                'soal',
+                '🪙 Klaim Event Tantangan Soal (' + ringkasanTier + ')',
+                'Bonus Tambahan: +' + totalBonusCoin.toLocaleString('id-ID') + ' Coin'
+            );
+        }
 
-        let totalEl = document.getElementById('profil-total-xp');
-        if (totalEl) totalEl.innerText = lb.xpTotal + ' XP';
         if (typeof window.perbaruiUIHeaderProfilSiswa === 'function') window.perbaruiUIHeaderProfilSiswa();
         if (typeof window.perbaruiTampilanSaldoXPPet === 'function') window.perbaruiTampilanSaldoXPPet();
-        window.segarkanSemuaWidgetEventSAS();
+        window.segarkanSemuaWidgetEventCoinSoal();
 
-        let daftarTeks = diklaimSekarang.map(function(t) { return t.pg + ' PG + ' + t.is + ' IS (+' + t.reward.toLocaleString('id-ID') + ')'; }).join('\n• ');
-        alert('🎉 Berhasil Klaim Event Ujian SAS!\n\n• ' + daftarTeks + '\n\nTotal tambahan masuk: +' + totalBonus.toLocaleString('id-ID') + ' XP & +' + totalBonus.toLocaleString('id-ID') + ' Coin!');
+        let daftarTeks = diklaimSekarang.map(function(t) {
+            return t.target + ' Soal (+' + t.reward.toLocaleString('id-ID') + ' Coin)';
+        }).join('\n• ');
+        alert('🎉 Berhasil Klaim Event Tantangan Soal!\n\n• ' + daftarTeks + '\n\nTotal tambahan masuk: +🪙 ' + totalBonusCoin.toLocaleString('id-ID') + ' Coin!');
     } finally {
-        window._sedangKlaimEventSAS = false;
+        window._sedangKlaimEventCoinSoal = false;
     }
 };
 
-// Pasang otomatis kartu checkpoint Event Ujian SAS setiap Modal Masuk Ujian dibuka
+// Pasang otomatis kartu checkpoint Event Tantangan Soal setiap Modal Masuk Ujian dibuka
 document.addEventListener('DOMContentLoaded', function() {
-    window.pasangCssEventSAS();
+    window.pasangCssEventCoinSoal();
     let modalUjian = document.getElementById('modal-enter-ujian');
     if (modalUjian) {
-        let obsUjianSas = new MutationObserver(function() {
+        let obsUjianEv = new MutationObserver(function() {
             if (modalUjian.style.display === 'flex') {
-                window.renderKartuEventSASDiMasukUjian();
+                window.renderKartuEventCoinSoalDiMasukUjian();
             }
         });
-        obsUjianSas.observe(modalUjian, { attributes: true, attributeFilter: ['style'] });
+        obsUjianEv.observe(modalUjian, { attributes: true, attributeFilter: ['style'] });
     }
 });
 
