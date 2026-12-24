@@ -1845,7 +1845,10 @@ window.simpanNilaiUjianKeDB = function(pathInfo, payload) {
     });
 };
 
-// KUNCI ISOLASI ROOM: Hanya menyimpan ke room yang sesuai dengan atribut DOM aktif
+// KUNCI ISOLASI ROOM: Simpan cepat via REST PUT (0 WebSocket Hang) + Anti-Tumpuk Request
+window._simpanKeDBInFlight = false;
+window._simpanKeDBPendingRoom = null;
+
 window.simpanKeDB = function(slugTujuan) { 
     if (sessionStorage.getItem("statusLogin") !== "admin") return;
     if (window.isLoadingRoom) return;
@@ -1857,29 +1860,35 @@ window.simpanKeDB = function(slugTujuan) {
     if (!targetBab || targetBab === "daftar-isi") return;
     if (domRoom && domRoom !== targetBab) return;
 
+    // Jika masih ada pengiriman berlangsung, antrekan 1 kali agar request besar tidak saling tabrakan
+    if (window._simpanKeDBInFlight) {
+        window._simpanKeDBPendingRoom = targetBab;
+        return;
+    }
+
     document.querySelectorAll('#blocks-container .content-block').forEach(function(b) {
         let i = b.getAttribute('data-index');
-        if(window.contentBlocksData[i] && window.contentBlocksData[i].type !== 'quiz' && window.contentBlocksData[i].type !== 'pdf_slides') {
+        if (window.contentBlocksData[i] && window.contentBlocksData[i].type !== 'quiz' && window.contentBlocksData[i].type !== 'pdf_slides' && window.contentBlocksData[i].type !== 'modul_interaktif') {
             window.contentBlocksData[i].html = b.innerHTML;
         }
     });
-    
+
     document.querySelectorAll('#floating-boxes-container .fb-content').forEach(function(fb) {
         let i = fb.getAttribute('data-fb-index');
-        if(window.floatingBoxesData[i]) {
+        if (window.floatingBoxesData[i]) {
             window.floatingBoxesData[i].html = fb.innerHTML;
         }
     });
-    
+
     let payloadBlocks = window.contentBlocksData.map(function(block) {
         if (block.type === 'pdf_slides') {
             let safeBlock = Object.assign({}, block);
-            safeBlock.slides = []; 
+            safeBlock.slides = [];
             return safeBlock;
         }
         return block;
     });
-    
+
     if (targetBab === "home") {
         document.querySelectorAll('#home-left-sidebar .home-side-editable').forEach(function(el) {
             let idx = parseInt(el.getAttribute('data-side-index'), 10);
@@ -1898,16 +1907,17 @@ window.simpanKeDB = function(slugTujuan) {
     let payloadFloating = window.floatingBoxesData || [];
     let payloadLeft = (targetBab === "home") ? (window.homeLeftBlocksData || []) : [];
     let payloadRight = (targetBab === "home") ? (window.homeRightBlocksData || []) : [];
+    let fullPayload = {
+        blocksObj: payloadBlocks,
+        floatingBoxesObj: payloadFloating,
+        leftBlocksObj: payloadLeft,
+        rightBlocksObj: payloadRight
+    };
 
     try {
-        sessionStorage.setItem('cache_room_' + (window.guruAktif || 'mahardika') + '_' + targetBab, JSON.stringify({
-            blocksObj: payloadBlocks,
-            floatingBoxesObj: payloadFloating,
-            leftBlocksObj: payloadLeft,
-            rightBlocksObj: payloadRight
-        }));
+        sessionStorage.setItem('cache_room_' + (window.guruAktif || 'mahardika') + '_' + targetBab, JSON.stringify(fullPayload));
+        sessionStorage.setItem('cache_room_' + (window.guruAktif || 'mahardika') + '_' + targetBab + '_time', String(Date.now()));
     } catch (cacheError) {
-        // Hapus HANYA cache room & rest lama (JANGAN sessionStorage.clear() agar sesi login Admin tidak terhapus!)
         try {
             Object.keys(sessionStorage).forEach(function(k) {
                 if (k.indexOf('cache_room_') === 0 || k.indexOf('rest_ttl_') === 0 || k.indexOf('rest_shallow_') === 0) {
@@ -1918,40 +1928,49 @@ window.simpanKeDB = function(slugTujuan) {
     }
 
     let st = document.getElementById('save-status-bar');
-    if(st) st.innerHTML = "<span style='color:#3498db;'>☁️ Syncing (" + targetBab + ")...</span>"; 
-    
-    window.mulaiOperasiTulisDB();
-    set(ref(db, basePath + '/materi_koleksi/' + targetBab), {
-        blocksObj: payloadBlocks, 
-        floatingBoxesObj: payloadFloating,
-        leftBlocksObj: payloadLeft,
-        rightBlocksObj: payloadRight
-    }).then(function() {
-        let janjiSimpanSlides = [];
+    if (st) st.innerHTML = "<span style='color:#3498db;'>☁️ Syncing (" + targetBab + ")...</span>";
+
+    window._simpanKeDBInFlight = true;
+    let pathMateri = basePath + '/materi_koleksi/' + targetBab;
+
+    let selesaikanSync = function(isOk, errMsg) {
+        window._simpanKeDBInFlight = false;
+        if (isOk) {
+            if (typeof window.hapusCachePathDB === "function") window.hapusCachePathDB(pathMateri);
+            if (typeof window.showSaveToast === "function") window.showSaveToast();
+        } else {
+            console.error("Gagal sinkron utama:", errMsg);
+            if (st) st.innerHTML = "<span style='color:#e74c3c;'>❌ Gagal Sync</span>";
+        }
+        if (window._simpanKeDBPendingRoom) {
+            let nextRoom = window._simpanKeDBPendingRoom;
+            window._simpanKeDBPendingRoom = null;
+            setTimeout(function() { window.simpanKeDB(nextRoom); }, 120);
+        }
+    };
+
+    window.tulisDataRestFirebase(pathMateri, fullPayload, "PUT", function() {
+        let janjiSlides = [];
         window.contentBlocksData.forEach(function(block, index) {
             if (block.type === 'pdf_slides' && Array.isArray(block.slides)) {
-                let pathSlides = basePath + '/materi_koleksi/' + targetBab + '/blocksObj/' + index + '/slides';
-                janjiSimpanSlides.push(set(ref(db, pathSlides), block.slides));
+                let pathSlides = pathMateri + '/blocksObj/' + index + '/slides';
+                janjiSlides.push(new Promise(function(resolve, reject) {
+                    window.tulisDataRestFirebase(pathSlides, block.slides, "PUT", resolve, reject);
+                }));
             }
         });
 
-        if (janjiSimpanSlides.length > 0) {
-            Promise.all(janjiSimpanSlides).then(function() {
-                window.selesaiOperasiTulisDB();
-                if(typeof window.showSaveToast === "function") window.showSaveToast();
+        if (janjiSlides.length > 0) {
+            Promise.all(janjiSlides).then(function() {
+                selesaikanSync(true);
             }).catch(function(err) {
-                window.selesaiOperasiTulisDB();
-                console.error("Gagal sinkron array PDF:", err);
-                if (st) st.innerHTML = "<span style='color:#e74c3c;'>⚠️ Sebagian PDF Gagal Sync</span>";
+                selesaikanSync(false, err);
             });
         } else {
-            window.selesaiOperasiTulisDB();
-            if(typeof window.showSaveToast === "function") window.showSaveToast();
+            selesaikanSync(true);
         }
-    }).catch(function(err) {
-        window.selesaiOperasiTulisDB();
-        console.error("Gagal sinkron utama:", err);
-        if (st) st.innerHTML = "<span style='color:#e74c3c;'>❌ Gagal Sync</span>";
+    }, function(err) {
+        selesaikanSync(false, err);
     });
 };
 

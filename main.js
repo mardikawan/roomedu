@@ -1176,8 +1176,20 @@ window.cekBatasTinggiA4Input = function(e, el) {
     }, 150);
 };
 
-window.toggleCollapseBlock = function(idx, fromBottom) {
-    if (!window.contentBlocksData[idx]) return;
+window._collapseSaveTimer = null;
+
+window.toggleCollapseBlock = function(idx, fromBottom, triggerEl) {
+    // Selalu cocokkan dengan data-index DOM aktual agar mustahil salah blok setelah geser/hapus
+    let srcEl = triggerEl || (window.event && window.event.target);
+    if (srcEl && srcEl.closest) {
+        let bw = srcEl.closest('#blocks-container > .block-wrapper');
+        if (bw) {
+            let domIdx = parseInt(bw.getAttribute('data-index'), 10);
+            if (!isNaN(domIdx)) idx = domIdx;
+        }
+    }
+    if (!window.contentBlocksData || !window.contentBlocksData[idx]) return;
+
     let wrapper = document.querySelector('#blocks-container > .block-wrapper[data-index="' + idx + '"]');
     let topBefore = wrapper ? wrapper.getBoundingClientRect().top : null;
 
@@ -1201,10 +1213,13 @@ window.toggleCollapseBlock = function(idx, fromBottom) {
             }
         }
 
-        // Jika baru dibuka, segarkan ukuran kanvas coretan & rumus MathJax di blok ini saja
+        // Segarkan kanvas hanya bila memang ada coretan / mode draw aktif (hemat CPU di ruang banyak blok)
         if (!nextCollapsed) {
+            let blokAktif = window.contentBlocksData[idx];
             setTimeout(function() {
-                if (typeof window.inisialisasiSemuaCanvas === 'function') window.inisialisasiSemuaCanvas();
+                if ((window.isDrawingMode || (blokAktif && blokAktif.drawing)) && typeof window.inisialisasiSemuaCanvas === 'function') {
+                    window.inisialisasiSemuaCanvas();
+                }
                 if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
                     let belumRender = Array.from(wrapper.querySelectorAll('.latex-inline, .math-latex-block')).filter(function(node) {
                         return !node.querySelector('mjx-container');
@@ -1219,7 +1234,18 @@ window.toggleCollapseBlock = function(idx, fromBottom) {
         window.renderBlocks();
     }
 
-    if (typeof window.simpanKeDB === 'function') window.simpanKeDB();
+    // Debounce sync (700ms) agar klik buka/tutup banyak blok hanya mengirim 1 kali ke Firebase
+    if (typeof window.simpanKeDB === 'function' && sessionStorage.getItem('statusLogin') === 'admin') {
+        let container = document.getElementById('blocks-container');
+        let lockedRoom = (container && container.getAttribute('data-active-room')) || window.babAktif;
+        let st = document.getElementById('save-status-bar');
+        if (st) st.innerHTML = "<span style='color:#e67e22;'>⏳ Menyiapkan Sync...</span>";
+        clearTimeout(window._collapseSaveTimer);
+        window._collapseSaveTimer = setTimeout(function() {
+            window._collapseSaveTimer = null;
+            window.simpanKeDB(lockedRoom);
+        }, 700);
+    }
 };
 
 window.updateBlockTitle = function(idx, newTitle) {
@@ -1747,16 +1773,36 @@ window.perbaruiIndeksSemuaBlokDOM = function() {
         if (cv) cv.setAttribute('data-index', idx);
         let cb = w.querySelector('.content-block');
         if (cb) cb.setAttribute('data-index', idx);
+
+        // Sinkronkan tombol collapse atas, collapse bawah, judul blok, & tombol tambah blok
+        let btnColTop = w.querySelector('.block-collapse-bar > button');
+        if (btnColTop) btnColTop.setAttribute('onclick', 'window.toggleCollapseBlock(' + idx + ', false, this)');
+        let titleDiv = w.querySelector('.block-collapse-bar > div[onblur*="updateBlockTitle"]');
+        if (titleDiv) titleDiv.setAttribute('onblur', 'window.updateBlockTitle(' + idx + ', this.innerText)');
+        let btnColBot = w.querySelector('.btn-collapse-bottom-right');
+        if (btnColBot) btnColBot.setAttribute('onclick', 'window.toggleCollapseBlock(' + idx + ', true, this)');
+        let btnAddBelow = w.querySelector('.btn-add-block-below');
+        if (btnAddBelow) btnAddBelow.setAttribute('onclick', 'window.tambahBlokDiBawah(' + idx + ')');
+
         let btnEkstrak = w.querySelector('button[onclick*="bukaAIQuizModal"]');
         if (btnEkstrak) btnEkstrak.setAttribute('onclick', 'bukaAIQuizModal(' + idx + ')');
-        let btns = w.querySelectorAll('.block-controls button');
-        if (btns.length === 4) {
-            btns[0].setAttribute('onclick', 'geserBlok(' + idx + ', -1)');
-            btns[1].setAttribute('onclick', 'geserBlok(' + idx + ', 1)');
-            btns[2].setAttribute('onclick', 'bukaSidebarBlock(' + idx + ')');
-            btns[3].setAttribute('onclick', 'hapusBlok(' + idx + ')');
-        }
+
+        // Mendukung semua variasi jumlah tombol kontrol blok (3, 4, maupun 5 tombol termasuk 2 Kolom)
+        w.querySelectorAll('.block-controls button').forEach(function(btn) {
+            let oc = btn.getAttribute('onclick') || '';
+            if (oc.indexOf('geserBlok(') !== -1) {
+                let dir = oc.indexOf('-1') !== -1 ? -1 : 1;
+                btn.setAttribute('onclick', 'geserBlok(' + idx + ', ' + dir + ')');
+            } else if (oc.indexOf('bukaSidebarBlock(') !== -1) {
+                btn.setAttribute('onclick', 'bukaSidebarBlock(' + idx + ')');
+            } else if (oc.indexOf('toggleDuaKolomBlok(') !== -1) {
+                btn.setAttribute('onclick', 'window.toggleDuaKolomBlok(' + idx + ')');
+            } else if (oc.indexOf('hapusBlok(') !== -1) {
+                btn.setAttribute('onclick', 'hapusBlok(' + idx + ')');
+            }
+        });
     });
+    window.dispatchEvent(new Event('mrd:blocks-updated'));
 };
 
 window.tambahBlokBaruAkhir = function() { 
